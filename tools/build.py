@@ -45,6 +45,12 @@ def build(out_path, src_html="play/index.html"):
     html = STYLE_RE.sub(style_sub, html)
     html = SCRIPT_RE.sub(script_sub, html)
 
+    # The app's brand links back to the landing page at ../ — correct when served
+    # from play/, meaningless inside one file that has no parent. Keep the
+    # element and its styling, drop the link.
+    html = re.sub(r'<a class="brand" href="\.\./"[^>]*>', '<span class="brand">', html)
+    html = html.replace('</a>\n    <div class="spacer">', '</span>\n    <div class="spacer">')
+
     leftovers = re.findall(r'(?:src|href)="(?!https?:|#|data:)([^"]+)"', html)
     if leftovers:
         print("build: WARNING still referencing local files: %s" % ", ".join(sorted(set(leftovers))),

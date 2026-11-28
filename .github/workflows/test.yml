@@ -33,9 +33,11 @@ jobs:
           test -s AUDIT_REPORT.md
           grep -q "passed," AUDIT_REPORT.md
 
-      - name: The single file must not fetch anything
+      - name: The single file must fetch nothing and link nowhere local
         run: |
-          ! grep -qE '(src|href)="(kits|src|\.\./)' dist/index.html
+          # the same rule the local runner uses: no ../, kits/ or src/ reference
+          # survives the inline, whether it is a fetch or a dead link
+          ! grep -qE '(src|href)="(\.\./|kits/|src/)' dist/index.html
 
       - name: Upload the report
         if: always()

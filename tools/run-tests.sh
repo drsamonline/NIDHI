@@ -56,8 +56,8 @@ run "sync tests (merge, wire, host round trip)" node tests/test-sync.js
 # 3. the single-file build
 run "single-file build"      python3 tools/build.py --src play/index.html --out dist/index.html
 if [ -f dist/index.html ]; then
-  if grep -qE '(src|href)="(kits|src)/' dist/index.html; then
-    FAIL=$((FAIL+1)); ROWS+=("| dist has no external local refs | **FAIL** | still points at kits/ or src/ |")
+  if grep -qE '(src|href)="(\.\./|kits/|src/)' dist/index.html; then
+    FAIL=$((FAIL+1)); ROWS+=("| dist has no external local refs | **FAIL** | still points at ../, kits/ or src/ |")
     echo "  FAIL  dist has no external local refs"
   else
     PASS=$((PASS+1)); ROWS+=("| dist has no external local refs | pass | \`$(wc -c < dist/index.html) bytes, nothing fetched\` |")
