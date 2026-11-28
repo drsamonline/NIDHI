@@ -9,14 +9,14 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.11.0";
-  var BUILT = "2026-11-28T11:50:00Z";
+  var BUILD = "0.12.0";
+  var BUILT = "2026-11-28T12:25:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
-  var Dt = window.NidhiDates, Xp = window.NidhiExport;
+  var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -315,6 +315,16 @@
     });
   }
 
+  /* Wrap the parts of a string that match the query, escaping everything. The
+     match positions come from the model as data, so no markup can be injected. */
+  function hl(text, query) {
+    if (!query || !query.trim()) return esc(text);
+    var parts = N.highlightParts(text, query);
+    return parts.map(function (p) {
+      return p.hit ? "<mark>" + esc(p.text) + "</mark>" : esc(p.text);
+    }).join("");
+  }
+
   function snippet(rec) {
     if (rec.sealed) return "\u25a0 " + t("list.sealed", "sealed \u2014 passphrase required");
     var body = String(rec.body || "").replace(/[#>*_`]/g, " ").replace(/\s+/g, " ").trim();
@@ -436,7 +446,9 @@
     var html = "";
     if (state.tag) {
       html += '<button class="tagchip on" data-tag="' + esc(state.tag) + '" title="' +
-        esc(t("tag.clear", "clear")) + '">#' + esc(state.tag) + ' <span class="x">\u00d7</span></button>';
+        esc(t("tag.clear", "clear")) + '">#' + esc(state.tag) + ' <span class="x">\u00d7</span></button>' +
+        '<button class="tagchip" data-rename="' + esc(state.tag) + '" title="' +
+        esc(t("tag.rename", "Rename this tag")) + '">\u270e</button>';
     }
     html += counts.filter(function (c) { return c.tag !== state.tag; }).map(function (c) {
       return '<button class="tagchip" data-tag="' + esc(c.tag) + '">#' + esc(c.tag) + " <b>" + c.count + "</b></button>";
@@ -505,10 +517,37 @@
     openEditor(null);
   }
 
+  function renameTag(from) {
+    var to = prompt(tf("tag.renamePrompt", { tag: from }), from);
+    if (to == null) return;
+    var clean = N.cleanTags(to)[0];
+    if (!clean || clean === from) return;
+    var before = state.records.filter(function (r) { return (r.tags || []).indexOf(from) !== -1; });
+    var changed = N.renameTag(state.records, from, clean);
+    if (!changed.length) return;
+    Promise.all(changed.map(put)).then(function () {
+      if (state.tag === from) state.tag = clean;
+      say(tf("toast.tagRenamed", { n: changed.length, tag: clean }), "good");
+      offerUndo("tag", function () {
+        return Promise.all(before.map(function (r) { return put(r); }));
+      });
+      render();
+    });
+  }
+
   function renderList() {
     var rows = visible();
     var host = $("list");
     if (showWelcome()) { renderWelcome(host); return; }
+    var countEl = $("result-count");
+    if (countEl) {
+      if (state.query.trim()) {
+        countEl.hidden = false;
+        countEl.textContent = tf("search.count", { n: rows.length, total: N.alive(state.records).length });
+      } else {
+        countEl.hidden = true;
+      }
+    }
     if (!rows.length) {
       host.innerHTML = '<div class="empty"><h2>' + esc(t("list.empty.title", "Nothing here yet.")) + "</h2><p>" +
         esc(state.query ? tf("list.empty.search", { query: state.query }, "No record matches")
@@ -539,8 +578,9 @@
         : "";
       return '<article class="card' + (state.picked[r.id] ? " picked" : "") + '" data-id="' + esc(r.id) +
         '" tabindex="0" role="button">' + pick +
-        '<h3>' + esc(r.title || t("list.untitled", "Untitled")) + (r.sealed ? ' <span class="tag seal">' + esc(t("list.sealed.short", "sealed")) + "</span>" : "") + "</h3>" +
-        "<p>" + esc(snippet(r)) + "</p>" +
+        '<h3>' + hl(r.title || t("list.untitled", "Untitled"), state.query) +
+        (r.sealed ? ' <span class="tag seal">' + esc(t("list.sealed.short", "sealed")) + "</span>" : "") + "</h3>" +
+        "<p>" + hl(snippet(r), state.query) + "</p>" +
         '<div class="meta"><span class="tag">' + esc(folderLabel(r.folder)) + "</span>" +
         (r.tags || []).slice(0, 4).map(function (g) { return '<span class="tag">#' + esc(g) + "</span>"; }).join("") +
         '<span class="when">' + esc(dateLabel(r.updated)) + "</span></div></article>";
@@ -905,6 +945,10 @@
     $("e-suggest").hidden = true;
     $("e-suggest").innerHTML = "";
     state.draftTouched = false;
+    $("e-preview").hidden = true;
+    $("e-body").hidden = false;
+    $("e-preview-btn").textContent = t("editor.preview", "Preview");
+    drawEditorState();
     offerDraft(state.editing);
     $("editor").hidden = false;
     $("list").hidden = true;
@@ -1073,6 +1117,35 @@
     var cur = N.cleanTags($("e-tags").value);
     if (cur.indexOf(g) === -1) cur.push(g);
     $("e-tags").value = cur.join(", ");
+  }
+
+  /* ---------- preview and editor state ---------- */
+  function togglePreview() {
+    var previewing = !$("e-preview").hidden;
+    if (!previewing) {
+      if (!Md) { say(t("toast.previewUnavailable", "The preview did not load."), "bad"); return; }
+      $("e-preview").innerHTML = Md.render($("e-body").value);
+      $("e-preview").hidden = false;
+      $("e-body").hidden = true;
+      $("e-preview-btn").textContent = t("editor.write", "Write");
+    } else {
+      $("e-preview").hidden = true;
+      $("e-body").hidden = false;
+      $("e-preview-btn").textContent = t("editor.preview", "Preview");
+      $("e-body").focus();
+    }
+  }
+
+  function drawEditorState() {
+    if (!state.editing) return;
+    var body = $("e-body").value;
+    var words = Md ? Md.wordCount(body) : 0;
+    $("e-stats").textContent = tf("editor.stats", { words: words, chars: body.length });
+    var dirty = state.draftTouched;
+    var el = $("e-dirty");
+    el.textContent = dirty ? t("editor.unsaved", "unsaved") : t("editor.saved", "saved");
+    el.className = dirty ? "dirty" : "clean";
+    el.title = dirty ? t("editor.dirtyHint", "") : "";
   }
 
   function saveEditor() {
@@ -1366,6 +1439,8 @@
     $("bulk-tag-add").addEventListener("click", bulkTag);
     $("bulk-folder").addEventListener("change", function () { bulkMove($("bulk-folder").value); });
     $("tags").addEventListener("click", function (e) {
+      var ren = e.target.closest("[data-rename]");
+      if (ren) { renameTag(ren.getAttribute("data-rename")); return; }
       var b = e.target.closest("[data-tag]");
       if (!b) return;
       var tag = b.getAttribute("data-tag");
@@ -1431,6 +1506,7 @@
     $("e-del").addEventListener("click", deleteEditor);
     $("e-seal").addEventListener("click", toggleSeal);
     $("e-suggest-btn").addEventListener("click", runSuggest);
+    $("e-preview-btn").addEventListener("click", togglePreview);
     $("e-suggest").addEventListener("click", function (e) {
       var b = e.target.closest("button");
       if (!b) return;
@@ -1446,6 +1522,7 @@
     $("e-body").addEventListener("input", function () {
       state.draftTouched = true;
       drawBacklinks();
+      drawEditorState();
       scheduleDraft();
     });
     ["e-title", "e-tags", "e-folder"].forEach(function (id) {

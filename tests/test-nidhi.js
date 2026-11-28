@@ -282,6 +282,25 @@ const FIXED = () => new Date("2026-11-28T06:00:00.000Z");
   eq("M19 the tag is cleaned", N.retag(recs, ["r-2"], "#Big  Tag", {}, FIXED)[0].tags, ["x", "big", "tag"]);
 }
 
+/* M20 — renaming a tag moves every record and folds into one already in use */
+{
+  const recs = [
+    N.newRecord({ title: "a", tags: "sugar, log" }, { id: "r-1", clock: FIXED }),
+    N.newRecord({ title: "b", tags: "sugar" }, { id: "r-2", clock: FIXED }),
+    N.newRecord({ title: "c", tags: "bp" }, { id: "r-3", clock: FIXED }),
+    N.remove(N.newRecord({ title: "d", tags: "sugar" }, { id: "r-4", clock: FIXED }), FIXED)
+  ];
+  const out = N.renameTag(recs, "sugar", "glucose", FIXED);
+  eq("M20 two live records changed", out.map(r => r.id), ["r-1", "r-2"]);
+  eq("M20 the old tag is gone", out.map(r => r.tags.join(",")), ["log,glucose", "glucose"]);
+  eq("M20 a tombstone is left alone", N.renameTag(recs, "sugar", "x", FIXED).length, 2);
+  eq("M20 folding into an existing tag does not duplicate",
+    N.renameTag(recs, "sugar", "log", FIXED)[0].tags, ["log"]);
+  eq("M20 renaming to itself changes nothing", N.renameTag(recs, "sugar", "sugar", FIXED).length, 0);
+  eq("M20 an empty target is refused", N.renameTag(recs, "sugar", "  ", FIXED).length, 0);
+  eq("M20 the caller's array is untouched", recs[0].tags, ["sugar", "log"]);
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi record model — " + (pass + fail) + " checks");

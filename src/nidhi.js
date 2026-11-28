@@ -378,6 +378,51 @@
     }).filter(Boolean);
   }
 
+  /* Rename a tag everywhere it is used. Returns the records that changed, and
+     folds into an existing tag rather than creating a duplicate. */
+  function renameTag(records, from, to, clock) {
+    var oldTag = cleanTags(from)[0];
+    var newTag = cleanTags(to)[0];
+    if (!oldTag || !newTag || oldTag === newTag) return [];
+    var out = [];
+    (records || []).forEach(function (r) {
+      if (r.deleted || (r.tags || []).indexOf(oldTag) === -1) return;
+      var tags = r.tags.filter(function (g) { return g !== oldTag; });
+      if (tags.indexOf(newTag) === -1) tags.push(newTag);
+      out.push(touch(r, { tags: tags }, clock));
+    });
+    return out;
+  }
+
+  /* Where a query matches, as data rather than markup: the view escapes each
+     piece and wraps the hits, so a search for "<script>" cannot become one. */
+  function highlightParts(text, query) {
+    var source = String(text == null ? "" : text);
+    var terms = String(query == null ? "" : query).trim().split(/\s+/).filter(Boolean);
+    if (!terms.length || !source) return [{ text: source, hit: false }];
+
+    var lower = source.toLowerCase();
+    var marks = new Array(source.length);
+    terms.forEach(function (term) {
+      var t = term.toLowerCase();
+      var at = lower.indexOf(t);
+      while (at !== -1) {
+        for (var i = at; i < at + t.length; i++) marks[i] = true;
+        at = lower.indexOf(t, at + t.length);
+      }
+    });
+
+    var parts = [], cur = "", curHit = !!marks[0];
+    for (var i = 0; i < source.length; i++) {
+      var hit = !!marks[i];
+      if (hit !== curHit && cur) { parts.push({ text: cur, hit: curHit }); cur = ""; }
+      curHit = hit;
+      cur += source[i];
+    }
+    if (cur) parts.push({ text: cur, hit: curHit });
+    return parts;
+  }
+
   /* ---------- stats ---------- */
 
   function stats(records) {
@@ -421,6 +466,8 @@
     alive: alive,
     stats: stats,
     tagCounts: tagCounts,
+    renameTag: renameTag,
+    highlightParts: highlightParts,
     applyToMany: applyToMany,
     retag: retag,
     cleanTags: cleanTags,

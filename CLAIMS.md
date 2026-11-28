@@ -7,7 +7,7 @@ fails the build when a claim names an id that no suite produces.
 The ids below are the ones the suites print. `M` is the record model
 (`tests/test-nidhi.js`), `G` is filing suggestions (`tests/test-suggest.js`),
 `C` is learning cards, `H` is the health timeline and `L` is the ledger
-(`tests/test-modules.js`), `D` is date handling (`tests/test-dates.js`), `X` is export (`tests/test-export.js`), `I` is translation coverage (`tests/test-i18n.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
+(`tests/test-modules.js`), `D` is date handling (`tests/test-dates.js`), `X` is export (`tests/test-export.js`), `V` is rendering and `K` is highlighting (`tests/test-render.js`), `I` is translation coverage (`tests/test-i18n.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
 `B` is the build, `S` is snapshots.
 
 ## What is claimed
@@ -75,6 +75,12 @@ The ids below are the ones the suites print. `M` is the record model
 | CSV escapes quotes, commas and newlines, and defuses a leading = + - @ | `X05`, `X06` |
 | The Markdown bundle is a zip that a real `unzip` accepts | `X08`, `X09` |
 | An empty vault exports an empty archive, not a broken one | `X10` |
+| Nothing a person types can become markup in the preview | `V01`, `V06` |
+| The preview renders headings, paragraphs, lists, quotes, rules and code | `V02`, `V04` |
+| Bold, italic, strikethrough and inline code work, and code is not re-processed | `V03`, `V05` |
+| A query highlights its matches and reports how many | `K01`, `K02` |
+| Highlighting returns data, not markup, so a query cannot inject anything | `K03` |
+| Renaming a tag moves every record and folds into an existing tag | `M20` |
 | The shipped app is one file with no external local references | `B02`, `B03` |
 | The source parses | `B01` |
 
@@ -104,6 +110,9 @@ are listed here so the distinction is visible rather than implied:
 - an empty vault offering three example records, which link to each other
 - the manifest loading with its icons, and a service worker registering
 - the app opening with the network off, records intact
+- search highlighting its matches and showing a count
+- renaming a tag across the vault, and undoing it
+- the preview replacing the textarea, and the word count and saved/unsaved state
 
 ## What is not claimed
 

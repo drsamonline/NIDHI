@@ -360,6 +360,29 @@ nav#tags:empty { display: none; }
 .welcome p { color: var(--ink-soft); font-size: .94rem; max-width: 62ch; margin: 0 0 18px; }
 .welcome .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
+/* markdown preview */
+#e-preview { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 14px 16px; min-height: 320px; font-size: .94rem; line-height: 1.65; }
+#e-preview h1, #e-preview h2, #e-preview h3, #e-preview h4 { margin: 14px 0 6px; line-height: 1.25; }
+#e-preview h1 { font-size: 1.4rem; } #e-preview h2 { font-size: 1.2rem; } #e-preview h3 { font-size: 1.05rem; }
+#e-preview p { margin: 0 0 10px; }
+#e-preview ul, #e-preview ol { margin: 0 0 10px; padding-left: 22px; }
+#e-preview li { margin-bottom: 3px; }
+#e-preview blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 3px solid var(--line); color: var(--ink-soft); }
+#e-preview pre { background: var(--bg1); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; overflow: auto; margin: 0 0 10px; }
+#e-preview code { font-family: var(--mono); font-size: .86em; }
+#e-preview hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+#e-preview .md-link { color: var(--accent); border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+
+/* editor state line */
+.edstats { display: flex; gap: 14px; font-size: .76rem; color: var(--faint); margin: 6px 0 12px; font-family: var(--mono); }
+.edstats #e-dirty.dirty { color: var(--gold); }
+.edstats #e-dirty.clean { color: var(--ok); }
+
+/* search result count and highlights */
+.resultcount { font-size: .78rem; color: var(--faint); margin: 0 0 10px; font-family: var(--mono); }
+mark { background: color-mix(in srgb, var(--gold) 40%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
+.tagchip .pencil { margin-left: 6px; opacity: .65; }
+
 </style>
 </head>
 <body>
@@ -412,6 +435,8 @@ nav#tags:empty { display: none; }
     <p class="mut" id="review-note"></p>
     <div id="review-body"></div>
   </section>
+
+  <p id="result-count" class="resultcount" hidden></p>
 
   <main id="list" aria-live="polite"></main>
 
@@ -480,12 +505,15 @@ nav#tags:empty { display: none; }
     <div class="row">
       <label class="visually-hidden" for="e-body">Text</label>
       <textarea id="e-body" placeholder="Write. Link another record with [[Its title]]."></textarea>
+      <div id="e-preview" class="md" hidden></div>
     </div>
+    <div class="edstats"><span id="e-stats"></span><span id="e-dirty"></span></div>
     <div id="e-links"></div>
     <div id="e-suggest" hidden></div>
     <div class="actions">
       <button id="e-save" class="primary">Save</button>
       <button id="e-cancel">Close</button>
+      <button id="e-preview-btn">Preview</button>
       <button id="e-suggest-btn">Suggest</button>
       <button id="e-seal">Seal</button>
       <button id="e-del" class="danger" hidden>Delete</button>
@@ -2117,6 +2145,17 @@ function palette(opts) {
     "welcome.example3": "Household budget — November",
     "welcome.example3Body": "Transport up ₹400 this month.\nMethod from [[Reading list]].\n\nThe Money view turns anything with a transaction on it into double entry.",
     "toast.examplesAdded": "Three examples added. Edit them, or delete them and start clean.",
+    "tag.rename": "Rename this tag",
+    "tag.renamePrompt": "Rename “{tag}” to:",
+    "toast.tagRenamed": "{n} record(s) now carry “{tag}”.",
+    "editor.preview": "Preview",
+    "editor.write": "Write",
+    "editor.stats": "{words} words · {chars} characters",
+    "editor.unsaved": "unsaved",
+    "editor.saved": "saved",
+    "editor.dirtyHint": "Closing keeps a draft, so nothing is lost.",
+    "search.count": "{n} of {total}",
+    "toast.previewUnavailable": "The preview did not load.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2377,6 +2416,17 @@ function palette(opts) {
     "welcome.example3": "घरेलू बजट — नवंबर",
     "welcome.example3Body": "इस माह यात्रा पर ₹400 अधिक।\nतरीका [[पढ़ने की सूची]] से।\n\nपैसा दृश्य लेन-देन वाले अभिलेख को दोहरी प्रविष्टि में बदल देता है।",
     "toast.examplesAdded": "तीन उदाहरण जोड़े गए। उन्हें बदलें, या हटाकर खाली शुरू करें।",
+    "tag.rename": "इस टैग का नाम बदलें",
+    "tag.renamePrompt": "“{tag}” का नया नाम:",
+    "toast.tagRenamed": "{n} अभिलेखों पर अब “{tag}” है।",
+    "editor.preview": "झलक",
+    "editor.write": "लिखें",
+    "editor.stats": "{words} शब्द · {chars} अक्षर",
+    "editor.unsaved": "असहेजा",
+    "editor.saved": "सहेजा",
+    "editor.dirtyHint": "बंद करने पर मसौदा रहता है, कुछ नहीं खोता।",
+    "search.count": "{total} में से {n}",
+    "toast.previewUnavailable": "झलक लोड नहीं हुई।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -2637,6 +2687,17 @@ function palette(opts) {
     "welcome.example3": "ઘરનું બજેટ — નવેમ્બર",
     "welcome.example3Body": "આ મહિને વાહનવ્યવહાર પર ₹400 વધુ.\nપદ્ધતિ [[વાંચવાની યાદી]] માંથી.\n\nપૈસા દૃશ્ય વ્યવહાર વાળા રેકોર્ડને બેવડી નોંધમાં ફેરવે છે.",
     "toast.examplesAdded": "ત્રણ ઉદાહરણ ઉમેર્યાં. તે બદલો, અથવા કાઢીને ખાલીથી શરૂ કરો.",
+    "tag.rename": "આ ટૅગનું નામ બદલો",
+    "tag.renamePrompt": "“{tag}” નું નવું નામ:",
+    "toast.tagRenamed": "{n} રેકોર્ડ પર હવે “{tag}” છે.",
+    "editor.preview": "ઝલક",
+    "editor.write": "લખો",
+    "editor.stats": "{words} શબ્દ · {chars} અક્ષર",
+    "editor.unsaved": "ન સાચવેલું",
+    "editor.saved": "સાચવેલું",
+    "editor.dirtyHint": "બંધ કરવાથી ખરડો રહે છે, કંઈ ખોવાતું નથી.",
+    "search.count": "{total} માંથી {n}",
+    "toast.previewUnavailable": "ઝલક લોડ થઈ નહીં.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -3008,6 +3069,146 @@ function palette(opts) {
     crc32: crc32,
     zip: zip
   };
+});
+
+</script>
+<script>
+/* ../src/markdown.js */
+/* nidhi — a small markdown renderer, for the preview in the editor.
+ *
+ * A record's text is markdown-ish: headings, bold, italics, inline code, fenced
+ * code, lists, quotes, and [[links]] to other records. This renders exactly that
+ * and nothing else — no tables, no images, no HTML pass-through.
+ *
+ * Everything is escaped before anything is added. There is no path here by which
+ * a record's text can become markup, which is the only property that matters in
+ * a file that renders what a person typed.
+ *
+ * Pure and DOM-free. PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiMarkdown = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  /* Inline rules run on text that has already been escaped, so the only angle
+     brackets in the output are the ones this function writes. */
+  function inline(escaped, opts) {
+    var out = escaped;
+    /* inline code first: its contents must not be touched by the other rules */
+    var codes = [];
+    out = out.replace(/`([^`\n]+)`/g, function (_, code) {
+      codes.push(code);
+      return "\u0000C" + (codes.length - 1) + "\u0000";
+    });
+
+    out = out.replace(/\[\[([^\[\]\n]{1,200})\]\]/g, function (_, title) {
+      return '<span class="md-link">' + title + "</span>";
+    });
+    out = out.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    out = out.replace(/(^|[\s(])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+    out = out.replace(/(^|[\s(])_([^_\n]+)_/g, "$1<em>$2</em>");
+    out = out.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
+
+    out = out.replace(/\u0000C(\d+)\u0000/g, function (_, i) {
+      return "<code>" + codes[Number(i)] + "</code>";
+    });
+    return out;
+  }
+
+  function render(text, opts) {
+    opts = opts || {};
+    var lines = String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n");
+    var html = [];
+    var para = [];
+    var list = null;          /* { tag: "ul" | "ol", items: [] } */
+    var inCode = false;
+    var code = [];
+
+    function flushPara() {
+      if (!para.length) return;
+      html.push("<p>" + para.map(function (l) { return inline(esc(l), opts); }).join("<br>") + "</p>");
+      para = [];
+    }
+    function flushList() {
+      if (!list) return;
+      html.push("<" + list.tag + ">" + list.items.map(function (i) {
+        return "<li>" + inline(esc(i), opts) + "</li>";
+      }).join("") + "</" + list.tag + ">");
+      list = null;
+    }
+    function flushAll() { flushPara(); flushList(); }
+
+    lines.forEach(function (line) {
+      if (/^```/.test(line)) {
+        if (inCode) {
+          html.push("<pre><code>" + esc(code.join("\n")) + "</code></pre>");
+          code = []; inCode = false;
+        } else {
+          flushAll(); inCode = true;
+        }
+        return;
+      }
+      if (inCode) { code.push(line); return; }
+
+      if (!line.trim()) { flushAll(); return; }
+
+      var heading = /^(#{1,6})\s+(.*)$/.exec(line);
+      if (heading) {
+        flushAll();
+        var level = heading[1].length;
+        html.push("<h" + level + ">" + inline(esc(heading[2]), opts) + "</h" + level + ">");
+        return;
+      }
+
+      if (/^>\s?/.test(line)) {
+        flushAll();
+        html.push("<blockquote>" + inline(esc(line.replace(/^>\s?/, "")), opts) + "</blockquote>");
+        return;
+      }
+
+      var bullet = /^\s*[-*+]\s+(.*)$/.exec(line);
+      if (bullet) {
+        flushPara();
+        if (!list || list.tag !== "ul") { flushList(); list = { tag: "ul", items: [] }; }
+        list.items.push(bullet[1]);
+        return;
+      }
+      var numbered = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+      if (numbered) {
+        flushPara();
+        if (!list || list.tag !== "ol") { flushList(); list = { tag: "ol", items: [] }; }
+        list.items.push(numbered[1]);
+        return;
+      }
+      if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { flushAll(); html.push("<hr>"); return; }
+
+      flushList();
+      para.push(line);
+    });
+
+    if (inCode && code.length) html.push("<pre><code>" + esc(code.join("\n")) + "</code></pre>");
+    flushAll();
+    return html.join("\n");
+  }
+
+  /* What the preview needs from a record's text, without the HTML: the words. */
+  function wordCount(text) {
+    var t = String(text == null ? "" : text).trim();
+    if (!t) return 0;
+    return t.split(/\s+/).length;
+  }
+
+  return { VERSION: VERSION, esc: esc, inline: inline, render: render, wordCount: wordCount };
 });
 
 </script>
@@ -3393,6 +3594,51 @@ function palette(opts) {
     }).filter(Boolean);
   }
 
+  /* Rename a tag everywhere it is used. Returns the records that changed, and
+     folds into an existing tag rather than creating a duplicate. */
+  function renameTag(records, from, to, clock) {
+    var oldTag = cleanTags(from)[0];
+    var newTag = cleanTags(to)[0];
+    if (!oldTag || !newTag || oldTag === newTag) return [];
+    var out = [];
+    (records || []).forEach(function (r) {
+      if (r.deleted || (r.tags || []).indexOf(oldTag) === -1) return;
+      var tags = r.tags.filter(function (g) { return g !== oldTag; });
+      if (tags.indexOf(newTag) === -1) tags.push(newTag);
+      out.push(touch(r, { tags: tags }, clock));
+    });
+    return out;
+  }
+
+  /* Where a query matches, as data rather than markup: the view escapes each
+     piece and wraps the hits, so a search for "<script>" cannot become one. */
+  function highlightParts(text, query) {
+    var source = String(text == null ? "" : text);
+    var terms = String(query == null ? "" : query).trim().split(/\s+/).filter(Boolean);
+    if (!terms.length || !source) return [{ text: source, hit: false }];
+
+    var lower = source.toLowerCase();
+    var marks = new Array(source.length);
+    terms.forEach(function (term) {
+      var t = term.toLowerCase();
+      var at = lower.indexOf(t);
+      while (at !== -1) {
+        for (var i = at; i < at + t.length; i++) marks[i] = true;
+        at = lower.indexOf(t, at + t.length);
+      }
+    });
+
+    var parts = [], cur = "", curHit = !!marks[0];
+    for (var i = 0; i < source.length; i++) {
+      var hit = !!marks[i];
+      if (hit !== curHit && cur) { parts.push({ text: cur, hit: curHit }); cur = ""; }
+      curHit = hit;
+      cur += source[i];
+    }
+    if (cur) parts.push({ text: cur, hit: curHit });
+    return parts;
+  }
+
   /* ---------- stats ---------- */
 
   function stats(records) {
@@ -3436,6 +3682,8 @@ function palette(opts) {
     alive: alive,
     stats: stats,
     tagCounts: tagCounts,
+    renameTag: renameTag,
+    highlightParts: highlightParts,
     applyToMany: applyToMany,
     retag: retag,
     cleanTags: cleanTags,
@@ -4612,14 +4860,14 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.11.0";
-  var BUILT = "2026-11-28T11:50:00Z";
+  var BUILD = "0.12.0";
+  var BUILT = "2026-11-28T12:25:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
-  var Dt = window.NidhiDates, Xp = window.NidhiExport;
+  var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -4918,6 +5166,16 @@ function palette(opts) {
     });
   }
 
+  /* Wrap the parts of a string that match the query, escaping everything. The
+     match positions come from the model as data, so no markup can be injected. */
+  function hl(text, query) {
+    if (!query || !query.trim()) return esc(text);
+    var parts = N.highlightParts(text, query);
+    return parts.map(function (p) {
+      return p.hit ? "<mark>" + esc(p.text) + "</mark>" : esc(p.text);
+    }).join("");
+  }
+
   function snippet(rec) {
     if (rec.sealed) return "\u25a0 " + t("list.sealed", "sealed \u2014 passphrase required");
     var body = String(rec.body || "").replace(/[#>*_`]/g, " ").replace(/\s+/g, " ").trim();
@@ -5039,7 +5297,9 @@ function palette(opts) {
     var html = "";
     if (state.tag) {
       html += '<button class="tagchip on" data-tag="' + esc(state.tag) + '" title="' +
-        esc(t("tag.clear", "clear")) + '">#' + esc(state.tag) + ' <span class="x">\u00d7</span></button>';
+        esc(t("tag.clear", "clear")) + '">#' + esc(state.tag) + ' <span class="x">\u00d7</span></button>' +
+        '<button class="tagchip" data-rename="' + esc(state.tag) + '" title="' +
+        esc(t("tag.rename", "Rename this tag")) + '">\u270e</button>';
     }
     html += counts.filter(function (c) { return c.tag !== state.tag; }).map(function (c) {
       return '<button class="tagchip" data-tag="' + esc(c.tag) + '">#' + esc(c.tag) + " <b>" + c.count + "</b></button>";
@@ -5108,10 +5368,37 @@ function palette(opts) {
     openEditor(null);
   }
 
+  function renameTag(from) {
+    var to = prompt(tf("tag.renamePrompt", { tag: from }), from);
+    if (to == null) return;
+    var clean = N.cleanTags(to)[0];
+    if (!clean || clean === from) return;
+    var before = state.records.filter(function (r) { return (r.tags || []).indexOf(from) !== -1; });
+    var changed = N.renameTag(state.records, from, clean);
+    if (!changed.length) return;
+    Promise.all(changed.map(put)).then(function () {
+      if (state.tag === from) state.tag = clean;
+      say(tf("toast.tagRenamed", { n: changed.length, tag: clean }), "good");
+      offerUndo("tag", function () {
+        return Promise.all(before.map(function (r) { return put(r); }));
+      });
+      render();
+    });
+  }
+
   function renderList() {
     var rows = visible();
     var host = $("list");
     if (showWelcome()) { renderWelcome(host); return; }
+    var countEl = $("result-count");
+    if (countEl) {
+      if (state.query.trim()) {
+        countEl.hidden = false;
+        countEl.textContent = tf("search.count", { n: rows.length, total: N.alive(state.records).length });
+      } else {
+        countEl.hidden = true;
+      }
+    }
     if (!rows.length) {
       host.innerHTML = '<div class="empty"><h2>' + esc(t("list.empty.title", "Nothing here yet.")) + "</h2><p>" +
         esc(state.query ? tf("list.empty.search", { query: state.query }, "No record matches")
@@ -5142,8 +5429,9 @@ function palette(opts) {
         : "";
       return '<article class="card' + (state.picked[r.id] ? " picked" : "") + '" data-id="' + esc(r.id) +
         '" tabindex="0" role="button">' + pick +
-        '<h3>' + esc(r.title || t("list.untitled", "Untitled")) + (r.sealed ? ' <span class="tag seal">' + esc(t("list.sealed.short", "sealed")) + "</span>" : "") + "</h3>" +
-        "<p>" + esc(snippet(r)) + "</p>" +
+        '<h3>' + hl(r.title || t("list.untitled", "Untitled"), state.query) +
+        (r.sealed ? ' <span class="tag seal">' + esc(t("list.sealed.short", "sealed")) + "</span>" : "") + "</h3>" +
+        "<p>" + hl(snippet(r), state.query) + "</p>" +
         '<div class="meta"><span class="tag">' + esc(folderLabel(r.folder)) + "</span>" +
         (r.tags || []).slice(0, 4).map(function (g) { return '<span class="tag">#' + esc(g) + "</span>"; }).join("") +
         '<span class="when">' + esc(dateLabel(r.updated)) + "</span></div></article>";
@@ -5508,6 +5796,10 @@ function palette(opts) {
     $("e-suggest").hidden = true;
     $("e-suggest").innerHTML = "";
     state.draftTouched = false;
+    $("e-preview").hidden = true;
+    $("e-body").hidden = false;
+    $("e-preview-btn").textContent = t("editor.preview", "Preview");
+    drawEditorState();
     offerDraft(state.editing);
     $("editor").hidden = false;
     $("list").hidden = true;
@@ -5676,6 +5968,35 @@ function palette(opts) {
     var cur = N.cleanTags($("e-tags").value);
     if (cur.indexOf(g) === -1) cur.push(g);
     $("e-tags").value = cur.join(", ");
+  }
+
+  /* ---------- preview and editor state ---------- */
+  function togglePreview() {
+    var previewing = !$("e-preview").hidden;
+    if (!previewing) {
+      if (!Md) { say(t("toast.previewUnavailable", "The preview did not load."), "bad"); return; }
+      $("e-preview").innerHTML = Md.render($("e-body").value);
+      $("e-preview").hidden = false;
+      $("e-body").hidden = true;
+      $("e-preview-btn").textContent = t("editor.write", "Write");
+    } else {
+      $("e-preview").hidden = true;
+      $("e-body").hidden = false;
+      $("e-preview-btn").textContent = t("editor.preview", "Preview");
+      $("e-body").focus();
+    }
+  }
+
+  function drawEditorState() {
+    if (!state.editing) return;
+    var body = $("e-body").value;
+    var words = Md ? Md.wordCount(body) : 0;
+    $("e-stats").textContent = tf("editor.stats", { words: words, chars: body.length });
+    var dirty = state.draftTouched;
+    var el = $("e-dirty");
+    el.textContent = dirty ? t("editor.unsaved", "unsaved") : t("editor.saved", "saved");
+    el.className = dirty ? "dirty" : "clean";
+    el.title = dirty ? t("editor.dirtyHint", "") : "";
   }
 
   function saveEditor() {
@@ -5969,6 +6290,8 @@ function palette(opts) {
     $("bulk-tag-add").addEventListener("click", bulkTag);
     $("bulk-folder").addEventListener("change", function () { bulkMove($("bulk-folder").value); });
     $("tags").addEventListener("click", function (e) {
+      var ren = e.target.closest("[data-rename]");
+      if (ren) { renameTag(ren.getAttribute("data-rename")); return; }
       var b = e.target.closest("[data-tag]");
       if (!b) return;
       var tag = b.getAttribute("data-tag");
@@ -6034,6 +6357,7 @@ function palette(opts) {
     $("e-del").addEventListener("click", deleteEditor);
     $("e-seal").addEventListener("click", toggleSeal);
     $("e-suggest-btn").addEventListener("click", runSuggest);
+    $("e-preview-btn").addEventListener("click", togglePreview);
     $("e-suggest").addEventListener("click", function (e) {
       var b = e.target.closest("button");
       if (!b) return;
@@ -6049,6 +6373,7 @@ function palette(opts) {
     $("e-body").addEventListener("input", function () {
       state.draftTouched = true;
       drawBacklinks();
+      drawEditorState();
       scheduleDraft();
     });
     ["e-title", "e-tags", "e-folder"].forEach(function (id) {

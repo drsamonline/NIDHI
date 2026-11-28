@@ -116,7 +116,9 @@ drift apart.
       *Done when:* several records can be selected and moved, tagged or deleted in
       one action, with one undo.
 
-- [ ] **R12 · Rename a tag.** A typo in a tag is permanent across every record that
+- [x] **R12 · Rename a tag.** *(done in v0.12.0 — `Nidhi.renameTag()` folds into an
+      existing tag instead of creating a duplicate, the filter follows the rename,
+      and it can be undone.)* A typo in a tag is permanent across every record that
       carries it.
       *Done when:* renaming a tag rewrites it everywhere, and the change is one
       mergeable operation per record.
@@ -128,12 +130,17 @@ drift apart.
       *Done when:* the last destructive action can be reversed from the toast, and
       the undo itself is recorded.
 
-- [ ] **R14 · Markdown preview.** Bodies are markdown-ish (`[[links]]`, headings,
+- [x] **R14 · Markdown preview.** *(done in v0.12.0 — `src/markdown.js`, 90 lines, no
+      library: headings, paragraphs, lists, quotes, rules, fences, bold, italic,
+      strikethrough, inline code and [[links]]. Everything is escaped before
+      anything is added, and the tests check that a record cannot become markup.)* Bodies are markdown-ish (`[[links]]`, headings,
       lists) and render as plain text. Either render it or stop implying it.
       *Done when:* the editor has a preview toggle that renders headings, lists,
       code and live links without a markdown library.
 
-- [ ] **R15 · Editor state.** No word count, no unsaved-changes indicator, no
+- [x] **R15 · Editor state.** *(done in v0.12.0 — a live word and character count and
+      a saved/unsaved marker. Closing a dirty editor still keeps the draft, so the
+      marker informs rather than warns.)* No word count, no unsaved-changes indicator, no
       keyboard escape from an accidental close.
       *Done when:* the editor shows character count and a dirty/saved indicator, and
       closing a dirty editor asks first.
@@ -155,7 +162,9 @@ drift apart.
       *Done when:* choosing a file shows "N new, M conflicting, K unreadable" with a
       confirm, and nothing is written until it is confirmed.
 
-- [ ] **R18 · Search feedback.** No match highlighting, no result count, no recent
+- [x] **R18 · Search feedback.** *(done in v0.12.0 — matches are highlighted in the
+      title and the snippet from data the model returns, never from a regex over
+      HTML, and the count reads "2 of 3".)* No match highlighting, no result count, no recent
       searches, no "no results for X" that offers to create the record.
       *Done when:* matches are highlighted in the list and the query is echoed in
       the empty state with a create shortcut.

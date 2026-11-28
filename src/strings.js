@@ -287,6 +287,17 @@
     "welcome.example3": "Household budget — November",
     "welcome.example3Body": "Transport up ₹400 this month.\nMethod from [[Reading list]].\n\nThe Money view turns anything with a transaction on it into double entry.",
     "toast.examplesAdded": "Three examples added. Edit them, or delete them and start clean.",
+    "tag.rename": "Rename this tag",
+    "tag.renamePrompt": "Rename “{tag}” to:",
+    "toast.tagRenamed": "{n} record(s) now carry “{tag}”.",
+    "editor.preview": "Preview",
+    "editor.write": "Write",
+    "editor.stats": "{words} words · {chars} characters",
+    "editor.unsaved": "unsaved",
+    "editor.saved": "saved",
+    "editor.dirtyHint": "Closing keeps a draft, so nothing is lost.",
+    "search.count": "{n} of {total}",
+    "toast.previewUnavailable": "The preview did not load.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -547,6 +558,17 @@
     "welcome.example3": "घरेलू बजट — नवंबर",
     "welcome.example3Body": "इस माह यात्रा पर ₹400 अधिक।\nतरीका [[पढ़ने की सूची]] से।\n\nपैसा दृश्य लेन-देन वाले अभिलेख को दोहरी प्रविष्टि में बदल देता है।",
     "toast.examplesAdded": "तीन उदाहरण जोड़े गए। उन्हें बदलें, या हटाकर खाली शुरू करें।",
+    "tag.rename": "इस टैग का नाम बदलें",
+    "tag.renamePrompt": "“{tag}” का नया नाम:",
+    "toast.tagRenamed": "{n} अभिलेखों पर अब “{tag}” है।",
+    "editor.preview": "झलक",
+    "editor.write": "लिखें",
+    "editor.stats": "{words} शब्द · {chars} अक्षर",
+    "editor.unsaved": "असहेजा",
+    "editor.saved": "सहेजा",
+    "editor.dirtyHint": "बंद करने पर मसौदा रहता है, कुछ नहीं खोता।",
+    "search.count": "{total} में से {n}",
+    "toast.previewUnavailable": "झलक लोड नहीं हुई।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -807,6 +829,17 @@
     "welcome.example3": "ઘરનું બજેટ — નવેમ્બર",
     "welcome.example3Body": "આ મહિને વાહનવ્યવહાર પર ₹400 વધુ.\nપદ્ધતિ [[વાંચવાની યાદી]] માંથી.\n\nપૈસા દૃશ્ય વ્યવહાર વાળા રેકોર્ડને બેવડી નોંધમાં ફેરવે છે.",
     "toast.examplesAdded": "ત્રણ ઉદાહરણ ઉમેર્યાં. તે બદલો, અથવા કાઢીને ખાલીથી શરૂ કરો.",
+    "tag.rename": "આ ટૅગનું નામ બદલો",
+    "tag.renamePrompt": "“{tag}” નું નવું નામ:",
+    "toast.tagRenamed": "{n} રેકોર્ડ પર હવે “{tag}” છે.",
+    "editor.preview": "ઝલક",
+    "editor.write": "લખો",
+    "editor.stats": "{words} શબ્દ · {chars} અક્ષર",
+    "editor.unsaved": "ન સાચવેલું",
+    "editor.saved": "સાચવેલું",
+    "editor.dirtyHint": "બંધ કરવાથી ખરડો રહે છે, કંઈ ખોવાતું નથી.",
+    "search.count": "{total} માંથી {n}",
+    "toast.previewUnavailable": "ઝલક લોડ થઈ નહીં.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
