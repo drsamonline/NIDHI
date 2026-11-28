@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.19.0";
-  var BUILT = "2026-11-28T17:25:00Z";
+  var BUILD = "0.20.0";
+  var BUILT = "2026-11-28T18:05:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -45,6 +45,11 @@
   function say(msg, kind) {
     var el = $("toast");
     if (!el) return;
+    /* Every caller that wants an undo calls offerUndo() straight after this, so
+       clearing it here is safe — and it stops a new message from appearing with
+       the previous action's Undo still attached, which reads as if it undoes the
+       thing the message is about. */
+    hideUndo();
     $("toast-msg").textContent = msg;
     el.className = "toast show " + (kind || "");
     clearTimeout(say._t);
@@ -892,6 +897,26 @@
               esc(t("action.delete", "Delete")) + "</button></td></tr>";
           }).join("") + "</tbody></table>";
       }
+      /* budgets: a limit per tag, and how much of it is gone this month */
+      var budgets = Loom.storage.get("budgets", {}) || {};
+      var thisMonth = new Date().toISOString().slice(0, 7);
+      var bars = Lg.budgetStatus(state.records, budgets, thisMonth);
+      if (bars.length) {
+        html += "<h3>" + esc(t("money.budgets", "Budgets")) + " <span class='mut' style='font-weight:400;font-size:.78rem'>" +
+          esc(Dt ? Dt.formatMonth(thisMonth, state.lang) : thisMonth) + "</span></h3><div class='budgets'>" +
+          bars.map(function (b) {
+            return "<div class='budget" + (b.over ? " over" : "") + "'>" +
+              "<div class='bhead'><span class='btag'>#" + esc(b.tag) + "</span>" +
+              "<span class='bnum'>₹" + Lg.rupees(b.spent) + " / ₹" + Lg.rupees(b.limit) + "</span>" +
+              "<button class='linkish' data-budget='" + esc(b.tag) + "'>" + esc(t("money.setBudget", "Change")) + "</button></div>" +
+              "<div class='bbar'><i style='width:" + b.pct + "%'></i></div>" +
+              "<div class='bfoot mut'>" + (b.over
+                ? tf("money.overBy", { amount: "₹" + Lg.rupees(-b.left) })
+                : tf("money.leftOf", { amount: "₹" + Lg.rupees(b.left) })) + "</div></div>";
+          }).join("") + "</div>";
+      }
+      html += "<p><button class='linkish' id='budget-add'>" + esc(t("money.addBudget", "Set a budget")) + "</button></p>";
+
       if (spend.length) {
         html += "<h3>" + esc(t("money.spendByAccount", "Spend by account")) + "</h3><table><thead><tr><th>" +
           esc(t("money.account", "Account")) + "</th><th class='num'>" + esc(t("money.total", "Total")) + "</th></tr></thead><tbody>" +
@@ -1956,6 +1981,32 @@
     });
     $("tx-form").addEventListener("submit", postTransaction);
     $("money-body").addEventListener("click", editTx);
+    $("money-body").addEventListener("click", function (e) {
+      var add = e.target.closest("#budget-add");
+      var change = e.target.closest("[data-budget]");
+      if (!add && !change) return;
+      var tag = change ? change.getAttribute("data-budget") : "";
+      var budgets = Loom.storage.get("budgets", {}) || {};
+      var answer = prompt(tf("money.budgetPrompt", { tag: tag || "" }), tag ? (budgets[tag] / 100).toString() : "");
+      if (answer === null) return;
+      var name = tag;
+      if (!change) {
+        var named = prompt(t("money.budgetTag", "Which tag?"), "");
+        if (!named) return;
+        name = N.cleanTags(named)[0] || "";
+        if (!name) return;
+      }
+      var rupees = Lg.toPaise(answer);
+      if (rupees == null || rupees <= 0) {
+        if (answer !== "") { say(t("toast.notAnAmount", "That is not an amount."), "bad"); return; }
+        delete budgets[name];
+      } else {
+        budgets[name] = rupees;
+      }
+      Loom.storage.set("budgets", budgets);
+      renderMoney();
+      say(t("money.budgetSaved", "Budget saved."), "good");
+    });
     $("sync-form").addEventListener("submit", connectSync);
     $("sync-stop").addEventListener("click", stopSync);
     $("sync-find").addEventListener("click", findHosts);

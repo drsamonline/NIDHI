@@ -5,6 +5,17 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.20.0] — 2026-11-28
+
+### Added
+- **Budgets.** A monthly limit on a tag — `#groceries`, `#fuel` — with what is spent,
+  what is left, and a bar that turns red when it goes past. Budgeted by tag rather
+  than by account because there is one expense account and many things you spend on.
+
+### Fixed
+- A new toast kept the previous action's **Undo** attached, so "Budget saved" offered
+  an undo that would have reversed the transaction posted before it.
+
 ## [0.19.0] — 2026-11-28
 
 ### Added

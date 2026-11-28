@@ -410,6 +410,17 @@ button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78re
 .fileitem button { padding: 2px 7px; font-size: .72rem; }
 .fileitem .x { color: var(--accent); }
 
+/* budgets */
+.budgets { display: grid; gap: 10px; margin: 8px 0 14px; }
+.budget { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 12px; background: var(--surface); }
+.budget .bhead { display: flex; align-items: baseline; gap: 10px; font-size: .84rem; }
+.budget .btag { font-family: var(--mono); color: var(--accent); }
+.budget .bnum { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+.budget .bbar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 7px 0 4px; }
+.budget .bbar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.budget.over .bbar i { background: var(--danger); }
+.budget .bfoot { font-size: .74rem; }
+
 </style>
 </head>
 <body>
@@ -2271,6 +2282,14 @@ function palette(opts) {
     "sync.picked": "Address filled in. Add the PIN and connect.",
     "sync.noScan": "Discovery is not available here.",
     "sync.asked": "{n} record(s) changed on both devices — review below.",
+    "money.budgets": "Budgets",
+    "money.addBudget": "Set a budget",
+    "money.setBudget": "Change",
+    "money.overBy": "{amount} over",
+    "money.leftOf": "{amount} left",
+    "money.budgetPrompt": "Monthly limit for #{tag} in rupees. Empty removes it.",
+    "money.budgetTag": "Which tag?",
+    "money.budgetSaved": "Budget saved.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2590,6 +2609,14 @@ function palette(opts) {
     "sync.picked": "पता भर गया। पिन डालकर जोड़ें।",
     "sync.noScan": "यहाँ खोज उपलब्ध नहीं है।",
     "sync.asked": "{n} अभिलेख दोनों ओर बदले — नीचे देखें।",
+    "money.budgets": "बजट",
+    "money.addBudget": "बजट तय करें",
+    "money.setBudget": "बदलें",
+    "money.overBy": "{amount} अधिक",
+    "money.leftOf": "{amount} बचे",
+    "money.budgetPrompt": "#{tag} की मासिक सीमा रुपये में। खाली छोड़ने पर हट जाएगी।",
+    "money.budgetTag": "कौन सा टैग?",
+    "money.budgetSaved": "बजट सहेजा गया।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -2909,6 +2936,14 @@ function palette(opts) {
     "sync.picked": "સરનામું ભરાયું. પિન નાખીને જોડો.",
     "sync.noScan": "અહીં શોધ ઉપલબ્ધ નથી.",
     "sync.asked": "{n} રેકોર્ડ બંને બાજુ બદલાયા — નીચે જુઓ.",
+    "money.budgets": "બજેટ",
+    "money.addBudget": "બજેટ નક્કી કરો",
+    "money.setBudget": "બદલો",
+    "money.overBy": "{amount} વધુ",
+    "money.leftOf": "{amount} બાકી",
+    "money.budgetPrompt": "#{tag} ની માસિક મર્યાદા રૂપિયામાં. ખાલી છોડવાથી દૂર થશે.",
+    "money.budgetTag": "કયો ટૅગ?",
+    "money.budgetSaved": "બજેટ સાચવ્યું.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -5136,6 +5171,46 @@ function palette(opts) {
       .sort(function (x, y) { return y.paise - x.paise; });
   }
 
+  /* What each budget has left this month. A budget is a limit in paise on a tag —
+     "groceries", "fuel" — because there is one expense account and many things you
+     spend on, and the tag is the only thing that tells them apart. Spending is what
+     landed on an expense account inside the month with that tag; deletions do not
+     count. A record tagged twice counts in both budgets, which is right: it belongs
+     to both. */
+  function budgetStatus(records, budgets, month) {
+    var accounts = accountsOf(records);
+    budgets = budgets || {};
+    var spent = {};
+    Object.keys(budgets).forEach(function (t) { spent[t] = 0; });
+
+    (records || []).filter(isTxRecord).forEach(function (r) {
+      var t = r.tx;
+      var key = String(t.date || "").slice(0, 7);
+      if (month && key !== month) return;
+      if (typeOf(t.to, accounts) !== "expense") return;
+      var amount = Math.round(Number(t.amount) || 0);
+      (r.tags || []).forEach(function (tag) {
+        if (spent[tag] !== undefined) spent[tag] += amount;
+      });
+    });
+
+    return Object.keys(budgets).filter(function (t) {
+      return (Number(budgets[t]) || 0) > 0;
+    }).map(function (t) {
+      var limit = Math.round(Number(budgets[t]) || 0);
+      var used = spent[t] || 0;
+      var left = limit - used;
+      return {
+        tag: t,
+        limit: limit,
+        spent: used,
+        left: left,
+        over: left < 0,
+        pct: limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0
+      };
+    }).sort(function (x, y) { return y.pct - x.pct; });
+  }
+
   function rupees(paise) {
     var neg = paise < 0;
     var p = Math.abs(Math.round(paise));
@@ -5184,6 +5259,7 @@ function palette(opts) {
     netWorth: netWorth,
     byMonth: byMonth,
     spendByAccount: spendByAccount,
+    budgetStatus: budgetStatus,
     rupees: rupees,
     toPaise: toPaise
   };
@@ -5563,8 +5639,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.19.0";
-  var BUILT = "2026-11-28T17:25:00Z";
+  var BUILD = "0.20.0";
+  var BUILT = "2026-11-28T18:05:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -5599,6 +5675,11 @@ function palette(opts) {
   function say(msg, kind) {
     var el = $("toast");
     if (!el) return;
+    /* Every caller that wants an undo calls offerUndo() straight after this, so
+       clearing it here is safe — and it stops a new message from appearing with
+       the previous action's Undo still attached, which reads as if it undoes the
+       thing the message is about. */
+    hideUndo();
     $("toast-msg").textContent = msg;
     el.className = "toast show " + (kind || "");
     clearTimeout(say._t);
@@ -6446,6 +6527,26 @@ function palette(opts) {
               esc(t("action.delete", "Delete")) + "</button></td></tr>";
           }).join("") + "</tbody></table>";
       }
+      /* budgets: a limit per tag, and how much of it is gone this month */
+      var budgets = Loom.storage.get("budgets", {}) || {};
+      var thisMonth = new Date().toISOString().slice(0, 7);
+      var bars = Lg.budgetStatus(state.records, budgets, thisMonth);
+      if (bars.length) {
+        html += "<h3>" + esc(t("money.budgets", "Budgets")) + " <span class='mut' style='font-weight:400;font-size:.78rem'>" +
+          esc(Dt ? Dt.formatMonth(thisMonth, state.lang) : thisMonth) + "</span></h3><div class='budgets'>" +
+          bars.map(function (b) {
+            return "<div class='budget" + (b.over ? " over" : "") + "'>" +
+              "<div class='bhead'><span class='btag'>#" + esc(b.tag) + "</span>" +
+              "<span class='bnum'>₹" + Lg.rupees(b.spent) + " / ₹" + Lg.rupees(b.limit) + "</span>" +
+              "<button class='linkish' data-budget='" + esc(b.tag) + "'>" + esc(t("money.setBudget", "Change")) + "</button></div>" +
+              "<div class='bbar'><i style='width:" + b.pct + "%'></i></div>" +
+              "<div class='bfoot mut'>" + (b.over
+                ? tf("money.overBy", { amount: "₹" + Lg.rupees(-b.left) })
+                : tf("money.leftOf", { amount: "₹" + Lg.rupees(b.left) })) + "</div></div>";
+          }).join("") + "</div>";
+      }
+      html += "<p><button class='linkish' id='budget-add'>" + esc(t("money.addBudget", "Set a budget")) + "</button></p>";
+
       if (spend.length) {
         html += "<h3>" + esc(t("money.spendByAccount", "Spend by account")) + "</h3><table><thead><tr><th>" +
           esc(t("money.account", "Account")) + "</th><th class='num'>" + esc(t("money.total", "Total")) + "</th></tr></thead><tbody>" +
@@ -7510,6 +7611,32 @@ function palette(opts) {
     });
     $("tx-form").addEventListener("submit", postTransaction);
     $("money-body").addEventListener("click", editTx);
+    $("money-body").addEventListener("click", function (e) {
+      var add = e.target.closest("#budget-add");
+      var change = e.target.closest("[data-budget]");
+      if (!add && !change) return;
+      var tag = change ? change.getAttribute("data-budget") : "";
+      var budgets = Loom.storage.get("budgets", {}) || {};
+      var answer = prompt(tf("money.budgetPrompt", { tag: tag || "" }), tag ? (budgets[tag] / 100).toString() : "");
+      if (answer === null) return;
+      var name = tag;
+      if (!change) {
+        var named = prompt(t("money.budgetTag", "Which tag?"), "");
+        if (!named) return;
+        name = N.cleanTags(named)[0] || "";
+        if (!name) return;
+      }
+      var rupees = Lg.toPaise(answer);
+      if (rupees == null || rupees <= 0) {
+        if (answer !== "") { say(t("toast.notAnAmount", "That is not an amount."), "bad"); return; }
+        delete budgets[name];
+      } else {
+        budgets[name] = rupees;
+      }
+      Loom.storage.set("budgets", budgets);
+      renderMoney();
+      say(t("money.budgetSaved", "Budget saved."), "good");
+    });
     $("sync-form").addEventListener("submit", connectSync);
     $("sync-stop").addEventListener("click", stopSync);
     $("sync-find").addEventListener("click", findHosts);

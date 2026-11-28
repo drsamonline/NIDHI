@@ -174,6 +174,46 @@
       .sort(function (x, y) { return y.paise - x.paise; });
   }
 
+  /* What each budget has left this month. A budget is a limit in paise on a tag —
+     "groceries", "fuel" — because there is one expense account and many things you
+     spend on, and the tag is the only thing that tells them apart. Spending is what
+     landed on an expense account inside the month with that tag; deletions do not
+     count. A record tagged twice counts in both budgets, which is right: it belongs
+     to both. */
+  function budgetStatus(records, budgets, month) {
+    var accounts = accountsOf(records);
+    budgets = budgets || {};
+    var spent = {};
+    Object.keys(budgets).forEach(function (t) { spent[t] = 0; });
+
+    (records || []).filter(isTxRecord).forEach(function (r) {
+      var t = r.tx;
+      var key = String(t.date || "").slice(0, 7);
+      if (month && key !== month) return;
+      if (typeOf(t.to, accounts) !== "expense") return;
+      var amount = Math.round(Number(t.amount) || 0);
+      (r.tags || []).forEach(function (tag) {
+        if (spent[tag] !== undefined) spent[tag] += amount;
+      });
+    });
+
+    return Object.keys(budgets).filter(function (t) {
+      return (Number(budgets[t]) || 0) > 0;
+    }).map(function (t) {
+      var limit = Math.round(Number(budgets[t]) || 0);
+      var used = spent[t] || 0;
+      var left = limit - used;
+      return {
+        tag: t,
+        limit: limit,
+        spent: used,
+        left: left,
+        over: left < 0,
+        pct: limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0
+      };
+    }).sort(function (x, y) { return y.pct - x.pct; });
+  }
+
   function rupees(paise) {
     var neg = paise < 0;
     var p = Math.abs(Math.round(paise));
@@ -222,6 +262,7 @@
     netWorth: netWorth,
     byMonth: byMonth,
     spendByAccount: spendByAccount,
+    budgetStatus: budgetStatus,
     rupees: rupees,
     toPaise: toPaise
   };

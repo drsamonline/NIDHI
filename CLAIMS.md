@@ -69,6 +69,7 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| A budget is a limit on a tag, counted inside the month, ignoring deletions | `L10` |
 | A version that dominates is applied, a branch is held, and no-vector records keep the old rule | `M23` |
 | A record that arrives keeps attachments, transactions, schedules and provenance | `M22` |
 | A pairing line carries the address, room and PIN, and refuses anything else | `N10` |
@@ -144,6 +145,7 @@ workflow is still a claim worth naming:
 - an ordinary edit propagating with nothing asked
 - a genuine branch (one device disconnected while both edited) opening the review
   with the local copy left alone
+- a budget set, shown with what is left, and turning over when spending passes it
 
 ## What is not claimed
 

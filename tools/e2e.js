@@ -722,6 +722,60 @@ srv.listen(0,async()=>{
   await p.click('#e-cancel');
   await new Promise(r=>setTimeout(r,300));
 
+  // ---- R32: a budget is a limit on a tag, and it knows what is left ----
+  await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
+  await new Promise(r=>setTimeout(r,400));
+  // tag the transaction that was posted earlier
+  await p.evaluate(()=>{
+    const r = window.__nidhi.state.records.filter(x=>x.tx && !x.deleted)[0];
+    r.tags = ['groceries'];
+    return window.__nidhi.put(r);
+  });
+  await new Promise(r=>setTimeout(r,600));
+  const answerPrompt = async (d) => {
+    const m = d.message();
+    if (/Which tag|कौन|કયો/.test(m)) await d.accept('groceries');
+    else await d.accept('500');
+  };
+  p.on('dialog', answerPrompt);
+  await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  await p.evaluate(()=>document.getElementById('budget-add').click());
+  await new Promise(r=>setTimeout(r,900));
+
+  const budget=await p.evaluate(()=>{
+    const row=document.querySelector('.budget');
+    if(!row) return null;
+    return {
+      text:row.textContent,
+      pct:(row.querySelector('.bbar i')||{}).style ? row.querySelector('.bbar i').style.width : '',
+      over:row.classList.contains('over')
+    };
+  });
+  ok('a budget appears once it is set', !!budget, 'no .budget row');
+  ok('it names the tag', /groceries/.test(budget.text), budget.text);
+  ok('it shows the limit and what is spent', /500/.test(budget.text), budget.text);
+  ok('it says what is left', /left|बचे|બાકી/.test(budget.text), budget.text);
+
+  p.off('dialog', answerPrompt);
+
+  // spending past the limit marks it over
+  await p.evaluate(()=>{
+    const today=new Date().toISOString().slice(0,10);
+    const rec=window.Nidhi.newRecord({title:'Big shop',tags:['groceries']},{});
+    rec.tx={amount:60000,from:'bank',to:'expense',date:today,note:'big shop'};
+    return window.__nidhi.put(rec);
+  });
+  await new Promise(r=>setTimeout(r,700));
+  await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
+  await new Promise(r=>setTimeout(r,400));
+  const over=await p.evaluate(()=>{
+    const row=document.querySelector('.budget');
+    return row ? {over:row.classList.contains('over'), text:row.textContent} : null;
+  });
+  ok('spending past the limit marks the budget over', over && over.over, JSON.stringify(over));
+  ok('and says how far over', over && /over|अधिक|વધુ/.test(over.text), over ? over.text : '');
+
   // ---- R31/R35: edit a posted transaction, and closing balances ----
   await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
   await new Promise(r=>setTimeout(r,400));

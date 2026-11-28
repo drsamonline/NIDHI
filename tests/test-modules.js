@@ -246,6 +246,43 @@ const DAY = 86400000;
      !L.revise(rec, { amount: 25000.4 }).ok);
 }
 
+/* L10 — a budget is a limit on a tag, and it knows what is left */
+{
+  const recs = [
+    { tags: ["groceries"], tx: { amount: 30000, from: "bank", to: "expense", date: "2026-11-05" } },
+    { tags: ["groceries", "household"], tx: { amount: 25000, from: "bank", to: "expense", date: "2026-11-20" } },
+    { tags: ["fuel"], tx: { amount: 9000, from: "bank", to: "expense", date: "2026-11-10" } },
+    { tags: ["groceries"], tx: { amount: 99999, from: "bank", to: "expense", date: "2026-10-10" } },
+    { tags: ["groceries"], tx: { amount: 5000, from: "bank", to: "expense", date: "2026-11-25" }, deleted: true }
+  ];
+  const b = L.budgetStatus(recs, { groceries: 50000, fuel: 5000, rent: 20000 }, "2026-11");
+  const byTag = {};
+  b.forEach(x => { byTag[x.tag] = x; });
+
+  eq("L10 only budgets that exist are reported", b.length, 3);
+  eq("L10 the month's spending is summed", byTag.groceries.spent, 55000);
+  eq("L10 what is left is negative when over", byTag.groceries.left, -5000);
+  ok("L10 and it says so", byTag.groceries.over === true);
+  eq("L10 the bar is capped at 100", byTag.groceries.pct, 100);
+  eq("L10 another month is not counted", byTag.groceries.spent !== 154999, true);
+  eq("L10 a deletion is not counted", byTag.fuel.spent, 9000);
+  eq("L10 a budget with no spending is zero", byTag.rent.spent, 0);
+  eq("L10 and has all of it left", byTag.rent.left, 20000);
+  ok("L10 and is not over", byTag.rent.over === false);
+  eq("L10 the biggest share comes first", b[0].pct >= b[b.length - 1].pct, true);
+
+  const under = L.budgetStatus(recs, { fuel: 20000 }, "2026-11")[0];
+  eq("L10 a half-spent budget reports the percentage", under.pct, 45);
+  eq("L10 with the remainder", under.left, 11000);
+
+  eq("L10 no budgets is an empty list", L.budgetStatus(recs, {}, "2026-11").length, 0);
+  eq("L10 a zero limit is ignored", L.budgetStatus(recs, { fuel: 0 }, "2026-11").length, 0);
+  eq("L10 an untagged transaction counts for nothing", L.budgetStatus(
+    [{ tx: { amount: 5000, from: "bank", to: "expense", date: "2026-11-01" } }], { groceries: 1000 }, "2026-11")[0].spent, 0);
+  eq("L10 a transaction into an asset is not spending", L.budgetStatus(
+    [{ tags: ["groceries"], tx: { amount: 5000, from: "bank", to: "cash", date: "2026-11-01" } }], { groceries: 1000 }, "2026-11")[0].spent, 0);
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi modules — " + (pass + fail) + " checks");

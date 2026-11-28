@@ -328,3 +328,14 @@ button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78re
 .fileitem .fsize { color: var(--faint); font-family: var(--mono); font-size: .72rem; }
 .fileitem button { padding: 2px 7px; font-size: .72rem; }
 .fileitem .x { color: var(--accent); }
+
+/* budgets */
+.budgets { display: grid; gap: 10px; margin: 8px 0 14px; }
+.budget { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 12px; background: var(--surface); }
+.budget .bhead { display: flex; align-items: baseline; gap: 10px; font-size: .84rem; }
+.budget .btag { font-family: var(--mono); color: var(--accent); }
+.budget .bnum { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+.budget .bbar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 7px 0 4px; }
+.budget .bbar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.budget.over .bbar i { background: var(--danger); }
+.budget .bfoot { font-size: .74rem; }

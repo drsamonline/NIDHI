@@ -346,6 +346,14 @@
     "sync.picked": "Address filled in. Add the PIN and connect.",
     "sync.noScan": "Discovery is not available here.",
     "sync.asked": "{n} record(s) changed on both devices — review below.",
+    "money.budgets": "Budgets",
+    "money.addBudget": "Set a budget",
+    "money.setBudget": "Change",
+    "money.overBy": "{amount} over",
+    "money.leftOf": "{amount} left",
+    "money.budgetPrompt": "Monthly limit for #{tag} in rupees. Empty removes it.",
+    "money.budgetTag": "Which tag?",
+    "money.budgetSaved": "Budget saved.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -665,6 +673,14 @@
     "sync.picked": "पता भर गया। पिन डालकर जोड़ें।",
     "sync.noScan": "यहाँ खोज उपलब्ध नहीं है।",
     "sync.asked": "{n} अभिलेख दोनों ओर बदले — नीचे देखें।",
+    "money.budgets": "बजट",
+    "money.addBudget": "बजट तय करें",
+    "money.setBudget": "बदलें",
+    "money.overBy": "{amount} अधिक",
+    "money.leftOf": "{amount} बचे",
+    "money.budgetPrompt": "#{tag} की मासिक सीमा रुपये में। खाली छोड़ने पर हट जाएगी।",
+    "money.budgetTag": "कौन सा टैग?",
+    "money.budgetSaved": "बजट सहेजा गया।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -984,6 +1000,14 @@
     "sync.picked": "સરનામું ભરાયું. પિન નાખીને જોડો.",
     "sync.noScan": "અહીં શોધ ઉપલબ્ધ નથી.",
     "sync.asked": "{n} રેકોર્ડ બંને બાજુ બદલાયા — નીચે જુઓ.",
+    "money.budgets": "બજેટ",
+    "money.addBudget": "બજેટ નક્કી કરો",
+    "money.setBudget": "બદલો",
+    "money.overBy": "{amount} વધુ",
+    "money.leftOf": "{amount} બાકી",
+    "money.budgetPrompt": "#{tag} ની માસિક મર્યાદા રૂપિયામાં. ખાલી છોડવાથી દૂર થશે.",
+    "money.budgetTag": "કયો ટૅગ?",
+    "money.budgetSaved": "બજેટ સાચવ્યું.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
