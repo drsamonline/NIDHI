@@ -298,6 +298,8 @@
     "editor.dirtyHint": "Closing keeps a draft, so nothing is lost.",
     "search.count": "{n} of {total}",
     "toast.previewUnavailable": "The preview did not load.",
+    "list.more": "Show {n} more",
+    "toast.quota": "This browser is {pct}% full. Export a copy before it refuses the next write.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -569,6 +571,8 @@
     "editor.dirtyHint": "बंद करने पर मसौदा रहता है, कुछ नहीं खोता।",
     "search.count": "{total} में से {n}",
     "toast.previewUnavailable": "झलक लोड नहीं हुई।",
+    "list.more": "{n} और दिखाएँ",
+    "toast.quota": "यह ब्राउज़र {pct}% भर गया है। अगली बार लिखने से मना करने से पहले एक प्रति निर्यात करें।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -840,6 +844,8 @@
     "editor.dirtyHint": "બંધ કરવાથી ખરડો રહે છે, કંઈ ખોવાતું નથી.",
     "search.count": "{total} માંથી {n}",
     "toast.previewUnavailable": "ઝલક લોડ થઈ નહીં.",
+    "list.more": "{n} વધુ બતાવો",
+    "toast.quota": "આ બ્રાઉઝર {pct}% ભરાઈ ગયું છે. આગલી વખતે લખવાનું નકારે તે પહેલાં એક નકલ નિકાસ કરો.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

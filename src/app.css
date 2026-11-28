@@ -302,3 +302,7 @@ nav#tags:empty { display: none; }
 .resultcount { font-size: .78rem; color: var(--faint); margin: 0 0 10px; font-family: var(--mono); }
 mark { background: color-mix(in srgb, var(--gold) 40%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
 .tagchip .pencil { margin-left: 6px; opacity: .65; }
+
+/* the rest of a long list */
+.more { text-align: center; padding: 8px 0 4px; }
+.more button { font-size: .84rem; }

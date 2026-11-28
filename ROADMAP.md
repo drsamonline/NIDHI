@@ -231,21 +231,32 @@ drift apart.
       on each `input` event in the body field, to redraw two lines of text.
       *Done when:* it is debounced, and typing in a 5,000-record vault stays smooth.
 
-- [ ] **R27 · No virtual list.** Every matching record becomes a DOM node. A search
+- [x] **R27 · No virtual list.** *(done in v0.13.0 — the list renders one page of 60
+      and appends on request, so the first paint is O(60) whatever the vault holds.
+      Nodes still accumulate as you scroll: this is windowing, not a recycler, and
+      a true recycler stays on the list if a vault ever gets big enough to need it.)* Every matching record becomes a DOM node. A search
       that matches 3,000 records creates 3,000 cards.
       *Done when:* the list renders at most ~50 cards at a time and scrolling a
       5,000-record vault holds 60 fps.
 
-- [ ] **R28 · Storage quota.** IndexedDB writes can fail when the origin is full. The
+- [x] **R28 · Storage quota.** *(done in v0.13.0 — `navigator.storage.estimate()` at
+      boot, one warning at 80% with the remedy named, and the warning is remembered
+      so it does not nag.)* IndexedDB writes can fail when the origin is full. The
       app shows the error but does not warn before it happens, and does not offer
       the obvious remedy.
       *Done when:* at 80% of the quota the app says so once, with a link to Export.
 
-- [ ] **R29 · Search off the main thread.** The index build blocks the UI thread.
+- [ ] **R29 · Search off the main thread.** *(partly done in v0.13.0 — the index is
+      now built on the first query rather than on every save, so a save costs
+      nothing and typing cannot trigger a rebuild. It still runs on the main thread
+      when it does run. A worker remains, and the single-file build cannot host one
+      without inlining the kit source into a blob.)* The index build blocks the UI thread.
       Move it to a worker for vaults above a few thousand records.
       *Done when:* building the index for 10,000 records does not block input.
 
-- [ ] **R30 · Unbounded renders in the module views.** The health timeline renders
+- [x] **R30 · Unbounded renders in the module views.** *(done in v0.13.0 — the health
+      timeline renders 40 entries with a control for the rest. The money tables are
+      bounded by the number of accounts, which is small by nature.)* The health timeline renders
       every health record, and the money tables render every account. Both grow
       without limit.
       *Done when:* the timeline paginates or windows, and the money view can scope

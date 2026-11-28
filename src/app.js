@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.12.0";
-  var BUILT = "2026-11-28T12:25:00Z";
+  var BUILD = "0.13.0";
+  var BUILT = "2026-11-28T13:00:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -29,7 +29,8 @@
   var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false, sync: null, applyingRemote: false,
     syncLog: [], indexDirty: false, indexTimer: null, cacheTimer: null, backlinks: {}, draft: null,
     tag: null, selecting: false, picked: {}, undo: null, undoTimer: null,
-    sheetOpener: null, sheetTrap: null, pendingImport: null };
+    sheetOpener: null, sheetTrap: null, pendingImport: null,
+    shown: 60, healthShown: 40, quota: null };
 
   var $ = function (id) { return document.getElementById(id); };
   /* is the cursor somewhere a person is typing? the "/" shortcut must never
@@ -233,7 +234,7 @@
       rebuildIndex();
     }).catch(function (e) {
       state.records = Loom.storage.get("records-cache", []) || [];
-      rebuildIndex();
+      state.indexDirty = true;
       say(tf("toast.cacheOnly", { error: e.message }), "bad");
     });
   }
@@ -255,13 +256,17 @@
   /* The index is O(vault) to build and the backlink map is O(vault) to compute,
      so neither may run on every save or every keystroke. Both are coalesced
      behind one timer: twenty edits in a second cost one rebuild, not twenty. */
+  /* The index is expensive and almost never needed: most sessions search once,
+     if at all. It is now built on the first query and invalidated by a change,
+     so a save costs nothing and a burst of typing cannot trigger a rebuild. */
   function scheduleIndex() {
     state.indexDirty = true;
-    if (state.indexTimer) return;
-    state.indexTimer = setTimeout(function () {
-      state.indexTimer = null;
-      if (state.indexDirty) rebuildIndex();
-    }, 120);
+    state.backlinks = null;      /* also stale, and cheap to recompute lazily */
+  }
+
+  function ensureIndex() {
+    if (!state.indexDirty && state.index) return;
+    rebuildIndex();
   }
 
   function rebuildIndex() {
@@ -275,8 +280,30 @@
     } catch (e) { state.backlinks = {}; }
   }
 
+  function backlinksFor(id) {
+    if (!state.backlinks) rebuildIndex();
+    return (state.backlinks || {})[id] || [];
+  }
+
   /* The last-200 cache is a fallback for a browser that refuses IndexedDB. It
      is written once a second at most, not on every keystroke-save. */
+  /* IndexedDB fails when the origin is full, and the failure arrives as a write
+     error long after the point where anything could be done about it. This asks
+     the browser how much room is left and says so once, with the remedy. */
+  function checkQuota() {
+    if (!navigator.storage || !navigator.storage.estimate) return;
+    navigator.storage.estimate().then(function (est) {
+      if (!est || !est.quota) return;
+      var used = est.usage || 0;
+      var pct = used / est.quota;
+      state.quota = { used: used, quota: est.quota, pct: pct };
+      if (pct >= 0.8 && !Loom.storage.get("quota-warned", false)) {
+        Loom.storage.set("quota-warned", true);
+        say(tf("toast.quota", { pct: Math.round(pct * 100) }), "bad");
+      }
+    }).catch(function () { /* no estimate available: nothing to warn about */ });
+  }
+
   function scheduleCache() {
     if (state.cacheTimer) return;
     state.cacheTimer = setTimeout(function () {
@@ -301,6 +328,7 @@
     if (!state.query.trim()) {
       return live.slice().sort(function (a, b) { return String(b.updated).localeCompare(String(a.updated)); });
     }
+    ensureIndex();
     if (state.index) {
       try {
         return state.index.query(state.query, { fuzzy: true }).map(function (h) { return h.item; });
@@ -535,6 +563,13 @@
     });
   }
 
+  var PAGE = 60;
+
+  /* A vault with 5,000 records used to become 5,000 DOM nodes before the first
+     paint. The list now renders a page at a time and appends as you reach the
+     bottom: the first paint is O(60) whatever the vault holds. Nodes accumulate
+     as you scroll — this is windowing on scroll, not a recycler, and the roadmap
+     says so. */
   function renderList() {
     var rows = visible();
     var host = $("list");
@@ -571,7 +606,11 @@
         "</h2><p>" + esc(t("list.deletedEmpty.hint", "Records you delete wait here.")) + "</p></div>";
       return;
     }
-    host.innerHTML = rows.map(function (r) {
+    /* the window never shrinks below a page: clamping it to the current count
+       made it stick at the first record's worth and never grow */
+    var limit = Math.max(state.shown || PAGE, PAGE);
+    var page = rows.slice(0, limit);
+    host.innerHTML = page.map(function (r) {
       var pick = state.selecting
         ? '<input type="checkbox" class="pick" data-pick="' + esc(r.id) + '"' + (state.picked[r.id] ? " checked" : "") +
           ' aria-label="' + esc(r.title || t("list.untitled", "Untitled")) + '">'
@@ -585,6 +624,18 @@
         (r.tags || []).slice(0, 4).map(function (g) { return '<span class="tag">#' + esc(g) + "</span>"; }).join("") +
         '<span class="when">' + esc(dateLabel(r.updated)) + "</span></div></article>";
     }).join("");
+
+    if (rows.length > page.length) {
+      host.innerHTML += '<div class="more"><button id="show-more">' +
+        esc(tf("list.more", { n: rows.length - page.length })) + "</button></div>";
+    }
+  }
+
+  function showMore() {
+    state.shown = (state.shown || PAGE) + PAGE;
+    renderList();
+    var btn = document.getElementById("show-more");
+    if (btn) btn.focus();
   }
 
   function renderFooter() {
@@ -699,6 +750,7 @@
       return;
     }
     var ev = TL.timeline(state.records);
+    state.healthShown = Math.min(ev.length, state.healthShown || 40);
     $("health-stats").innerHTML = "<span><b>" + sum.count + "</b> " + esc(t("health.entries", "entries")) +
       "</span><span>" + esc(t("health.worst", "worst")) + " <b>" + sum.maxSeverity + "</b>/5</span><span>" +
       esc(t("health.average", "average")) + " <b>" + sum.avgSeverity + "</b>/5</span>" +
@@ -712,13 +764,17 @@
         }).join("")
       : '<span class="mut" style="font-size:.8rem">' + esc(t("health.noSeverity", "No severity recorded yet.")) + "</span>";
 
-    $("health-timeline").innerHTML = '<div class="tl">' + ev.map(function (e) {
+    var shownEv = ev.slice(0, state.healthShown);
+    $("health-timeline").innerHTML = '<div class="tl">' + shownEv.map(function (e) {
       return '<div class="ev"><div class="when">' + esc(dateLabel(e.date)) + "</div>" +
         '<div class="what">' + esc(e.text || "") +
         (e.severity > 1 ? '<span class="sev">' + esc(tf("health.severity", { n: e.severity })) + "</span>" : "") +
         ((e.tags || []).length ? " " + e.tags.map(function (g) { return '<span class="tag">#' + esc(g) + "</span>"; }).join(" ") : "") +
         "</div></div>";
-    }).join("") + "</div>";
+    }).join("") + "</div>" +
+    (ev.length > shownEv.length
+      ? '<div class="more"><button id="health-more">' + esc(tf("list.more", { n: ev.length - shownEv.length })) + "</button></div>"
+      : "");
   }
 
   /* ---------- money (ledger) ---------- */
@@ -977,7 +1033,7 @@
     var host = $("e-links");
     if (rec.sealed) { host.innerHTML = '<span class="mut">' + esc(t("editor.sealedLinks", "Sealed")) + "</span>"; return; }
     var links = N.parseLinks(rec.body);
-    var bl = (state.backlinks || {})[rec.id] || [];
+    var bl = backlinksFor(rec.id);
     var titles = {};
     N.alive(state.records).forEach(function (r) { titles[r.title.toLowerCase()] = r; });
     var out = "";
@@ -1427,7 +1483,7 @@
 
   /* ---------- events ---------- */
   function wire() {
-    $("q").addEventListener("input", function (e) { state.query = e.target.value; renderList(); });
+    $("q").addEventListener("input", function (e) { state.query = e.target.value; state.shown = PAGE; renderList(); });
     $("new").addEventListener("click", function () { switchView("records"); openEditor(null); });
     $("select-btn").addEventListener("click", function () {
       state.selecting = !state.selecting;
@@ -1445,9 +1501,15 @@
       if (!b) return;
       var tag = b.getAttribute("data-tag");
       state.tag = state.tag === tag ? null : tag;
+      state.shown = PAGE;
       render();
     });
     $("toast-undo").addEventListener("click", runUndo);
+    $("health-view").addEventListener("click", function (e) {
+      if (e.target.id !== "health-more") return;
+      state.healthShown = (state.healthShown || 40) + 40;
+      renderHealth();
+    });
     $("views").addEventListener("click", function (e) {
       var b = e.target.closest("[data-view]");
       if (b) switchView(b.getAttribute("data-view"));
@@ -1468,10 +1530,12 @@
       if (!b) return;
       state.folder = b.getAttribute("data-folder");
       state.query = "";
+      state.shown = PAGE;
       $("q").value = "";
       render();
     });
     $("list").addEventListener("click", function (e) {
+      if (e.target.id === "show-more") { showMore(); return; }
       if (e.target.id === "welcome-create") { createExamples(); return; }
       if (e.target.id === "welcome-skip") { dismissWelcome(); return; }
       var act = e.target.closest("[data-act]");
@@ -1617,6 +1681,7 @@
       $("new").textContent = t("nidhi_new", "New record");
       wire();
       registerWorker();
+      checkQuota();
       loadAll().then(function () {
         state.syncLog = Loom.storage.get("sync-log", []) || [];
         loadPendingConflicts();
@@ -1634,5 +1699,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 
-  window.__nidhi = { state: state, build: BUILD, built: BUILT };
+  window.__nidhi = { state: state, build: BUILD, built: BUILT, put: put };
 })();

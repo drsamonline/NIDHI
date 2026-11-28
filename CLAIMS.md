@@ -113,6 +113,8 @@ are listed here so the distinction is visible rather than implied:
 - search highlighting its matches and showing a count
 - renaming a tag across the vault, and undoing it
 - the preview replacing the textarea, and the word count and saved/unsaved state
+- a 400-record vault rendering one page of cards, with a count of what is left
+- saving a record not building the search index, and searching building it once
 
 ## What is not claimed
 
