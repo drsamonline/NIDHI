@@ -203,3 +203,41 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
 }
 .draft b { color: var(--ink); }
+
+/* tag filter row */
+nav#tags { display: flex; flex-wrap: wrap; gap: 6px; margin: -8px 0 16px; align-items: center; }
+nav#tags:empty { display: none; }
+.tagchip {
+  font-size: .76rem; padding: 4px 10px; border-radius: 999px; background: transparent;
+  border: 1px solid var(--line); color: var(--ink-soft);
+}
+.tagchip b { color: var(--faint); font-weight: 600; margin-left: 4px; }
+.tagchip.on { background: var(--ink); border-color: var(--ink); color: var(--bg0); }
+.tagchip.on b { color: color-mix(in srgb, var(--bg0) 70%, transparent); }
+.tagchip .x { margin-left: 6px; opacity: .7; }
+
+/* selection */
+.card.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.card .pick { float: right; margin: 0 0 8px 12px; width: 18px; height: 18px; accent-color: var(--accent); }
+#bulkbar {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 11px 14px; margin: 0 0 14px; border-radius: var(--radius);
+  border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  font-size: .84rem;
+}
+#bulkbar #bulk-count { font-weight: 600; }
+#bulkbar select, #bulkbar input { width: auto; padding: 6px 9px; font-size: .82rem; }
+#bulkbar input { max-width: 140px; }
+#bulkbar button { font-size: .8rem; padding: 6px 11px; }
+#bulkbar .danger { margin-left: auto; }
+
+/* undo in the toast */
+/* the toast itself must not swallow clicks, but its button must be clickable —
+   an Undo nobody can press is worse than no Undo */
+.toast #toast-undo { pointer-events: auto; }
+.toast #toast-undo {
+  margin-left: 12px; padding: 3px 10px; font-size: .78rem; border-radius: 4px;
+  background: transparent; border: 1px solid color-mix(in srgb, var(--bg0) 55%, transparent);
+  color: inherit; font-weight: 600;
+}
+.toast #toast-undo:hover { background: color-mix(in srgb, var(--bg0) 18%, transparent); }

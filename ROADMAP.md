@@ -103,12 +103,15 @@ drift apart.
 
 ## P1 — The vault people will actually use
 
-- [ ] **R10 · Tag browsing.** Folders get chips; tags get nothing. There is no way
+- [x] **R10 · Tag browsing.** *(done in v0.8.0 — a tag row under the folder chips,
+      ranked by count, combining with folder and search; `Nidhi.tagCounts()`.)* Folders get chips; tags get nothing. There is no way
       to see what tags exist or to filter by one.
       *Done when:* the records view lists tags with counts and filtering by tag
       combines with folder and search.
 
-- [ ] **R11 · Bulk operations.** No multi-select. Moving twenty records means
+- [x] **R11 · Bulk operations.** *(done in v0.8.0 — Select reveals checkboxes, a bar
+      appears with move / add tag / delete, and the model has `applyToMany()` and
+      `retag()` so the rules stay testable.)* No multi-select. Moving twenty records means
       opening twenty records.
       *Done when:* several records can be selected and moved, tagged or deleted in
       one action, with one undo.
@@ -118,7 +121,9 @@ drift apart.
       *Done when:* renaming a tag rewrites it everywhere, and the change is one
       mergeable operation per record.
 
-- [ ] **R13 · Undo.** Delete and merge are irreversible in the UI. The toast is the
+- [x] **R13 · Undo.** *(done in v0.8.0 — one level, twelve seconds, for move, tag and
+      delete. Purge offers none, because it cannot be reversed and a button that
+      lies is worse than no button.)* Delete and merge are irreversible in the UI. The toast is the
       obvious place for a ten-second undo.
       *Done when:* the last destructive action can be reversed from the toast, and
       the undo itself is recorded.

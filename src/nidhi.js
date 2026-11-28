@@ -331,6 +331,53 @@
     return (records || []).filter(function (r) { return !r.deleted; });
   }
 
+  /* ---------- tags and bulk edits ---------- */
+
+  /* Every tag in use, with how many live records carry it. Sorted by count, then
+     alphabetically, so the row a person sees does not jump around between saves. */
+  function tagCounts(records) {
+    var counts = {};
+    alive(records).forEach(function (r) {
+      (r.tags || []).forEach(function (g) { counts[g] = (counts[g] || 0) + 1; });
+    });
+    return Object.keys(counts)
+      .map(function (g) { return { tag: g, count: counts[g] }; })
+      .sort(function (a, b) { return b.count - a.count || a.tag.localeCompare(b.tag); });
+  }
+
+  /* Apply one patch to many records. Returns the new records only — the caller
+     saves them — and never touches a record it was not given an id for. */
+  function applyToMany(records, ids, patch, clock) {
+    var wanted = {};
+    (ids || []).forEach(function (id) { wanted[id] = 1; });
+    var out = [];
+    (records || []).forEach(function (r) {
+      if (!wanted[r.id] || r.deleted) return;
+      out.push(touch(r, patch, clock));
+    });
+    return out;
+  }
+
+  /* Add or remove one tag across records, keeping the rest of the tag list. */
+  function retag(records, ids, tag, opts, clock) {
+    opts = opts || {};
+    /* The editor splits a tag field on commas and spaces, so a bulk add does the
+       same — otherwise "follow up" would mean two tags in one place and one tag
+       in the other. */
+    var clean = cleanTags(tag);
+    if (!clean.length) return [];
+    return (ids || []).map(function (id) {
+      var rec = (records || []).filter(function (r) { return r.id === id; })[0];
+      if (!rec || rec.deleted) return null;
+      var tags = (rec.tags || []).slice();
+      clean.forEach(function (g) {
+        tags = tags.filter(function (x) { return x !== g; });
+        if (opts.remove !== true) tags.push(g);
+      });
+      return touch(rec, { tags: tags }, clock);
+    }).filter(Boolean);
+  }
+
   /* ---------- stats ---------- */
 
   function stats(records) {
@@ -373,6 +420,9 @@
     deleted: deleted,
     alive: alive,
     stats: stats,
+    tagCounts: tagCounts,
+    applyToMany: applyToMany,
+    retag: retag,
     cleanTags: cleanTags,
     rid: rid
   };

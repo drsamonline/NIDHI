@@ -283,6 +283,44 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
 }
 .draft b { color: var(--ink); }
 
+/* tag filter row */
+nav#tags { display: flex; flex-wrap: wrap; gap: 6px; margin: -8px 0 16px; align-items: center; }
+nav#tags:empty { display: none; }
+.tagchip {
+  font-size: .76rem; padding: 4px 10px; border-radius: 999px; background: transparent;
+  border: 1px solid var(--line); color: var(--ink-soft);
+}
+.tagchip b { color: var(--faint); font-weight: 600; margin-left: 4px; }
+.tagchip.on { background: var(--ink); border-color: var(--ink); color: var(--bg0); }
+.tagchip.on b { color: color-mix(in srgb, var(--bg0) 70%, transparent); }
+.tagchip .x { margin-left: 6px; opacity: .7; }
+
+/* selection */
+.card.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.card .pick { float: right; margin: 0 0 8px 12px; width: 18px; height: 18px; accent-color: var(--accent); }
+#bulkbar {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 11px 14px; margin: 0 0 14px; border-radius: var(--radius);
+  border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  font-size: .84rem;
+}
+#bulkbar #bulk-count { font-weight: 600; }
+#bulkbar select, #bulkbar input { width: auto; padding: 6px 9px; font-size: .82rem; }
+#bulkbar input { max-width: 140px; }
+#bulkbar button { font-size: .8rem; padding: 6px 11px; }
+#bulkbar .danger { margin-left: auto; }
+
+/* undo in the toast */
+/* the toast itself must not swallow clicks, but its button must be clickable —
+   an Undo nobody can press is worse than no Undo */
+.toast #toast-undo { pointer-events: auto; }
+.toast #toast-undo {
+  margin-left: 12px; padding: 3px 10px; font-size: .78rem; border-radius: 4px;
+  background: transparent; border: 1px solid color-mix(in srgb, var(--bg0) 55%, transparent);
+  color: inherit; font-weight: 600;
+}
+.toast #toast-undo:hover { background: color-mix(in srgb, var(--bg0) 18%, transparent); }
+
 </style>
 </head>
 <body>
@@ -301,6 +339,7 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
       <option value="gu">ગુ</option>
     </select>
     <button id="theme" title="Toggle light and dark" aria-label="Toggle light and dark">◐</button>
+    <button id="select-btn" title="Select several records">Select</button>
     <button id="export" title="Export every record as JSON">Export</button>
     <label class="visually-hidden" for="import">Import</label>
     <input id="import" type="file" accept="application/json,.json" style="display:none">
@@ -316,6 +355,16 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
   </nav>
 
   <nav id="folders" aria-label="Folders"></nav>
+  <nav id="tags" aria-label="Tags"></nav>
+
+  <div id="bulkbar" hidden>
+    <span id="bulk-count"></span>
+    <select id="bulk-folder" aria-label="Move to"></select>
+    <input id="bulk-tag" type="text" autocomplete="off">
+    <button id="bulk-tag-add"></button>
+    <button id="bulk-delete" class="danger"></button>
+    <button id="bulk-cancel"></button>
+  </div>
 
   <section id="review" hidden aria-label="Conflicts to resolve">
     <h2 id="review-title">Conflicts</h2>
@@ -407,7 +456,9 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
   <footer class="foot" id="foot"></footer>
 </div>
 
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="toast" class="toast" role="status" aria-live="polite">
+  <span id="toast-msg"></span><button id="toast-undo" hidden>Undo</button>
+</div>
 
 <script>
 /* ../kits/web-kit.js */
@@ -1931,6 +1982,23 @@ function palette(opts) {
     "date.daysAgo": "{n} days ago",
     "date.inDays": "in {n} days",
     "toast.conflictsWaiting": "{n} unresolved conflict(s) are waiting below.",
+    "action.select": "Select",
+    "action.cancelSelect": "Cancel",
+    "action.undo": "Undo",
+    "bulk.selected": "{n} selected",
+    "bulk.moveTo": "Move to",
+    "bulk.addTag": "Add tag",
+    "bulk.tagPlaceholder": "tag",
+    "bulk.none": "Select records with the checkboxes, then choose an action.",
+    "tag.filter": "filter by tag",
+    "tag.clear": "clear",
+    "toast.moved": "{n} moved to {folder}.",
+    "toast.tagged": "{n} tagged “{tag}”.",
+    "toast.bulkDeleted": "{n} moved to Recently deleted.",
+    "toast.undone": "Undone.",
+    "toast.undoFailed": "Could not undo: {error}",
+    "toast.nothingSelected": "Nothing is selected.",
+    "dialog.bulkDelete": "Move {n} record(s) to Recently deleted? They keep their text until you purge them.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2138,6 +2206,23 @@ function palette(opts) {
     "date.daysAgo": "{n} दिन पहले",
     "date.inDays": "{n} दिन में",
     "toast.conflictsWaiting": "{n} अनसुलझे टकराव नीचे प्रतीक्षा में हैं।",
+    "action.select": "चुनें",
+    "action.cancelSelect": "रद्द करें",
+    "action.undo": "वापस लाएँ",
+    "bulk.selected": "{n} चुने गए",
+    "bulk.moveTo": "यहाँ भेजें",
+    "bulk.addTag": "टैग जोड़ें",
+    "bulk.tagPlaceholder": "टैग",
+    "bulk.none": "चेकबॉक्स से अभिलेख चुनें, फिर कोई काम चुनें।",
+    "tag.filter": "टैग से छाँटें",
+    "tag.clear": "हटाएँ",
+    "toast.moved": "{n} को {folder} में भेजा।",
+    "toast.tagged": "{n} पर “{tag}” टैग लगाया।",
+    "toast.bulkDeleted": "{n} हाल में हटाए गए में भेजे।",
+    "toast.undone": "वापस लाया।",
+    "toast.undoFailed": "वापस नहीं ला सके: {error}",
+    "toast.nothingSelected": "कुछ भी चुना नहीं गया।",
+    "dialog.bulkDelete": "{n} अभिलेख हाल में हटाए गए में भेजें? मिटाने तक उनका पाठ बना रहता है।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -2345,6 +2430,23 @@ function palette(opts) {
     "date.daysAgo": "{n} દિવસ પહેલાં",
     "date.inDays": "{n} દિવસમાં",
     "toast.conflictsWaiting": "{n} ન સુલઝેલા અથડામણ નીચે રાહ જુએ છે.",
+    "action.select": "પસંદ કરો",
+    "action.cancelSelect": "રદ કરો",
+    "action.undo": "પાછું લાવો",
+    "bulk.selected": "{n} પસંદ કર્યા",
+    "bulk.moveTo": "અહીં ખસેડો",
+    "bulk.addTag": "ટૅગ ઉમેરો",
+    "bulk.tagPlaceholder": "ટૅગ",
+    "bulk.none": "ચેકબોક્સથી રેકોર્ડ પસંદ કરો, પછી કોઈ કામ પસંદ કરો.",
+    "tag.filter": "ટૅગથી ગાળો",
+    "tag.clear": "દૂર કરો",
+    "toast.moved": "{n} ને {folder} માં ખસેડ્યા.",
+    "toast.tagged": "{n} પર “{tag}” ટૅગ લગાવ્યો.",
+    "toast.bulkDeleted": "{n} તાજેતરમાં કાઢેલામાં મોકલ્યા.",
+    "toast.undone": "પાછું લાવ્યું.",
+    "toast.undoFailed": "પાછું લાવી શક્યા નહીં: {error}",
+    "toast.nothingSelected": "કંઈ પસંદ કર્યું નથી.",
+    "dialog.bulkDelete": "{n} રેકોર્ડ તાજેતરમાં કાઢેલામાં મોકલવા? મિટાવે ત્યાં સુધી તેમનું લખાણ રહે છે.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -2810,6 +2912,53 @@ function palette(opts) {
     return (records || []).filter(function (r) { return !r.deleted; });
   }
 
+  /* ---------- tags and bulk edits ---------- */
+
+  /* Every tag in use, with how many live records carry it. Sorted by count, then
+     alphabetically, so the row a person sees does not jump around between saves. */
+  function tagCounts(records) {
+    var counts = {};
+    alive(records).forEach(function (r) {
+      (r.tags || []).forEach(function (g) { counts[g] = (counts[g] || 0) + 1; });
+    });
+    return Object.keys(counts)
+      .map(function (g) { return { tag: g, count: counts[g] }; })
+      .sort(function (a, b) { return b.count - a.count || a.tag.localeCompare(b.tag); });
+  }
+
+  /* Apply one patch to many records. Returns the new records only — the caller
+     saves them — and never touches a record it was not given an id for. */
+  function applyToMany(records, ids, patch, clock) {
+    var wanted = {};
+    (ids || []).forEach(function (id) { wanted[id] = 1; });
+    var out = [];
+    (records || []).forEach(function (r) {
+      if (!wanted[r.id] || r.deleted) return;
+      out.push(touch(r, patch, clock));
+    });
+    return out;
+  }
+
+  /* Add or remove one tag across records, keeping the rest of the tag list. */
+  function retag(records, ids, tag, opts, clock) {
+    opts = opts || {};
+    /* The editor splits a tag field on commas and spaces, so a bulk add does the
+       same — otherwise "follow up" would mean two tags in one place and one tag
+       in the other. */
+    var clean = cleanTags(tag);
+    if (!clean.length) return [];
+    return (ids || []).map(function (id) {
+      var rec = (records || []).filter(function (r) { return r.id === id; })[0];
+      if (!rec || rec.deleted) return null;
+      var tags = (rec.tags || []).slice();
+      clean.forEach(function (g) {
+        tags = tags.filter(function (x) { return x !== g; });
+        if (opts.remove !== true) tags.push(g);
+      });
+      return touch(rec, { tags: tags }, clock);
+    }).filter(Boolean);
+  }
+
   /* ---------- stats ---------- */
 
   function stats(records) {
@@ -2852,6 +3001,9 @@ function palette(opts) {
     deleted: deleted,
     alive: alive,
     stats: stats,
+    tagCounts: tagCounts,
+    applyToMany: applyToMany,
+    retag: retag,
     cleanTags: cleanTags,
     rid: rid
   };
@@ -4026,8 +4178,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.7.0";
-  var BUILT = "2026-11-28T09:25:00Z";
+  var BUILD = "0.8.0";
+  var BUILT = "2026-11-28T10:05:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -4044,7 +4196,8 @@ function palette(opts) {
   }
 
   var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false, sync: null, applyingRemote: false,
-    syncLog: [], indexDirty: false, indexTimer: null, cacheTimer: null, backlinks: {}, draft: null };
+    syncLog: [], indexDirty: false, indexTimer: null, cacheTimer: null, backlinks: {}, draft: null,
+    tag: null, selecting: false, picked: {}, undo: null, undoTimer: null };
 
   var $ = function (id) { return document.getElementById(id); };
   /* is the cursor somewhere a person is typing? the "/" shortcut must never
@@ -4059,10 +4212,46 @@ function palette(opts) {
   function say(msg, kind) {
     var el = $("toast");
     if (!el) return;
-    el.textContent = msg;
+    $("toast-msg").textContent = msg;
     el.className = "toast show " + (kind || "");
     clearTimeout(say._t);
-    say._t = setTimeout(function () { el.className = "toast"; }, 4200);
+    say._t = setTimeout(function () { el.className = "toast"; hideUndo(); }, 4200);
+  }
+
+  /* ---------- undo ----------
+     One level, and only for actions that can be reversed honestly: a delete is a
+     tombstone, so it can be restored; a purge cannot, and offers no undo rather
+     than a button that lies. */
+  function offerUndo(label, fn) {
+    state.undo = { label: label, fn: fn };
+    var btn = $("toast-undo");
+    btn.hidden = false;
+    btn.textContent = t("action.undo", "Undo");
+    clearTimeout(state.undoTimer);
+    state.undoTimer = setTimeout(hideUndo, 12000);
+  }
+
+  function hideUndo() {
+    var btn = $("toast-undo");
+    if (btn) btn.hidden = true;
+    state.undo = null;
+    clearTimeout(state.undoTimer);
+  }
+
+  function runUndo() {
+    if (!state.undo) return;
+    var fn = state.undo.fn;
+    hideUndo();
+    try {
+      Promise.resolve(fn()).then(function () {
+        say(t("toast.undone", "Undone."), "good");
+        render();
+      }).catch(function (e) {
+        say(tf("toast.undoFailed", { error: e.message }), "bad");
+      });
+    } catch (e) {
+      say(tf("toast.undoFailed", { error: e.message }), "bad");
+    }
   }
 
   /* ---------- i18n ---------- */
@@ -4106,7 +4295,8 @@ function palette(opts) {
       "v-money": "view.money", "v-sync": "view.sync",
       "new": "action.new", "export": "action.export", "import-btn": "action.import",
       "e-save": "action.save", "e-cancel": "action.close", "e-suggest-btn": "action.suggest",
-      "e-del": "action.delete", "tx-post": "action.post", "sync-connect": "action.connect"
+      "e-del": "action.delete", "tx-post": "action.post", "sync-connect": "action.connect",
+      "bulk-cancel": "action.cancelSelect"
     };
     Object.keys(labels).forEach(function (id) {
       var el = $(id);
@@ -4234,6 +4424,7 @@ function palette(opts) {
     }
     var live = N.alive(state.records);
     if (state.folder !== "all") live = live.filter(function (r) { return r.folder === state.folder; });
+    if (state.tag) live = live.filter(function (r) { return (r.tags || []).indexOf(state.tag) !== -1; });
     if (!state.query.trim()) {
       return live.slice().sort(function (a, b) { return String(b.updated).localeCompare(String(a.updated)); });
     }
@@ -4273,6 +4464,113 @@ function palette(opts) {
     $("folders").innerHTML = html;
   }
 
+  /* ---------- bulk selection ---------- */
+  function pickedIds() { return Object.keys(state.picked).filter(function (id) { return state.picked[id]; }); }
+
+  function renderBulk() {
+    var bar = $("bulkbar");
+    if (!bar) return;
+    var ids = pickedIds();
+    bar.hidden = !(state.selecting && state.view === "records");
+    $("select-btn").textContent = state.selecting ? t("action.cancelSelect", "Cancel") : t("action.select", "Select");
+    $("bulk-count").textContent = ids.length ? tf("bulk.selected", { n: ids.length })
+                                             : t("bulk.none", "Select records with the checkboxes.");
+    var sel = $("bulk-folder"), keep = sel.value;
+    sel.innerHTML = N.FOLDERS.map(function (f) {
+      return '<option value="' + esc(f) + '">' + esc(t("bulk.moveTo", "Move to")) + ": " + esc(folderLabel(f)) + "</option>";
+    }).join("");
+    if (keep) sel.value = keep;
+    $("bulk-tag-add").textContent = t("bulk.addTag", "Add tag");
+    $("bulk-tag").placeholder = t("bulk.tagPlaceholder", "tag");
+    $("bulk-delete").textContent = t("action.delete", "Delete");
+    $("bulk-cancel").textContent = t("action.cancelSelect", "Cancel");
+    $("bulk-delete").disabled = !ids.length;
+    $("bulk-tag-add").disabled = !ids.length;
+  }
+
+  /* Toggling a checkbox must not rebuild the list: re-rendering destroys the
+     node the person just clicked, drops focus, and makes a second click land on
+     a detached element. Only the card and the bar change. */
+  function togglePicked(id, on) {
+    if (on) state.picked[id] = true; else delete state.picked[id];
+    var card = document.querySelector('.card[data-id="' + id + '"]');
+    if (card) card.classList.toggle("picked", !!on);
+    renderBulk();
+  }
+
+  function endSelecting() {
+    state.selecting = false;
+    state.picked = {};
+    render();
+  }
+
+  function bulkMove(folder) {
+    var ids = pickedIds();
+    if (!ids.length) { say(t("toast.nothingSelected", "Nothing is selected."), "bad"); return; }
+    var before = state.records.filter(function (r) { return ids.indexOf(r.id) !== -1; });
+    var moved = N.applyToMany(state.records, ids, { folder: folder });
+    Promise.all(moved.map(put)).then(function () {
+      say(tf("toast.moved", { n: moved.length, folder: folderLabel(folder) }), "good");
+      offerUndo("move", function () {
+        return Promise.all(before.map(function (r) { return put(r); }));
+      });
+      state.picked = {};
+      render();
+    });
+  }
+
+  function bulkTag() {
+    var ids = pickedIds();
+    if (!ids.length) { say(t("toast.nothingSelected", "Nothing is selected."), "bad"); return; }
+    var tag = $("bulk-tag").value;
+    var changed = N.retag(state.records, ids, tag);
+    if (!changed.length) { say(t("bulk.tagPlaceholder", "tag") + "?", "bad"); return; }
+    var before = state.records.filter(function (r) { return ids.indexOf(r.id) !== -1; });
+    Promise.all(changed.map(put)).then(function () {
+      say(tf("toast.tagged", { n: changed.length, tag: N.cleanTags(tag).join(", ") }), "good");
+      $("bulk-tag").value = "";
+      offerUndo("tag", function () {
+        return Promise.all(before.map(function (r) { return put(r); }));
+      });
+      state.picked = {};
+      render();
+    });
+  }
+
+  function bulkDelete() {
+    var ids = pickedIds();
+    if (!ids.length) { say(t("toast.nothingSelected", "Nothing is selected."), "bad"); return; }
+    if (!confirm(tf("dialog.bulkDelete", { n: ids.length }))) return;
+    var before = state.records.filter(function (r) { return ids.indexOf(r.id) !== -1; });
+    var tombstones = before.map(function (r) { return N.remove(r); });
+    Promise.all(tombstones.map(put)).then(function () {
+      say(tf("toast.bulkDeleted", { n: tombstones.length }), "good");
+      offerUndo("delete", function () {
+        return Promise.all(before.map(function (r) { return put(r); }));
+      });
+      state.picked = {};
+      render();
+    });
+  }
+
+  function renderTags() {
+    var host = $("tags");
+    if (!host) return;
+    if (state.view !== "records" || state.folder === "__deleted") { host.innerHTML = ""; return; }
+    host.setAttribute("aria-label", t("tag.filter", "filter by tag"));
+    var counts = N.tagCounts(state.records).slice(0, 14);
+    if (!counts.length && !state.tag) { host.innerHTML = ""; return; }
+    var html = "";
+    if (state.tag) {
+      html += '<button class="tagchip on" data-tag="' + esc(state.tag) + '" title="' +
+        esc(t("tag.clear", "clear")) + '">#' + esc(state.tag) + ' <span class="x">\u00d7</span></button>';
+    }
+    html += counts.filter(function (c) { return c.tag !== state.tag; }).map(function (c) {
+      return '<button class="tagchip" data-tag="' + esc(c.tag) + '">#' + esc(c.tag) + " <b>" + c.count + "</b></button>";
+    }).join("");
+    host.innerHTML = html;
+  }
+
   function renderList() {
     var rows = visible();
     var host = $("list");
@@ -4300,7 +4598,12 @@ function palette(opts) {
       return;
     }
     host.innerHTML = rows.map(function (r) {
-      return '<article class="card" data-id="' + esc(r.id) + '" tabindex="0" role="button">' +
+      var pick = state.selecting
+        ? '<input type="checkbox" class="pick" data-pick="' + esc(r.id) + '"' + (state.picked[r.id] ? " checked" : "") +
+          ' aria-label="' + esc(r.title || t("list.untitled", "Untitled")) + '">'
+        : "";
+      return '<article class="card' + (state.picked[r.id] ? " picked" : "") + '" data-id="' + esc(r.id) +
+        '" tabindex="0" role="button">' + pick +
         '<h3>' + esc(r.title || t("list.untitled", "Untitled")) + (r.sealed ? ' <span class="tag seal">' + esc(t("list.sealed.short", "sealed")) + "</span>" : "") + "</h3>" +
         "<p>" + esc(snippet(r)) + "</p>" +
         '<div class="meta"><span class="tag">' + esc(folderLabel(r.folder)) + "</span>" +
@@ -4344,6 +4647,8 @@ function palette(opts) {
        should be instant, and a record that arrived over sync must already be
        in the DOM rather than appearing a beat later */
     renderNav();
+    renderTags();
+    renderBulk();
     renderList();
     if (state.view === "review") renderReview();
     else if (state.view === "health") renderHealth();
@@ -4838,6 +5143,7 @@ function palette(opts) {
     clearDraft(rec);
     put(N.remove(rec)).then(function () {
       say(t("toast.deleted", "Moved to Recently deleted."), "good");
+      offerUndo("delete", function () { return put(rec); });
       closeEditor(); render();
     });
   }
@@ -5004,6 +5310,23 @@ function palette(opts) {
   function wire() {
     $("q").addEventListener("input", function (e) { state.query = e.target.value; renderList(); });
     $("new").addEventListener("click", function () { switchView("records"); openEditor(null); });
+    $("select-btn").addEventListener("click", function () {
+      state.selecting = !state.selecting;
+      state.picked = {};
+      render();
+    });
+    $("bulk-cancel").addEventListener("click", endSelecting);
+    $("bulk-delete").addEventListener("click", bulkDelete);
+    $("bulk-tag-add").addEventListener("click", bulkTag);
+    $("bulk-folder").addEventListener("change", function () { bulkMove($("bulk-folder").value); });
+    $("tags").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-tag]");
+      if (!b) return;
+      var tag = b.getAttribute("data-tag");
+      state.tag = state.tag === tag ? null : tag;
+      render();
+    });
+    $("toast-undo").addEventListener("click", runUndo);
     $("views").addEventListener("click", function (e) {
       var b = e.target.closest("[data-view]");
       if (b) switchView(b.getAttribute("data-view"));
@@ -5036,7 +5359,14 @@ function palette(opts) {
         return;
       }
       if (state.folder === "__deleted") return;
+      var box = e.target.closest("[data-pick]");
+      if (box) { togglePicked(box.getAttribute("data-pick"), box.checked); return; }
       var card = e.target.closest("[data-id]");
+      if (card && state.selecting) {
+        var id = card.getAttribute("data-id");
+        togglePicked(id, !state.picked[id]);
+        return;
+      }
       if (!card) return;
       var rec = state.records.filter(function (r) { return r.id === card.getAttribute("data-id"); })[0];
       if (rec) openEditor(rec);

@@ -66,6 +66,9 @@ The ids below are the ones the suites print. `M` is the record model
 | A date renders in the reader's locale, never as a bare ISO slice | `D05`, `D06` |
 | "Today" and "yesterday" are calendar days, not 24-hour blocks | `D01`, `D02` |
 | A future or invalid timestamp is handled, not thrown at the view | `D03`, `D04` |
+| Tags are ranked by how many live records carry them, and tombstones do not count | `M17` |
+| One patch can be applied to many records, and nothing else is touched | `M18` |
+| Bulk tagging adds and removes, never duplicates, and cleans the tag like the editor | `M19` |
 | The shipped app is one file with no external local references | `B02`, `B03` |
 | The source parses | `B01` |
 
@@ -81,6 +84,9 @@ are listed here so the distinction is visible rather than implied:
 - an unresolved conflict survives a reload, and a resolved one does not come back
 - the sync log survives a reload
 - switching to Hindi or Gujarati repaints the whole interface, not just the list
+- filtering the list by a tag, and clearing it
+- selecting several records and moving or tagging them
+- undo putting a move, a tag or a delete back
 
 ## What is not claimed
 

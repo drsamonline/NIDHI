@@ -236,6 +236,52 @@ const FIXED = () => new Date("2026-11-28T06:00:00.000Z");
   ok("M16 deletion named as a field", r.conflicts[0].fields.indexOf("deleted") !== -1, JSON.stringify(r.conflicts[0].fields));
 }
 
+/* M17 — tag counts are ranked and ignore tombstones */
+{
+  const recs = [
+    N.newRecord({ title: "a", tags: "x, y" }, { id: "r-1", clock: FIXED }),
+    N.newRecord({ title: "b", tags: "x" }, { id: "r-2", clock: FIXED }),
+    N.newRecord({ title: "c", tags: "x, z" }, { id: "r-3", clock: FIXED }),
+    N.remove(N.newRecord({ title: "d", tags: "z, z2" }, { id: "r-4", clock: FIXED }), FIXED)
+  ];
+  const c = N.tagCounts(recs);
+  eq("M17 ranked by count", c.map(x => x.tag), ["x", "y", "z"]);
+  eq("M17 counts are right", c[0].count, 3);
+  eq("M17 tombstones do not count", c.filter(x => x.tag === "z2"), []);
+}
+
+/* M18 — one patch, many records, nothing else touched */
+{
+  const recs = [
+    N.newRecord({ title: "a", folder: "notes" }, { id: "r-1", clock: FIXED }),
+    N.newRecord({ title: "b", folder: "notes" }, { id: "r-2", clock: FIXED }),
+    N.newRecord({ title: "c", folder: "notes" }, { id: "r-3", clock: FIXED })
+  ];
+  const later = () => new Date("2026-11-29T00:00:00.000Z");
+  const out = N.applyToMany(recs, ["r-1", "r-3"], { folder: "finance" }, later);
+  eq("M18 only the chosen ids", out.map(r => r.id), ["r-1", "r-3"]);
+  eq("M18 the patch applied", out.map(r => r.folder), ["finance", "finance"]);
+  eq("M18 the caller's array is untouched", recs.map(r => r.folder), ["notes", "notes", "notes"]);
+  eq("M18 ids survive", out[0].id, "r-1");
+  eq("M18 an unknown id is ignored", N.applyToMany(recs, ["nope"], { folder: "finance" }, later).length, 0);
+  eq("M18 a tombstone is ignored",
+    N.applyToMany([N.remove(recs[0], FIXED)], ["r-1"], { folder: "finance" }, later).length, 0);
+}
+
+/* M19 — retag adds, removes and never duplicates */
+{
+  const recs = [
+    N.newRecord({ title: "a", tags: "x, y" }, { id: "r-1", clock: FIXED }),
+    N.newRecord({ title: "b", tags: "x" }, { id: "r-2", clock: FIXED })
+  ];
+  eq("M19 adds to many", N.retag(recs, ["r-1", "r-2"], "z", {}, FIXED).map(r => r.tags),
+    [["x", "y", "z"], ["x", "z"]]);
+  eq("M19 removes", N.retag(recs, ["r-1"], "x", { remove: true }, FIXED)[0].tags, ["y"]);
+  eq("M19 no duplicate", N.retag(recs, ["r-2"], "x", {}, FIXED)[0].tags, ["x"]);
+  eq("M19 an empty tag is refused", N.retag(recs, ["r-1"], "  ", {}, FIXED).length, 0);
+  eq("M19 the tag is cleaned", N.retag(recs, ["r-2"], "#Big  Tag", {}, FIXED)[0].tags, ["x", "big", "tag"]);
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi record model — " + (pass + fail) + " checks");

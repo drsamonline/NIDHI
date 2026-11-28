@@ -7,7 +7,7 @@
 <meta name="description" content="A private record vault. Offline, no account, no telemetry. Your records stay on this device.">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../kits/design.css">
-<link rel="stylesheet" href="../src/app.css?v=0.7.0">
+<link rel="stylesheet" href="../src/app.css?v=0.8.0">
 </head>
 <body>
 <div class="wrap">
@@ -25,6 +25,7 @@
       <option value="gu">ગુ</option>
     </select>
     <button id="theme" title="Toggle light and dark" aria-label="Toggle light and dark">◐</button>
+    <button id="select-btn" title="Select several records">Select</button>
     <button id="export" title="Export every record as JSON">Export</button>
     <label class="visually-hidden" for="import">Import</label>
     <input id="import" type="file" accept="application/json,.json" style="display:none">
@@ -40,6 +41,16 @@
   </nav>
 
   <nav id="folders" aria-label="Folders"></nav>
+  <nav id="tags" aria-label="Tags"></nav>
+
+  <div id="bulkbar" hidden>
+    <span id="bulk-count"></span>
+    <select id="bulk-folder" aria-label="Move to"></select>
+    <input id="bulk-tag" type="text" autocomplete="off">
+    <button id="bulk-tag-add"></button>
+    <button id="bulk-delete" class="danger"></button>
+    <button id="bulk-cancel"></button>
+  </div>
 
   <section id="review" hidden aria-label="Conflicts to resolve">
     <h2 id="review-title">Conflicts</h2>
@@ -131,14 +142,16 @@
   <footer class="foot" id="foot"></footer>
 </div>
 
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="toast" class="toast" role="status" aria-live="polite">
+  <span id="toast-msg"></span><button id="toast-undo" hidden>Undo</button>
+</div>
 
 <script src="../kits/web-kit.js?v=1.1.0"></script>
 <script src="../kits/search-kit.js?v=1.0.0"></script>
 <script src="../kits/crypto-kit.js?v=1.0.0"></script>
 <script src="../kits/ml-kit.js?v=0.1.0"></script>
-<script src="../src/strings.js?v=0.7.0"></script>
-<script src="../src/dates.js?v=0.7.0"></script>
+<script src="../src/strings.js?v=0.8.0"></script>
+<script src="../src/dates.js?v=0.8.0"></script>
 <script src="../src/nidhi.js?v=0.2.0"></script>
 <script src="../src/suggest.js?v=0.2.0"></script>
 <script src="../kits/srs-kit.js?v=0.2.0"></script>
@@ -147,8 +160,8 @@
 <script src="../src/timeline.js?v=0.3.0"></script>
 <script src="../src/ledger.js?v=0.3.0"></script>
 <script src="../kits/lan-kit.js?v=1.1.0"></script>
-<script src="../src/sync.js?v=0.7.0"></script>
-<script src="../src/app.js?v=0.7.0"></script>
+<script src="../src/sync.js?v=0.8.0"></script>
+<script src="../src/app.js?v=0.8.0"></script>
 <script>
   /* the Import button opens the hidden file input; kept out of app.js so the
      button and the input can never drift apart */
