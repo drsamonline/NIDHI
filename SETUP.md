@@ -86,6 +86,30 @@ PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium node tools/e2e.js
 This is not part of `run-tests.sh`, because the test runner must stay
 dependency-free.
 
+## Two devices in one room
+
+Optional. The app works with no host at all; this is for two devices on the same
+Wi-Fi that should stay level.
+
+```bash
+node tools/sync-host.js --pin 4821
+```
+
+It prints a `localhost` address and one address per network interface. Open Nidhi
+on both devices, choose **Sync**, and enter one of those addresses and the same
+PIN. What arrives is merged field by field, newest wins, tags unioned, and the
+view logs what came in.
+
+Three things to know before you rely on it:
+
+- **The PIN gates writing, not reading.** Anyone who can reach the host can read
+  the room's event stream. Use it on a network you trust, or not at all.
+- **It needs http, so it will not work from an https page.** A browser blocks a
+  plain-http LAN host from an https origin. Open the app from `file://` or
+  `http://localhost` on the devices that sync.
+- **The host stores nothing.** Stop it and the room is gone; each device keeps its
+  own vault. Nothing was ever sent anywhere but your own network.
+
 ## Where your records live
 
 In the browser's own storage for the origin you opened:

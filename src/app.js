@@ -9,13 +9,13 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.3.0";
-  var BUILT = "2026-11-28T06:55:00Z";
+  var BUILD = "0.4.0";
+  var BUILT = "2026-11-28T07:20:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
-  var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger;
+  var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -25,9 +25,18 @@
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }
 
-  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false };
+  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false, sync: null, applyingRemote: false, syncLog: [] };
 
   var $ = function (id) { return document.getElementById(id); };
+  /* is the cursor somewhere a person is typing? the "/" shortcut must never
+     steal focus from a field — typing a URL used to land in the search box */
+  function inField() {
+    var el = document.activeElement;
+    if (!el) return false;
+    var tag = String(el.tagName || "").toLowerCase();
+    return tag === "input" || tag === "textarea" || tag === "select" || !!el.isContentEditable;
+  }
+
   function say(msg, kind) {
     var el = $("toast");
     if (!el) return;
@@ -75,6 +84,9 @@
     if (at === -1) state.records.push(rec); else state.records[at] = rec;
     rebuildIndex();
     Loom.storage.set("records-cache", N.alive(state.records).slice(0, 200));
+    if (state.sync && state.sync.ok && state.sync.status === "connected" && !state.applyingRemote) {
+      state.sync.send([rec]);
+    }
     return Loom.storage.put(DB, STORE, rec.id, rec).catch(function (e) {
       say("Saved on this device only \u2014 the database refused the write: " + e.message, "bad");
     });
@@ -150,7 +162,7 @@
       (s.sealed ? " \u00b7 " + s.sealed + " sealed" : "") + '</span><span class="stamp">' + esc(STAMP) + "</span>";
   }
 
-  var VIEWS = ["records", "review", "health", "money"];
+  var VIEWS = ["records", "review", "health", "money", "sync"];
 
   function switchView(v) {
     if (VIEWS.indexOf(v) === -1) v = "records";
@@ -164,6 +176,7 @@
     $("review-view").hidden = v !== "review";
     $("health-view").hidden = v !== "health";
     $("money-view").hidden = v !== "money";
+    $("sync-view").hidden = v !== "sync";
     render();
   }
 
@@ -172,10 +185,15 @@
     $("due-count").textContent = dueCount;
     $("folders").hidden = state.view !== "records" || !!state.editing;
     $("list").hidden = state.view !== "records" || !!state.editing;
-    if (state.view === "records") { renderNav(); renderList(); }
-    else if (state.view === "review") renderReview();
+    /* the list is rendered even while another view is showing: switching back
+       should be instant, and a record that arrived over sync must already be
+       in the DOM rather than appearing a beat later */
+    renderNav();
+    renderList();
+    if (state.view === "review") renderReview();
     else if (state.view === "health") renderHealth();
     else if (state.view === "money") renderMoney();
+    else if (state.view === "sync") renderSync();
     renderFooter();
   }
 
@@ -313,6 +331,106 @@
         }).join("") + "</tbody></table>";
     }
     $("money-body").innerHTML = html;
+  }
+
+  /* ---------- sync ---------- */
+  function renderSync() {
+    var https = location.protocol === "https:";
+    var note = $("sync-note");
+    if (!Sy) { note.className = "note warn"; note.innerHTML = "The sync module did not load. Everything else still works."; return; }
+    note.className = "note" + (https ? " warn" : "");
+    note.innerHTML = "<b>Two devices, one room, on your own Wi-Fi.</b> Start the host on one machine — " +
+      "<code>node tools/sync-host.js --pin 4821</code> — and point both devices at the address it prints. " +
+      "The host stores nothing and the room never leaves your network. A PIN stops other people <b>writing</b> " +
+      "to the room; it does not stop them reading it, because the event stream is open to anyone who can reach the host. " +
+      "That is lan-kit's design, not a setting here. " +
+      (https ? "<br><b>This page is on https, so a plain-http LAN host will be blocked by the browser.</b> " +
+               "Open Nidhi from <code>file://</code> or <code>http://localhost</code> to use sync." : "") +
+      "<br>What arrives is merged field by field, newest wins, tags unioned. That is conflict-<i>aware</i>, not conflict-free: " +
+      "if two devices edit the same record at once you get the newer text and a line in the log below.";
+
+    var st = state.sync;
+    $("sync-status").textContent = st && st.status ? st.status + (st.peer ? " \u00b7 room " + st.peer : "") : "not connected";
+    $("sync-status").className = st && st.status === "connected" ? "on" : (st && st.error ? "bad" : "");
+    $("sync-stop").hidden = !(st && st.ok);
+    $("sync-connect").textContent = st && st.status === "connected" ? "Reconnect" : "Connect";
+
+    $("sync-log").innerHTML = state.syncLog.length
+      ? "<h3 style='font-size:1rem;margin:0 0 6px'>What arrived</h3>" + state.syncLog.slice(0, 20).map(function (e) {
+          return '<div class="entry"><div class="when">' + esc(e.when) + "</div>" + esc(e.text) + "</div>";
+        }).join("")
+      : '<p class="mut">Nothing has arrived yet.</p>';
+  }
+
+  function syncNote(text) {
+    state.syncLog.unshift({ when: new Date().toISOString().slice(11, 19), text: text });
+    state.syncLog = state.syncLog.slice(0, 50);
+  }
+
+  function connectSync(e) {
+    if (e) e.preventDefault();
+    if (!Sy) return;
+    var url = $("sync-url").value.trim();
+    if (!/^https?:\/\//.test(url)) { say("The host address must start with http://", "bad"); return; }
+    if (state.sync && state.sync.close) state.sync.close();
+    state.sync = null;
+    Loom.storage.set("sync-url", url);
+    Loom.storage.set("sync-pin", $("sync-pin").value);
+
+    $("sync-status").textContent = "checking the host\u2026";
+    $("sync-status").className = "";
+
+    Sy.probe(url, $("sync-pin").value, { room: "nidhi" }).then(function (res) {
+      if (!res.ok) {
+        state.sync = { ok: false, status: "not connected", error: res.error };
+        syncNote("could not join: " + res.error);
+        say(res.error, "bad");
+        renderSync();
+        return;
+      }
+      joinRoom(url);
+    });
+  }
+
+  function joinRoom(url) {
+    var handle = Sy.connect({
+      url: url,
+      pin: $("sync-pin").value,
+      room: "nidhi",
+      device: "nidhi-" + Math.random().toString(36).slice(2, 7),
+      onStatus: function () { renderSync(); },
+      onOpen: function (hello) {
+        syncNote("joined the room" + (hello && hello.clients ? " with " + hello.clients + " device(s)" : ""));
+        /* offer the room our vault, so the other side can merge it */
+        handle.send(N.alive(state.records));
+        renderSync();
+      },
+      onRecords: function (env) {
+        var res = Sy.mergeIncoming(state.records, env.records, { Nidhi: N });
+        if (!res.ok) { syncNote("ignored a message: " + res.error); renderSync(); return; }
+        var touched = res.log.added.length + res.log.merged.length;
+        if (!touched) { syncNote("received " + env.count + " record(s), nothing new"); renderSync(); return; }
+        state.applyingRemote = true;
+        Promise.all(res.records.filter(function (r) {
+          return res.log.added.indexOf(r.id) !== -1 || res.log.merged.some(function (m) { return m.id === r.id; });
+        }).map(put)).then(function () {
+          state.applyingRemote = false;
+          syncNote("from " + (env.device || "the other device") + ": " + res.log.added.length + " new, " +
+            res.log.merged.length + " merged" + (res.log.rejected.length ? ", " + res.log.rejected.length + " rejected" : ""));
+          render();
+        });
+      }
+    });
+    state.sync = handle;
+    if (!handle.ok) { say(handle.error, "bad"); }
+    renderSync();
+  }
+
+  function stopSync() {
+    if (state.sync && state.sync.close) state.sync.close();
+    state.sync = null;
+    syncNote("disconnected");
+    renderSync();
   }
 
   function postTransaction(e) {
@@ -584,6 +702,8 @@
       if (g) gradeCurrent(Number(g.getAttribute("data-grade")));
     });
     $("tx-form").addEventListener("submit", postTransaction);
+    $("sync-form").addEventListener("submit", connectSync);
+    $("sync-stop").addEventListener("click", stopSync);
     ["tx-from", "tx-to"].forEach(function (id) {
       $(id).addEventListener("change", function () { $(id).setAttribute("data-pick", $(id).value); });
     });
@@ -647,7 +767,7 @@
       if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); $("q").focus(); $("q").select(); }
       else if (mod && e.key.toLowerCase() === "s" && state.editing) { e.preventDefault(); saveEditor(); }
       else if (e.key === "Escape" && state.editing) { closeEditor(); render(); }
-      else if (e.key === "/" && document.activeElement !== $("q") && !state.editing) { e.preventDefault(); $("q").focus(); }
+      else if (e.key === "/" && !inField() && !state.editing) { e.preventDefault(); $("q").focus(); }
     });
   }
 
@@ -658,6 +778,8 @@
       initLang();
       applyTheme(Loom.storage.get("theme", "system"));
       $("lang").value = state.lang;
+      $("sync-url").value = Loom.storage.get("sync-url", "");
+      $("sync-pin").value = Loom.storage.get("sync-pin", "");
       $("q").placeholder = t("nidhi_search_hint", "Search titles, text and tags");
       $("new").textContent = t("nidhi_new", "New record");
       wire();

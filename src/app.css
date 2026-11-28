@@ -174,3 +174,17 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
 #money-body h3 { font-size: var(--step-1); margin: 18px 0 8px; }
 .neg { color: var(--bad); }
 .pos { color: var(--ok); }
+
+/* sync */
+.note { font-size: .84rem; color: var(--ink-soft); background: var(--bg1); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 11px 13px; margin: 0 0 14px; }
+.note b { color: var(--ink); }
+.note.warn { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--surface)); }
+#sync-form { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 0 0 16px; }
+#sync-form .row { display: grid; gap: 10px; margin-bottom: 10px; }
+#sync-form .row.two { grid-template-columns: 1fr 1fr; }
+@media (max-width: 560px) { #sync-form .row.two { grid-template-columns: 1fr; } }
+#sync-status.on { color: var(--ok); }
+#sync-status.bad { color: var(--bad); }
+#sync-log { font-size: .84rem; }
+#sync-log .entry { padding: 8px 0; border-bottom: 1px solid var(--line); }
+#sync-log .entry .when { font-family: var(--mono); font-size: .74rem; color: var(--faint); }

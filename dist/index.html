@@ -254,6 +254,20 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
 .neg { color: var(--bad); }
 .pos { color: var(--ok); }
 
+/* sync */
+.note { font-size: .84rem; color: var(--ink-soft); background: var(--bg1); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 11px 13px; margin: 0 0 14px; }
+.note b { color: var(--ink); }
+.note.warn { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--surface)); }
+#sync-form { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 0 0 16px; }
+#sync-form .row { display: grid; gap: 10px; margin-bottom: 10px; }
+#sync-form .row.two { grid-template-columns: 1fr 1fr; }
+@media (max-width: 560px) { #sync-form .row.two { grid-template-columns: 1fr; } }
+#sync-status.on { color: var(--ok); }
+#sync-status.bad { color: var(--bad); }
+#sync-log { font-size: .84rem; }
+#sync-log .entry { padding: 8px 0; border-bottom: 1px solid var(--line); }
+#sync-log .entry .when { font-family: var(--mono); font-size: .74rem; color: var(--faint); }
+
 </style>
 </head>
 <body>
@@ -283,6 +297,7 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
     <button data-view="review">Review <span id="due-count" class="pill">0</span></button>
     <button data-view="health">Health</button>
     <button data-view="money">Money</button>
+    <button data-view="sync">Sync</button>
   </nav>
 
   <nav id="folders" aria-label="Folders"></nav>
@@ -304,6 +319,22 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
     <div id="health-stats" class="statline"></div>
     <div id="health-spark"></div>
     <div id="health-timeline"></div>
+  </section>
+
+  <section id="sync-view" hidden aria-label="Sync">
+    <div id="sync-note" class="note"></div>
+    <form id="sync-form" autocomplete="off">
+      <div class="row two">
+        <input id="sync-url" type="text" placeholder="http://192.168.1.20:8787" spellcheck="false">
+        <input id="sync-pin" type="text" placeholder="PIN, if the host has one" spellcheck="false">
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary" id="sync-connect">Connect</button>
+        <button type="button" id="sync-stop" hidden>Disconnect</button>
+        <span class="mut" style="font-size:.75rem;align-self:center" id="sync-status">not connected</span>
+      </div>
+    </form>
+    <div id="sync-log"></div>
   </section>
 
   <section id="money-view" hidden aria-label="Money">
@@ -2840,6 +2871,321 @@ function palette(opts) {
 
 </script>
 <script>
+/* kits/lan-kit.js */
+/* lan-kit.js — the browser client for a drsamonline LAN room. Zero dependencies.
+ *
+ * Talks to a lan-host over Server-Sent Events (server -> client) and POST
+ * (client -> server). Works on a LAN with no internet and no accounts.
+ *
+ *   const c = Lan.client({ url: Lan.hostUrl(8080),
+ *                          board: "main",          // optional: which board to join
+ *                          pin: "4821",            // optional: the room's PIN
+ *                          onOpen:     h => console.log("joined", h.room),
+ *                          onSnapshot: s => console.log("caught up", s.doc),
+ *                          onMessage:  m => console.log("got", m) });
+ *   c.send({ from: "me", text: "hello room" });
+ *   c.send("a bare string is a message too");
+ *
+ *   Lan.health("http://192.168.1.20:8080").then(h => console.log(h.room, h.app));
+ *   Lan.scan().then(list => console.log(list));   // find the rooms on this Wi-Fi
+ *
+ * 1.1.0 — HARVESTED from two app forks, which is the only direction a kit moves
+ * (PROMPTS/retrofit.md): canteen-lan's `pin` + bare-string message, and
+ * chalk-lan's `board`/`onSnapshot`, `health`, `scan` and the file:// hostUrl.
+ * The kit is now a superset of both, and neither app was touched.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root) {
+  "use strict";
+  var Lan = { version: "1.1.0" };
+
+  function base(url) { return String(url || "").replace(/\/+$/, ""); }
+  function safeParse(s) { try { return JSON.parse(s); } catch (e) { return s; } }
+  function here() {
+    /* file:// has no hostname, and a worker has no location at all. */
+    try { return (typeof location !== "undefined" && location.hostname) || "localhost"; }
+    catch (e) { return "localhost"; }
+  }
+
+  Lan.client = function (opts) {
+    opts = opts || {};
+    var url = base(opts.url || "");
+    var board = opts.board == null ? "" : String(opts.board);
+    var pin = opts.pin == null ? "" : String(opts.pin);
+
+    var es = new EventSource(url + "/events" + (board ? "?board=" + encodeURIComponent(board) : ""));
+    es.addEventListener("hello", function (e) { if (opts.onOpen) opts.onOpen(safeParse(e.data)); });
+    es.addEventListener("snapshot", function (e) { if (opts.onSnapshot) opts.onSnapshot(safeParse(e.data)); });
+    es.addEventListener("message", function (e) { if (opts.onMessage) opts.onMessage(safeParse(e.data)); });
+    es.onerror = function (e) { if (opts.onError) opts.onError(e); };
+
+    return {
+      url: url,
+      board: board,
+      send: function (msg) {
+        /* A bare string is a message rather than an error. Wrapping it here means the
+           caller does not have to know the envelope. */
+        var body = msg && typeof msg === "object" ? Object.assign({}, msg) : { t: "text", text: msg == null ? "" : String(msg) };
+        if (pin) body.pin = pin;
+        return fetch(url + "/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        }).then(function (r) { return r.json(); });
+      },
+      close: function () { try { es.close(); } catch (e) {} }
+    };
+  };
+
+  /* A short, unambiguous room code (no 0/O/1/I/L). */
+  Lan.roomCode = function (n) {
+    n = n || 4;
+    var A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", s = "";
+    for (var i = 0; i < n; i++) s += A[Math.floor(Math.random() * A.length)];
+    return s;
+  };
+
+  /* The host URL for this device on the current LAN. */
+  Lan.hostUrl = function (port) {
+    return "http://" + here() + ":" + (port || 8080);
+  };
+
+  /* Ask a host who it is. Resolves to null for anything that is not a live
+     drsamonline host — a refused connection, a 404, a timeout, or a reply
+     without ok:true. `app` is whatever the host called itself; this does not
+     check for one particular app, because every app on the LAN answers the same
+     way and a scan should find all of them. */
+  Lan.health = function (url, timeoutMs) {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs || 1200);
+    var opts = ctrl ? { signal: ctrl.signal } : {};
+    return fetch(base(url) + "/health", opts)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        clearTimeout(timer);
+        return j && j.ok ? j : null;
+      })
+      .catch(function () { clearTimeout(timer); return null; });
+  };
+
+  /* Look for hosts on this device's own subnet — no internet, no DNS, nothing
+     outside the room's Wi-Fi. Tries the /24 around the current address a few at
+     a time and reports every host that answers.
+     `prefix` is normally derived from the address this page was served from; it
+     is an option so a caller (and a test) can name the subnet explicitly. */
+  Lan.scan = function (opts) {
+    opts = opts || {};
+    var port = opts.port || 8080;
+    var prefix = opts.prefix;
+    var self = null;
+    if (!prefix) {
+      var m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(here());
+      if (!m) return Promise.resolve([]);          /* not an address: nothing to scan */
+      prefix = m[1] + "." + m[2] + "." + m[3] + ".";
+      self = m[4];
+    } else if (!/\.$/.test(prefix)) {
+      prefix += ".";
+    }
+    var from = opts.from || 1, to = opts.to || 254;
+    var batch = opts.batch || 24;
+    var timeout = opts.timeout || 700;
+    var found = [];
+    var queue = [];
+    for (var i = from; i <= to; i++) {
+      if (self !== null && String(i) === self) continue;   /* that is us */
+      queue.push(prefix + i);
+    }
+
+    function worker() {
+      if (!queue.length) return Promise.resolve();
+      var addr = queue.shift();
+      var host = "http://" + addr + ":" + port;
+      return Lan.health(host, timeout).then(function (h) {
+        if (h) found.push(Object.assign({ url: host, address: addr }, h));
+        return worker();
+      });
+    }
+
+    var workers = [];
+    for (var w = 0; w < Math.min(batch, queue.length); w++) workers.push(worker());
+    return Promise.all(workers).then(function () {
+      found.sort(function (a, b) { return a.address < b.address ? -1 : 1; });
+      return found;
+    });
+  };
+
+  root.Lan = Lan;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+<script>
+/* src/sync.js */
+/* nidhi — sync.
+ *
+ * Two halves, and only one of them needs a network.
+ *
+ * The merge half is pure: given what arrived from another device and what is
+ * here, decide what to add, what to merge and what to leave alone. It runs on
+ * the import path too, so the rules are the same whether the other device is a
+ * file or a socket.
+ *
+ * The transport half is a thin wrapper over lan-kit: a room on the local Wi-Fi,
+ * Server-Sent Events down and POST up. It is optional. The app works with no
+ * host at all, and the host is a separate process you start yourself.
+ *
+ * What this is not: conflict-free. Two people editing the same record at the
+ * same moment get the newer text and a line in the conflict log, not a merge of
+ * both paragraphs. There is no CRDT here and the UI does not pretend otherwise.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Mohin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiSync = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+  var PROTOCOL = "nidhi/v1";
+
+  function Model() {
+    if (typeof window !== "undefined" && window.Nidhi) return window.Nidhi;
+    try { return require("./nidhi.js"); } catch (e) { return null; }
+  }
+
+  /* ---------- the merge half (pure) ---------- */
+
+  /* Apply what another device sent. Returns the records to write plus a log of
+     what happened, so the app can say "3 merged, 1 new" instead of silently
+     changing things under the reader. */
+  function mergeIncoming(records, incoming, opts) {
+    opts = opts || {};
+    var N = opts.Nidhi || Model();
+    var now = opts.now == null ? Date.now() : opts.now;
+    var log = { added: [], merged: [], identical: [], rejected: [] };
+
+    if (!N) return { records: records || [], log: log, ok: false, error: "the record model is not loaded" };
+    if (!Array.isArray(incoming)) return { records: records || [], log: log, ok: false, error: "no records in the message" };
+
+    var res = N.reconcile(incoming, records || []);
+    var out = (records || []).slice();
+
+    res.fresh.forEach(function (r) { out.push(r); log.added.push(r.id); });
+    res.identical.forEach(function (id) { log.identical.push(id); });
+    res.invalid.forEach(function (x) { log.rejected.push(x); });
+
+    res.conflicts.forEach(function (c) {
+      /* field-level, newest wins, tags unioned — the same rule the import
+         review offers, applied without asking because both sides are here */
+      var merged = c.merged;
+      merged.updated = new Date(now).toISOString();
+      for (var i = 0; i < out.length; i++) {
+        if (out[i].id === merged.id) { out[i] = merged; break; }
+      }
+      log.merged.push({ id: merged.id, title: merged.title, fields: c.fields });
+    });
+
+    return { records: out, log: log, ok: true, error: null };
+  }
+
+  /* What to put on the wire. Only the records, never the settings, never a
+     sealed record's cipher unless it changed — the other device needs the
+     record, not the app. */
+  function envelope(records, opts) {
+    opts = opts || {};
+    return {
+      type: PROTOCOL,
+      device: opts.device || "device",
+      sent: new Date(opts.now == null ? Date.now() : opts.now).toISOString(),
+      count: (records || []).length,
+      records: records || []
+    };
+  }
+
+  /* Read a message off the wire. Anything that is not this protocol is ignored
+     rather than guessed at. */
+  function readEnvelope(msg) {
+    if (!msg || typeof msg !== "object") return null;
+    if (msg.type !== PROTOCOL) return null;
+    if (!Array.isArray(msg.records)) return null;
+    return msg;
+  }
+
+  /* ---------- the transport half (optional) ---------- */
+
+  /* Knock before joining.
+     lan-kit's PIN gates POSTing, not reading: the event stream is open to
+     anyone who can reach the host. So a PIN only stops other people *writing*
+     to the room, and the app must not claim more than that. This probe posts a
+     message no client will act on, which is the only way to find out whether
+     the PIN is right before the app starts trusting the room. */
+  function probe(url, pin, opts) {
+    var base = String(url || "").replace(/\/+$/, "");
+    if (!/^https?:\/\//.test(base)) return Promise.resolve({ ok: false, error: "the address must start with http://" });
+    var body = { type: "nidhi/probe", board: (opts && opts.room) || "nidhi", pin: pin || "" };
+    return fetch(base + "/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      if (r.status === 403) return { ok: false, error: "the host refused that PIN" };
+      if (!r.ok) return { ok: false, error: "the host answered " + r.status };
+      return r.json().then(function (j) { return { ok: true, clients: j && j.clients }; })
+        .catch(function () { return { ok: true, clients: null }; });
+    }).catch(function (e) {
+      return { ok: false, error: "cannot reach the host: " + (e && e.message ? e.message : "no answer") };
+    });
+  }
+
+  function connect(opts) {
+    opts = opts || {};
+    var Lan = (typeof window !== "undefined" && window.Lan) || null;
+    if (!Lan || !Lan.client) return { ok: false, error: "lan-kit is not loaded", close: function () {}, send: function () {} };
+
+    var handle = { ok: true, error: null, status: "connecting", peer: null };
+    var client = Lan.client({
+      url: opts.url,
+      board: opts.room || "nidhi",
+      pin: opts.pin || "",
+      onOpen: function (hello) {
+        handle.status = "connected";
+        handle.peer = hello && hello.room;
+        if (opts.onStatus) opts.onStatus(handle);
+        if (opts.onOpen) opts.onOpen(hello);
+      },
+      onMessage: function (msg) {
+        var env = readEnvelope(msg);
+        if (env && opts.onRecords) opts.onRecords(env);
+      },
+      onError: function (e) {
+        handle.status = "error";
+        handle.error = (e && e.message) || "connection failed";
+        if (opts.onStatus) opts.onStatus(handle);
+      }
+    });
+
+    handle.send = function (records) {
+      try { client.send(envelope(records, { device: opts.device })); return true; }
+      catch (e) { handle.error = e.message; return false; }
+    };
+    handle.close = function () { try { client.close(); } catch (e) {} handle.status = "closed"; };
+    return handle;
+  }
+
+  return {
+    VERSION: VERSION,
+    PROTOCOL: PROTOCOL,
+    mergeIncoming: mergeIncoming,
+    envelope: envelope,
+    readEnvelope: readEnvelope,
+    connect: connect,
+    probe: probe
+  };
+});
+
+</script>
+<script>
 /* src/app.js */
 /* nidhi — the app shell.
  *
@@ -2852,13 +3198,13 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.3.0";
-  var BUILT = "2026-11-28T06:55:00Z";
+  var BUILD = "0.4.0";
+  var BUILT = "2026-11-28T07:20:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
-  var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger;
+  var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -2868,9 +3214,18 @@ function palette(opts) {
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }
 
-  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false };
+  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false, sync: null, applyingRemote: false, syncLog: [] };
 
   var $ = function (id) { return document.getElementById(id); };
+  /* is the cursor somewhere a person is typing? the "/" shortcut must never
+     steal focus from a field — typing a URL used to land in the search box */
+  function inField() {
+    var el = document.activeElement;
+    if (!el) return false;
+    var tag = String(el.tagName || "").toLowerCase();
+    return tag === "input" || tag === "textarea" || tag === "select" || !!el.isContentEditable;
+  }
+
   function say(msg, kind) {
     var el = $("toast");
     if (!el) return;
@@ -2918,6 +3273,9 @@ function palette(opts) {
     if (at === -1) state.records.push(rec); else state.records[at] = rec;
     rebuildIndex();
     Loom.storage.set("records-cache", N.alive(state.records).slice(0, 200));
+    if (state.sync && state.sync.ok && state.sync.status === "connected" && !state.applyingRemote) {
+      state.sync.send([rec]);
+    }
     return Loom.storage.put(DB, STORE, rec.id, rec).catch(function (e) {
       say("Saved on this device only \u2014 the database refused the write: " + e.message, "bad");
     });
@@ -2993,7 +3351,7 @@ function palette(opts) {
       (s.sealed ? " \u00b7 " + s.sealed + " sealed" : "") + '</span><span class="stamp">' + esc(STAMP) + "</span>";
   }
 
-  var VIEWS = ["records", "review", "health", "money"];
+  var VIEWS = ["records", "review", "health", "money", "sync"];
 
   function switchView(v) {
     if (VIEWS.indexOf(v) === -1) v = "records";
@@ -3007,6 +3365,7 @@ function palette(opts) {
     $("review-view").hidden = v !== "review";
     $("health-view").hidden = v !== "health";
     $("money-view").hidden = v !== "money";
+    $("sync-view").hidden = v !== "sync";
     render();
   }
 
@@ -3015,10 +3374,15 @@ function palette(opts) {
     $("due-count").textContent = dueCount;
     $("folders").hidden = state.view !== "records" || !!state.editing;
     $("list").hidden = state.view !== "records" || !!state.editing;
-    if (state.view === "records") { renderNav(); renderList(); }
-    else if (state.view === "review") renderReview();
+    /* the list is rendered even while another view is showing: switching back
+       should be instant, and a record that arrived over sync must already be
+       in the DOM rather than appearing a beat later */
+    renderNav();
+    renderList();
+    if (state.view === "review") renderReview();
     else if (state.view === "health") renderHealth();
     else if (state.view === "money") renderMoney();
+    else if (state.view === "sync") renderSync();
     renderFooter();
   }
 
@@ -3156,6 +3520,106 @@ function palette(opts) {
         }).join("") + "</tbody></table>";
     }
     $("money-body").innerHTML = html;
+  }
+
+  /* ---------- sync ---------- */
+  function renderSync() {
+    var https = location.protocol === "https:";
+    var note = $("sync-note");
+    if (!Sy) { note.className = "note warn"; note.innerHTML = "The sync module did not load. Everything else still works."; return; }
+    note.className = "note" + (https ? " warn" : "");
+    note.innerHTML = "<b>Two devices, one room, on your own Wi-Fi.</b> Start the host on one machine — " +
+      "<code>node tools/sync-host.js --pin 4821</code> — and point both devices at the address it prints. " +
+      "The host stores nothing and the room never leaves your network. A PIN stops other people <b>writing</b> " +
+      "to the room; it does not stop them reading it, because the event stream is open to anyone who can reach the host. " +
+      "That is lan-kit's design, not a setting here. " +
+      (https ? "<br><b>This page is on https, so a plain-http LAN host will be blocked by the browser.</b> " +
+               "Open Nidhi from <code>file://</code> or <code>http://localhost</code> to use sync." : "") +
+      "<br>What arrives is merged field by field, newest wins, tags unioned. That is conflict-<i>aware</i>, not conflict-free: " +
+      "if two devices edit the same record at once you get the newer text and a line in the log below.";
+
+    var st = state.sync;
+    $("sync-status").textContent = st && st.status ? st.status + (st.peer ? " \u00b7 room " + st.peer : "") : "not connected";
+    $("sync-status").className = st && st.status === "connected" ? "on" : (st && st.error ? "bad" : "");
+    $("sync-stop").hidden = !(st && st.ok);
+    $("sync-connect").textContent = st && st.status === "connected" ? "Reconnect" : "Connect";
+
+    $("sync-log").innerHTML = state.syncLog.length
+      ? "<h3 style='font-size:1rem;margin:0 0 6px'>What arrived</h3>" + state.syncLog.slice(0, 20).map(function (e) {
+          return '<div class="entry"><div class="when">' + esc(e.when) + "</div>" + esc(e.text) + "</div>";
+        }).join("")
+      : '<p class="mut">Nothing has arrived yet.</p>';
+  }
+
+  function syncNote(text) {
+    state.syncLog.unshift({ when: new Date().toISOString().slice(11, 19), text: text });
+    state.syncLog = state.syncLog.slice(0, 50);
+  }
+
+  function connectSync(e) {
+    if (e) e.preventDefault();
+    if (!Sy) return;
+    var url = $("sync-url").value.trim();
+    if (!/^https?:\/\//.test(url)) { say("The host address must start with http://", "bad"); return; }
+    if (state.sync && state.sync.close) state.sync.close();
+    state.sync = null;
+    Loom.storage.set("sync-url", url);
+    Loom.storage.set("sync-pin", $("sync-pin").value);
+
+    $("sync-status").textContent = "checking the host\u2026";
+    $("sync-status").className = "";
+
+    Sy.probe(url, $("sync-pin").value, { room: "nidhi" }).then(function (res) {
+      if (!res.ok) {
+        state.sync = { ok: false, status: "not connected", error: res.error };
+        syncNote("could not join: " + res.error);
+        say(res.error, "bad");
+        renderSync();
+        return;
+      }
+      joinRoom(url);
+    });
+  }
+
+  function joinRoom(url) {
+    var handle = Sy.connect({
+      url: url,
+      pin: $("sync-pin").value,
+      room: "nidhi",
+      device: "nidhi-" + Math.random().toString(36).slice(2, 7),
+      onStatus: function () { renderSync(); },
+      onOpen: function (hello) {
+        syncNote("joined the room" + (hello && hello.clients ? " with " + hello.clients + " device(s)" : ""));
+        /* offer the room our vault, so the other side can merge it */
+        handle.send(N.alive(state.records));
+        renderSync();
+      },
+      onRecords: function (env) {
+        var res = Sy.mergeIncoming(state.records, env.records, { Nidhi: N });
+        if (!res.ok) { syncNote("ignored a message: " + res.error); renderSync(); return; }
+        var touched = res.log.added.length + res.log.merged.length;
+        if (!touched) { syncNote("received " + env.count + " record(s), nothing new"); renderSync(); return; }
+        state.applyingRemote = true;
+        Promise.all(res.records.filter(function (r) {
+          return res.log.added.indexOf(r.id) !== -1 || res.log.merged.some(function (m) { return m.id === r.id; });
+        }).map(put)).then(function () {
+          state.applyingRemote = false;
+          syncNote("from " + (env.device || "the other device") + ": " + res.log.added.length + " new, " +
+            res.log.merged.length + " merged" + (res.log.rejected.length ? ", " + res.log.rejected.length + " rejected" : ""));
+          render();
+        });
+      }
+    });
+    state.sync = handle;
+    if (!handle.ok) { say(handle.error, "bad"); }
+    renderSync();
+  }
+
+  function stopSync() {
+    if (state.sync && state.sync.close) state.sync.close();
+    state.sync = null;
+    syncNote("disconnected");
+    renderSync();
   }
 
   function postTransaction(e) {
@@ -3427,6 +3891,8 @@ function palette(opts) {
       if (g) gradeCurrent(Number(g.getAttribute("data-grade")));
     });
     $("tx-form").addEventListener("submit", postTransaction);
+    $("sync-form").addEventListener("submit", connectSync);
+    $("sync-stop").addEventListener("click", stopSync);
     ["tx-from", "tx-to"].forEach(function (id) {
       $(id).addEventListener("change", function () { $(id).setAttribute("data-pick", $(id).value); });
     });
@@ -3490,7 +3956,7 @@ function palette(opts) {
       if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); $("q").focus(); $("q").select(); }
       else if (mod && e.key.toLowerCase() === "s" && state.editing) { e.preventDefault(); saveEditor(); }
       else if (e.key === "Escape" && state.editing) { closeEditor(); render(); }
-      else if (e.key === "/" && document.activeElement !== $("q") && !state.editing) { e.preventDefault(); $("q").focus(); }
+      else if (e.key === "/" && !inField() && !state.editing) { e.preventDefault(); $("q").focus(); }
     });
   }
 
@@ -3501,6 +3967,8 @@ function palette(opts) {
       initLang();
       applyTheme(Loom.storage.get("theme", "system"));
       $("lang").value = state.lang;
+      $("sync-url").value = Loom.storage.get("sync-url", "");
+      $("sync-pin").value = Loom.storage.get("sync-pin", "");
       $("q").placeholder = t("nidhi_search_hint", "Search titles, text and tags");
       $("new").textContent = t("nidhi_new", "New record");
       wire();

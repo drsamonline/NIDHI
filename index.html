@@ -7,7 +7,7 @@
 <meta name="description" content="A private record vault. Offline, no account, no telemetry. Your records stay on this device.">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="kits/design.css">
-<link rel="stylesheet" href="src/app.css?v=0.3.0">
+<link rel="stylesheet" href="src/app.css?v=0.4.0">
 </head>
 <body>
 <div class="wrap">
@@ -36,6 +36,7 @@
     <button data-view="review">Review <span id="due-count" class="pill">0</span></button>
     <button data-view="health">Health</button>
     <button data-view="money">Money</button>
+    <button data-view="sync">Sync</button>
   </nav>
 
   <nav id="folders" aria-label="Folders"></nav>
@@ -57,6 +58,22 @@
     <div id="health-stats" class="statline"></div>
     <div id="health-spark"></div>
     <div id="health-timeline"></div>
+  </section>
+
+  <section id="sync-view" hidden aria-label="Sync">
+    <div id="sync-note" class="note"></div>
+    <form id="sync-form" autocomplete="off">
+      <div class="row two">
+        <input id="sync-url" type="text" placeholder="http://192.168.1.20:8787" spellcheck="false">
+        <input id="sync-pin" type="text" placeholder="PIN, if the host has one" spellcheck="false">
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary" id="sync-connect">Connect</button>
+        <button type="button" id="sync-stop" hidden>Disconnect</button>
+        <span class="mut" style="font-size:.75rem;align-self:center" id="sync-status">not connected</span>
+      </div>
+    </form>
+    <div id="sync-log"></div>
   </section>
 
   <section id="money-view" hidden aria-label="Money">
@@ -133,7 +150,9 @@
 <script src="src/cards.js?v=0.3.0"></script>
 <script src="src/timeline.js?v=0.3.0"></script>
 <script src="src/ledger.js?v=0.3.0"></script>
-<script src="src/app.js?v=0.3.0"></script>
+<script src="kits/lan-kit.js?v=1.1.0"></script>
+<script src="src/sync.js?v=0.4.0"></script>
+<script src="src/app.js?v=0.4.0"></script>
 <script>
   /* the Import button opens the hidden file input; kept out of app.js so the
      button and the input can never drift apart */

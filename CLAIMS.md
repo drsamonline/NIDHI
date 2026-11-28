@@ -7,8 +7,8 @@ fails the build when a claim names an id that no suite produces.
 The ids below are the ones the suites print. `M` is the record model
 (`tests/test-nidhi.js`), `G` is filing suggestions (`tests/test-suggest.js`),
 `C` is learning cards, `H` is the health timeline and `L` is the ledger
-(`tests/test-modules.js`), `I` is integrity (`tools/verify.py`), `B` is the
-build, `S` is snapshots.
+(`tests/test-modules.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
+`B` is the build, `S` is snapshots.
 
 ## What is claimed
 
@@ -47,6 +47,13 @@ build, `S` is snapshots.
 | A transaction that does not balance cannot be posted | `L01`, `L02` |
 | Money is integer paise, and rupees are formatted for India | `L06` |
 | Net worth is assets minus liabilities, and a deleted transaction stops counting | `L03`, `L04` |
+| Two devices in the same room exchange records, and an edit on one arrives on the other | `N01`, `N02` |
+| An arriving record is merged field by field, newest wins, tags unioned | `N02` |
+| A deletion from another device is applied, not ignored | `N05` |
+| Junk on the wire is rejected rather than guessed at | `N04`, `N07` |
+| The merge never mutates the caller's vault | `N06` |
+| A wrong PIN is refused before the app joins the room | `N08b` |
+| An unreachable host, or a bad address, is reported rather than retried silently | `N08b` |
 | The shipped app is one file with no external local references | `B02`, `B03` |
 | The source parses | `B01` |
 
@@ -54,9 +61,13 @@ build, `S` is snapshots.
 
 - **Quantum-resistant encryption.** Not implemented. There is no Kyber or ML-KEM
   anywhere in this repository. See SPEC §5.1 in the build specification.
-- **Conflict-free sync.** Not implemented. No CRDT. Two devices reconcile by
-  exporting and importing a file; the app then asks about each record that
-  differs. That is conflict-*aware*, and it is not the same thing.
+- **Conflict-free sync.** Not implemented. No CRDT. Two devices either reconcile
+  by exporting and importing a file (the app asks about each record that
+  differs), or join a room on the local Wi-Fi and merge automatically, newest
+  wins. That is conflict-*aware*, and it is not the same thing.
+- **A private room.** The host's PIN gates posting, not reading: the event
+  stream is open to anyone who can reach the host. lan-kit is built that way and
+  the app says so rather than implying the room is sealed.
 - **OCR.** Not implemented. Receipts are typed, and the image is attached.
 - **A neural interface.** Not implemented, and not planned.
 - **Any percentage of uptime, integrity or recovery.** No such figure is measured
