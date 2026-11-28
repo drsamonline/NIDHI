@@ -722,6 +722,49 @@ srv.listen(0,async()=>{
   await p.click('#e-cancel');
   await new Promise(r=>setTimeout(r,300));
 
+  // ---- R39: the severity chart has a real axis, real dates and a tooltip ----
+  await p.evaluate(()=>{
+    const mk=(daysAgo,sev,title)=>{
+      const d=new Date(); d.setDate(d.getDate()-daysAgo);
+      const rec=window.Nidhi.newRecord({title, folder:'health', body:'note'},{id:'chart-'+daysAgo});
+      rec.created=d.toISOString(); rec.severity=sev;
+      return window.__nidhi.put(rec);
+    };
+    return Promise.all([mk(40,4,'first'), mk(30,3,'second'), mk(2,1,'third')]);
+  });
+  await new Promise(r=>setTimeout(r,800));
+  await p.evaluate(()=>document.querySelector('[data-view="health"]').click());
+  await new Promise(r=>setTimeout(r,600));
+
+  const chart = await p.evaluate(()=>{
+    const svg=document.querySelector('#health-spark svg');
+    if(!svg) return null;
+    const dots=[...svg.querySelectorAll('circle')];
+    const box=svg.getBoundingClientRect();
+    return {
+      points:dots.length,
+      tooltips:dots.filter(d=>d.querySelector('title')).length,
+      alt:svg.getAttribute('aria-label'),
+      width:Math.round(box.width),
+      height:Math.round(box.height),
+      axisLabels:[...svg.querySelectorAll('text.tick.x')].map(t=>t.textContent),
+      yTicks:[...svg.querySelectorAll('text.tick')].length,
+      xs:dots.map(d=>Math.round(Number(d.getAttribute('cx'))))
+    };
+  });
+  ok('the health view draws a chart', !!chart, 'no svg');
+  ok('with a point per reading', chart.points===3, 'points='+(chart&&chart.points));
+  ok('and a tooltip on each', chart.tooltips===3, 'tooltips='+(chart&&chart.tooltips));
+  ok('the axis is dated at both ends', chart.axisLabels.length===2 && /\d/.test(chart.axisLabels.join('')), JSON.stringify(chart.axisLabels));
+  ok('the y axis is labelled', chart.yTicks>=3, 'ticks='+(chart&&chart.yTicks));
+  ok('the chart has a text description', /Severity over time/.test(chart.alt||''), chart.alt);
+  ok('the points are placed by date, not by index',
+     chart.xs[1]-chart.xs[0] < chart.xs[2]-chart.xs[1],
+     JSON.stringify(chart.xs));
+  ok('the chart keeps its shape at any width',
+     chart.width>200 && chart.height>50 && Math.abs(chart.width/chart.height - 640/150) < 0.8,
+     chart.width+'x'+chart.height+' ratio '+(chart.width/chart.height).toFixed(2));
+
   // ---- R32b: a recurring rule posts only what is due, and only once ----
   await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
   await new Promise(r=>setTimeout(r,400));

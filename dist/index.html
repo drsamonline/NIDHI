@@ -233,10 +233,9 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
 .grade-easy { color: var(--ok); }
 
 /* health */
-#health-spark { display: flex; align-items: flex-end; gap: 3px; height: 54px; margin: 0 0 16px; }
-#health-spark i { display: block; width: 10px; background: var(--accent-soft); border-radius: 2px 2px 0 0; }
-#health-spark i.s5 { background: var(--bad); }
-#health-spark i.s4 { background: color-mix(in srgb, var(--bad) 65%, var(--accent-soft)); }
+/* the severity chart replaced the bar strip: it needs its own height, not 54px */
+#health-spark { display: block; height: auto; margin: 0 0 18px; }
+#health-spark svg { max-height: 200px; }
 .tl { border-left: 2px solid var(--line); margin-left: 6px; padding-left: 16px; }
 .tl .ev { position: relative; padding: 0 0 16px; }
 .tl .ev::before { content: ""; position: absolute; left: -21px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-soft); }
@@ -420,6 +419,16 @@ button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78re
 .budget .bbar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .budget.over .bbar i { background: var(--danger); }
 .budget .bfoot, .rule .bfoot { font-size: .74rem; }
+
+/* the severity chart */
+svg.chart { display: block; width: 100%; height: auto; max-height: 190px; overflow: visible; }
+svg.chart .grid { stroke: var(--line); stroke-width: 1; }
+svg.chart .tick { fill: var(--faint); font-size: 9px; font-family: var(--mono); text-anchor: end; }
+svg.chart .tick.x { text-anchor: start; }
+svg.chart .tick.x.end { text-anchor: end; }
+svg.chart .line { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+svg.chart circle.pt { fill: var(--accent); }
+svg.chart circle.pt:hover { r: 5; }
 
 </style>
 </head>
@@ -2347,6 +2356,8 @@ function palette(opts) {
     "money.postedDue": "{n} posted.",
     "money.stopConfirm": "Stop the rule for “{title}”? The transactions already posted stay.",
     "money.ruleStopped": "The rule is stopped.",
+    "health.chartAlt": "Severity over time: {n} readings from {from} to {to}",
+    "health.bigGap": "Longest gap between readings: {n} days.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2692,6 +2703,8 @@ function palette(opts) {
     "money.postedDue": "{n} दर्ज हुए।",
     "money.stopConfirm": "“{title}” का नियम रोकें? जो लेन-देन दर्ज हो चुके हैं वे रहेंगे।",
     "money.ruleStopped": "नियम रुक गया।",
+    "health.chartAlt": "समय के साथ गंभीरता: {from} से {to} तक {n} मापन",
+    "health.bigGap": "मापनों के बीच सबसे लंबा अंतराल: {n} दिन।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -3037,6 +3050,8 @@ function palette(opts) {
     "money.postedDue": "{n} નોંધાયા.",
     "money.stopConfirm": "“{title}”નો નિયમ બંધ કરવો? જે વ્યવહાર નોંધાઈ ગયા છે તે રહેશે.",
     "money.ruleStopped": "નિયમ બંધ થયો.",
+    "health.chartAlt": "સમય સાથે તીવ્રતા: {from} થી {to} સુધી {n} માપન",
+    "health.bigGap": "માપન વચ્ચે સૌથી લાંબો ગાળો: {n} દિવસ.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -5324,6 +5339,35 @@ function palette(opts) {
       });
   }
 
+  /* The series a line chart needs: x from the first to the last point in real
+     time (not one step per record, which would lie about the gaps), y from 0 to 5,
+     and a point carries what a tooltip should say. `gapDays` is the largest silence
+     between two points, so the chart can say "3 weeks with nothing recorded"
+     rather than drawing a straight line across it as if that were an improvement. */
+  function severityChart(records) {
+    var points = severitySeries(records);
+    if (!points.length) return { points: [], min: null, max: null, span: 0, gapDays: 0 };
+
+    var times = points.map(function (p) { return Date.parse(p.date + "T00:00:00Z"); });
+    var min = Math.min.apply(null, times), max = Math.max.apply(null, times);
+    var span = max - min;
+    var gapDays = 0;
+    for (var i = 1; i < times.length; i++) {
+      var d = Math.round((times[i] - times[i - 1]) / 86400000);
+      if (d > gapDays) gapDays = d;
+    }
+    return {
+      points: points.map(function (p, i) {
+        return {
+          date: p.date, severity: p.severity, title: p.title,
+          x: span === 0 ? 0.5 : (times[i] - min) / span,
+          y: p.severity / 5
+        };
+      }),
+      min: points[0].date, max: points[points.length - 1].date, span: span, gapDays: gapDays
+    };
+  }
+
   return {
     VERSION: VERSION,
     FOLDER: FOLDER,
@@ -5331,7 +5375,8 @@ function palette(opts) {
     buildCase: buildCase,
     timeline: timeline,
     summary: summary,
-    severitySeries: severitySeries
+    severitySeries: severitySeries,
+    severityChart: severityChart
   };
 });
 
@@ -6041,8 +6086,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.22.0";
-  var BUILT = "2026-11-29T06:40:00Z";
+  var BUILD = "0.23.0";
+  var BUILT = "2026-11-29T07:20:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -6814,13 +6859,7 @@ function palette(opts) {
       esc(t("health.average", "average")) + " <b>" + sum.avgSeverity + "</b>/5</span>" +
       (ev.length ? "<span>" + esc(t("health.last", "last")) + " <b>" + esc(dateLabel(ev[ev.length - 1].date)) + "</b></span>" : "");
 
-    var series = TL.severitySeries(state.records);
-    $("health-spark").innerHTML = series.length
-      ? series.map(function (p) {
-          return '<i class="s' + p.severity + '" style="height:' + (p.severity / 5 * 100) + '%" title="' +
-            esc(p.date + " · " + p.title + " · severity " + p.severity) + '"></i>';
-        }).join("")
-      : '<span class="mut" style="font-size:.8rem">' + esc(t("health.noSeverity", "No severity recorded yet.")) + "</span>";
+    $("health-spark").innerHTML = severityChartSVG(TL.severityChart(state.records));
 
     var shownEv = ev.slice(0, state.healthShown);
     $("health-timeline").innerHTML = '<div class="tl">' + shownEv.map(function (e) {
@@ -7571,6 +7610,55 @@ function palette(opts) {
       sealed.folder = $("e-folder").value;
       return put(sealed).then(function () { say(t("toast.sealed", "Sealed."), "good"); openEditor(sealed); render(); });
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
+  }
+
+  /* ---------- the severity chart ----------
+     A line, drawn by hand in SVG, because a chart library is a dependency and this
+     is a hundred lines. The x axis is real time, not one step per record: three
+     readings in a week and then nothing for a month must look like that, not like
+     steady progress. Each point carries a <title>, which is a tooltip the browser
+     shows on hover and a screen reader reads without any JavaScript at all. */
+  function severityChartSVG(series) {
+    if (!series || !series.points.length) {
+      return '<span class="mut" style="font-size:.8rem">' +
+        esc(t("health.noSeverity", "No severity recorded yet.")) + "</span>";
+    }
+    var W = 640, H = 150, padL = 26, padR = 10, padT = 10, padB = 24;
+    var iw = W - padL - padR, ih = H - padT - padB;
+    var pts = series.points;
+    var px = function (x) { return padL + x * iw; };
+    var py = function (y) { return padT + (1 - y) * ih; };
+
+    var line = pts.map(function (p, i) {
+      return (i ? "L" : "M") + px(p.x).toFixed(1) + " " + py(p.y).toFixed(1);
+    }).join(" ");
+
+    var dots = pts.map(function (p) {
+      return '<circle class="pt" cx="' + px(p.x).toFixed(1) + '" cy="' + py(p.y).toFixed(1) +
+        '" r="3.5"><title>' + esc(p.date + " · " + p.title + " · " + tf("health.severity", { n: p.severity })) +
+        "</title></circle>";
+    }).join("");
+
+    var grid = [1, 3, 5].map(function (v) {
+      return '<line class="grid" x1="' + padL + '" y1="' + py(v / 5).toFixed(1) + '" x2="' + (W - padR) +
+        '" y2="' + py(v / 5).toFixed(1) + '"></line>' +
+        '<text class="tick" x="' + (padL - 6) + '" y="' + (py(v / 5) + 3.5).toFixed(1) + '">' + v + "</text>";
+    }).join("");
+
+    var firstLabel = Dt ? Dt.formatDate(series.min, state.lang) : series.min;
+    var lastLabel = Dt ? Dt.formatDate(series.max, state.lang) : series.max;
+
+    return '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' +
+      esc(tf("health.chartAlt", { n: pts.length, from: firstLabel, to: lastLabel })) + '">' +
+      grid +
+      '<path class="line" d="' + line + '"></path>' + dots +
+      '<text class="tick x" x="' + padL + '" y="' + (H - 6) + '">' + esc(firstLabel) + "</text>" +
+      '<text class="tick x end" x="' + (W - padR) + '" y="' + (H - 6) + '">' + esc(lastLabel) + "</text>" +
+      "</svg>" +
+      (series.gapDays >= 21
+        ? '<p class="mut" style="font-size:.74rem;margin:4px 0 0">' +
+          esc(tf("health.bigGap", { n: series.gapDays })) + "</p>"
+        : "");
   }
 
   /* ---------- attachments ----------

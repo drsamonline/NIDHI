@@ -334,6 +334,45 @@ const DAY = 86400000;
   eq("L12 rules come back in date order", two.map(d => d.date), ["2026-01-05", "2026-01-31"]);
 }
 
+/* H05 — the severity chart puts real time on the axis */
+{
+  const mk = (d, sev, title) => ({ folder: "health", title: title || "x", created: d + "T06:00:00Z", severity: sev });
+
+  const empty = TL.severityChart([]);
+  eq("H05 no readings is an empty series", empty.points.length, 0);
+
+  const one = TL.severityChart([mk("2026-11-01", 3)]);
+  eq("H05 one reading still plots", one.points.length, 1);
+  eq("H05 in the middle of its own span", one.points[0].x, 0.5);
+
+  const c = TL.severityChart([mk("2026-11-01", 2), mk("2026-11-10", 4), mk("2026-11-11", 1)]);
+  eq("H05 three points", c.points.length, 3);
+  eq("H05 the first is at the left", c.points[0].x, 0);
+  eq("H05 the last is at the right", c.points[2].x, 1);
+
+  /* the middle point sits at 9 days of a 10-day span, not at the halfway mark:
+     one step per record would draw a lie about the gaps */
+  eq("H05 the middle is placed by its date", Math.round(c.points[1].x * 100), 90);
+  eq("H05 severity maps onto the height", [c.points[0].y, c.points[1].y, c.points[2].y], [0.4, 0.8, 0.2]);
+  eq("H05 the span is reported", Math.round(c.span / 86400000), 10);
+  eq("H05 the longest gap is reported", c.gapDays, 9);
+  eq("H05 the ends are dated", [c.min, c.max], ["2026-11-01", "2026-11-11"]);
+
+  /* records in the wrong order still plot in time order */
+  const messy = TL.severityChart([mk("2026-11-11", 1), mk("2026-11-01", 2)]);
+  eq("H05 out of order input is sorted", messy.points.map(p => p.date), ["2026-11-01", "2026-11-11"]);
+
+  /* a non-health record is not a reading */
+  const other = TL.severityChart([{ folder: "notes", title: "x", created: "2026-11-01T00:00:00Z", severity: 5 }]);
+  eq("H05 a note is not a reading", other.points.length, 0);
+
+  const big = TL.severityChart([mk("2026-09-01", 2), mk("2026-11-01", 2)]);
+  eq("H05 a two-month silence is measured", big.gapDays, 61);
+
+  const capped = TL.severityChart([mk("2026-11-01", 99)]);
+  eq("H05 a severity over five is clamped", capped.points[0].severity, 5);
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi modules — " + (pass + fail) + " checks");

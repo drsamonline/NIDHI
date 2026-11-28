@@ -5,6 +5,17 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.23.0] — 2026-11-29
+
+### Added
+- **A real chart** for the health trend, drawn by hand in SVG: a line with a dated
+  axis, a labelled severity scale and a tooltip on every point. The x axis is real
+  time, so three readings in a week and then nothing for a month looks like that
+  rather than like steady progress.
+- The longest silence between readings is stated under the chart when it is over
+  three weeks, because a line drawn across a gap is the chart quietly inventing
+  data.
+
 ## [0.22.0] — 2026-11-29
 
 ### Added

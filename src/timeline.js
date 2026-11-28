@@ -91,6 +91,35 @@
       });
   }
 
+  /* The series a line chart needs: x from the first to the last point in real
+     time (not one step per record, which would lie about the gaps), y from 0 to 5,
+     and a point carries what a tooltip should say. `gapDays` is the largest silence
+     between two points, so the chart can say "3 weeks with nothing recorded"
+     rather than drawing a straight line across it as if that were an improvement. */
+  function severityChart(records) {
+    var points = severitySeries(records);
+    if (!points.length) return { points: [], min: null, max: null, span: 0, gapDays: 0 };
+
+    var times = points.map(function (p) { return Date.parse(p.date + "T00:00:00Z"); });
+    var min = Math.min.apply(null, times), max = Math.max.apply(null, times);
+    var span = max - min;
+    var gapDays = 0;
+    for (var i = 1; i < times.length; i++) {
+      var d = Math.round((times[i] - times[i - 1]) / 86400000);
+      if (d > gapDays) gapDays = d;
+    }
+    return {
+      points: points.map(function (p, i) {
+        return {
+          date: p.date, severity: p.severity, title: p.title,
+          x: span === 0 ? 0.5 : (times[i] - min) / span,
+          y: p.severity / 5
+        };
+      }),
+      min: points[0].date, max: points[points.length - 1].date, span: span, gapDays: gapDays
+    };
+  }
+
   return {
     VERSION: VERSION,
     FOLDER: FOLDER,
@@ -98,6 +127,7 @@
     buildCase: buildCase,
     timeline: timeline,
     summary: summary,
-    severitySeries: severitySeries
+    severitySeries: severitySeries,
+    severityChart: severityChart
   };
 });

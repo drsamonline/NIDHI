@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.22.0";
-  var BUILT = "2026-11-29T06:40:00Z";
+  var BUILD = "0.23.0";
+  var BUILT = "2026-11-29T07:20:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -782,13 +782,7 @@
       esc(t("health.average", "average")) + " <b>" + sum.avgSeverity + "</b>/5</span>" +
       (ev.length ? "<span>" + esc(t("health.last", "last")) + " <b>" + esc(dateLabel(ev[ev.length - 1].date)) + "</b></span>" : "");
 
-    var series = TL.severitySeries(state.records);
-    $("health-spark").innerHTML = series.length
-      ? series.map(function (p) {
-          return '<i class="s' + p.severity + '" style="height:' + (p.severity / 5 * 100) + '%" title="' +
-            esc(p.date + " · " + p.title + " · severity " + p.severity) + '"></i>';
-        }).join("")
-      : '<span class="mut" style="font-size:.8rem">' + esc(t("health.noSeverity", "No severity recorded yet.")) + "</span>";
+    $("health-spark").innerHTML = severityChartSVG(TL.severityChart(state.records));
 
     var shownEv = ev.slice(0, state.healthShown);
     $("health-timeline").innerHTML = '<div class="tl">' + shownEv.map(function (e) {
@@ -1539,6 +1533,55 @@
       sealed.folder = $("e-folder").value;
       return put(sealed).then(function () { say(t("toast.sealed", "Sealed."), "good"); openEditor(sealed); render(); });
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
+  }
+
+  /* ---------- the severity chart ----------
+     A line, drawn by hand in SVG, because a chart library is a dependency and this
+     is a hundred lines. The x axis is real time, not one step per record: three
+     readings in a week and then nothing for a month must look like that, not like
+     steady progress. Each point carries a <title>, which is a tooltip the browser
+     shows on hover and a screen reader reads without any JavaScript at all. */
+  function severityChartSVG(series) {
+    if (!series || !series.points.length) {
+      return '<span class="mut" style="font-size:.8rem">' +
+        esc(t("health.noSeverity", "No severity recorded yet.")) + "</span>";
+    }
+    var W = 640, H = 150, padL = 26, padR = 10, padT = 10, padB = 24;
+    var iw = W - padL - padR, ih = H - padT - padB;
+    var pts = series.points;
+    var px = function (x) { return padL + x * iw; };
+    var py = function (y) { return padT + (1 - y) * ih; };
+
+    var line = pts.map(function (p, i) {
+      return (i ? "L" : "M") + px(p.x).toFixed(1) + " " + py(p.y).toFixed(1);
+    }).join(" ");
+
+    var dots = pts.map(function (p) {
+      return '<circle class="pt" cx="' + px(p.x).toFixed(1) + '" cy="' + py(p.y).toFixed(1) +
+        '" r="3.5"><title>' + esc(p.date + " · " + p.title + " · " + tf("health.severity", { n: p.severity })) +
+        "</title></circle>";
+    }).join("");
+
+    var grid = [1, 3, 5].map(function (v) {
+      return '<line class="grid" x1="' + padL + '" y1="' + py(v / 5).toFixed(1) + '" x2="' + (W - padR) +
+        '" y2="' + py(v / 5).toFixed(1) + '"></line>' +
+        '<text class="tick" x="' + (padL - 6) + '" y="' + (py(v / 5) + 3.5).toFixed(1) + '">' + v + "</text>";
+    }).join("");
+
+    var firstLabel = Dt ? Dt.formatDate(series.min, state.lang) : series.min;
+    var lastLabel = Dt ? Dt.formatDate(series.max, state.lang) : series.max;
+
+    return '<svg class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' +
+      esc(tf("health.chartAlt", { n: pts.length, from: firstLabel, to: lastLabel })) + '">' +
+      grid +
+      '<path class="line" d="' + line + '"></path>' + dots +
+      '<text class="tick x" x="' + padL + '" y="' + (H - 6) + '">' + esc(firstLabel) + "</text>" +
+      '<text class="tick x end" x="' + (W - padR) + '" y="' + (H - 6) + '">' + esc(lastLabel) + "</text>" +
+      "</svg>" +
+      (series.gapDays >= 21
+        ? '<p class="mut" style="font-size:.74rem;margin:4px 0 0">' +
+          esc(tf("health.bigGap", { n: series.gapDays })) + "</p>"
+        : "");
   }
 
   /* ---------- attachments ----------

@@ -372,6 +372,8 @@
     "money.postedDue": "{n} posted.",
     "money.stopConfirm": "Stop the rule for “{title}”? The transactions already posted stay.",
     "money.ruleStopped": "The rule is stopped.",
+    "health.chartAlt": "Severity over time: {n} readings from {from} to {to}",
+    "health.bigGap": "Longest gap between readings: {n} days.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -717,6 +719,8 @@
     "money.postedDue": "{n} दर्ज हुए।",
     "money.stopConfirm": "“{title}” का नियम रोकें? जो लेन-देन दर्ज हो चुके हैं वे रहेंगे।",
     "money.ruleStopped": "नियम रुक गया।",
+    "health.chartAlt": "समय के साथ गंभीरता: {from} से {to} तक {n} मापन",
+    "health.bigGap": "मापनों के बीच सबसे लंबा अंतराल: {n} दिन।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -1062,6 +1066,8 @@
     "money.postedDue": "{n} નોંધાયા.",
     "money.stopConfirm": "“{title}”નો નિયમ બંધ કરવો? જે વ્યવહાર નોંધાઈ ગયા છે તે રહેશે.",
     "money.ruleStopped": "નિયમ બંધ થયો.",
+    "health.chartAlt": "સમય સાથે તીવ્રતા: {from} થી {to} સુધી {n} માપન",
+    "health.bigGap": "માપન વચ્ચે સૌથી લાંબો ગાળો: {n} દિવસ.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

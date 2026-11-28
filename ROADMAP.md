@@ -321,10 +321,11 @@ drift apart.
 
 **Health**
 
-- [ ] **R39 · A real chart.** The trend is a strip of bars with no axis, no dates and
-      no hover.
-      *Done when:* severity is drawn as a line with a date axis and a tooltip per
-      point.
+- [x] **R39 · A real chart.** *(done in v0.23.0 — severity drawn as a line in SVG
+      with a dated axis, a 1/3/5 scale, a `<title>` tooltip per point that a screen
+      reader also reads, and a text description on the image. The x axis is real
+      time: one step per record would draw a lie about the gaps. The longest silence
+      is stated when it passes three weeks.)*
 - [ ] **R40 · Follow-ups and medication.** case-kit supports follow-ups with remedy,
       potency and response; the health view ignores them.
       *Done when:* a health record can carry a follow-up, and follow-ups appear on

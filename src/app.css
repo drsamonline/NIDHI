@@ -152,10 +152,9 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
 .grade-easy { color: var(--ok); }
 
 /* health */
-#health-spark { display: flex; align-items: flex-end; gap: 3px; height: 54px; margin: 0 0 16px; }
-#health-spark i { display: block; width: 10px; background: var(--accent-soft); border-radius: 2px 2px 0 0; }
-#health-spark i.s5 { background: var(--bad); }
-#health-spark i.s4 { background: color-mix(in srgb, var(--bad) 65%, var(--accent-soft)); }
+/* the severity chart replaced the bar strip: it needs its own height, not 54px */
+#health-spark { display: block; height: auto; margin: 0 0 18px; }
+#health-spark svg { max-height: 200px; }
 .tl { border-left: 2px solid var(--line); margin-left: 6px; padding-left: 16px; }
 .tl .ev { position: relative; padding: 0 0 16px; }
 .tl .ev::before { content: ""; position: absolute; left: -21px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-soft); }
@@ -339,3 +338,13 @@ button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78re
 .budget .bbar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .budget.over .bbar i { background: var(--danger); }
 .budget .bfoot, .rule .bfoot { font-size: .74rem; }
+
+/* the severity chart */
+svg.chart { display: block; width: 100%; height: auto; max-height: 190px; overflow: visible; }
+svg.chart .grid { stroke: var(--line); stroke-width: 1; }
+svg.chart .tick { fill: var(--faint); font-size: 9px; font-family: var(--mono); text-anchor: end; }
+svg.chart .tick.x { text-anchor: start; }
+svg.chart .tick.x.end { text-anchor: end; }
+svg.chart .line { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+svg.chart circle.pt { fill: var(--accent); }
+svg.chart circle.pt:hover { r: 5; }
