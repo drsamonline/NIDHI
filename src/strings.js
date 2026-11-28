@@ -97,7 +97,7 @@
     "suggest.none": "No suggestion.",
     "suggest.unavailable": "The suggester did not load.",
     "suggest.failed": "Could not suggest: {error}",
-    "suggest.reason.noWords": "not enough Latin-script words to compare",
+    "suggest.reason.noWords": "not enough words to compare",
     "suggest.reason.noCorpus": "no other records to compare against yet",
     "suggest.reason.notSimilar": "nothing similar enough yet",
     "suggest.reason.noKit": "ml-kit is not loaded",

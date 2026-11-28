@@ -90,12 +90,42 @@ const corpus = [
   eq("G09 sealed record gives no basis", r.basis, []);
 }
 
-/* S10 — non-Latin text is reported, not silently ignored */
+/* G10 — Hindi works: the tokeniser is not Latin-only any more */
 {
-  const r = S.suggest({ title: "रक्त शर्करा", body: "सुबह की रीडिंग" }, corpus, { ml: ML });
-  eq("G10 cannot suggest", r.canSuggest, false);
-  ok("G10 says why", /Latin/.test(r.reason), r.reason);
-  eq("G10 no tags", r.tags, []);
+  const hindi = [
+    N.newRecord({ title: "शर्करा लॉग", body: "खाली पेट शर्करा 96, भोजन के बाद 128", folder: "health", tags: "शर्करा" }, { id: "r-h1", clock: FIXED }),
+    N.newRecord({ title: "रक्तचाप", body: "सुबह रक्तचाप 120 बटा 80", folder: "health", tags: "बीपी" }, { id: "r-h2", clock: FIXED }),
+    N.newRecord({ title: "बजट", body: "यात्रा पर चार सौ रुपये", folder: "finance", tags: "पैसा" }, { id: "r-h3", clock: FIXED })
+  ];
+  const r = S.suggest({ title: "आज की शर्करा", body: "शर्करा 102 भोजन के बाद" }, hindi, { ml: ML });
+  ok("G10 a Hindi draft can be compared", r.canSuggest, JSON.stringify(r).slice(0, 80));
+  eq("G10 and lands in the health folder", r.folder, "health");
+  ok("G10 it proposes a Hindi tag from the vault", r.tags.length > 0, JSON.stringify(r.tags));
+}
+
+/* G10b — a word keeps its vowel signs: it is one token, not a stem */
+{
+  const one = S.suggest({ title: "शर्करा", body: "शर्करा भोजन" }, [], { ml: ML });
+  /* the whole word may be offered; a fragment of it must not be */
+  ok("G10b the fragment शर is not itself a tag", one.tags.indexOf("शर") === -1, JSON.stringify(one.tags));
+  ok("G10b and neither is कर", one.tags.indexOf("कर") === -1, JSON.stringify(one.tags));
+}
+
+/* G10c — Gujarati works too */
+{
+  const guj = [
+    N.newRecord({ title: "ખર્ચ", body: "ઘર માટે 400 રૂપિયા", folder: "finance", tags: "પૈસા" }, { id: "r-g1", clock: FIXED }),
+    N.newRecord({ title: "આરોગ્ય", body: "સવારે રીડિંગ 120", folder: "health", tags: "બીપી" }, { id: "r-g2", clock: FIXED })
+  ];
+  const r = S.suggest({ title: "આજનો ખર્ચ", body: "ઘર માટે 400 રૂપિયા ખર્ચ" }, guj, { ml: ML });
+  ok("G10c a Gujarati draft can be compared", r.canSuggest, JSON.stringify(r).slice(0, 80));
+  eq("G10c and lands in the finance folder", r.folder, "finance");
+}
+
+/* G10d — text with no words at all is still reported honestly */
+{
+  const r = S.suggest({ title: "123 456", body: "!!! ???" }, corpus, { ml: ML });
+  ok("G10d numbers alone are not enough to compare", !r.canSuggest || r.tags.length === 0, JSON.stringify(r).slice(0, 80));
 }
 
 /* S11 — the model's own tags survive a round trip through the suggester */

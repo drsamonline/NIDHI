@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.13.0";
-  var BUILT = "2026-11-28T13:00:00Z";
+  var BUILD = "0.14.0";
+  var BUILT = "2026-11-28T13:35:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -149,7 +149,7 @@
   /* suggest.js reports why it has nothing to say, in English. Map those to keys
      rather than showing its sentence to a Hindi reader. */
   var REASONS = {
-    "not enough Latin-script words to compare": "suggest.reason.noWords",
+    "not enough words to compare": "suggest.reason.noWords",
     "no other records to compare against yet": "suggest.reason.noCorpus",
     "nothing similar enough yet": "suggest.reason.notSimilar",
     "ml-kit is not loaded": "suggest.reason.noKit"

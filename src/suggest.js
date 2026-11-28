@@ -6,9 +6,13 @@
  *
  * The maths is ml-kit's (tf-idf and cosine), not a model, not a network call.
  *
- * One honest limit: ml-kit tokenises [a-z0-9'] only, so text written entirely in
- * Devanagari or Gujarati produces no tokens and therefore no suggestions. The app
- * says so rather than silently suggesting nothing.
+ * Tokens are found here rather than by ml-kit, because ml-kit's tokeniser is
+ * [a-z0-9'] only — by design, since it is shared with the Latin repertory apps.
+ * An app that ships Hindi and Gujarati cannot inherit that limit, so this file
+ * finds the words with a Unicode pattern and hands ml-kit a *surrogate* of the
+ * text: each distinct word becomes one stable ascii token, and the tf-idf and
+ * cosine maths runs on those unchanged. Bag-of-words is all that maths needs, so
+ * nothing is lost — the display still uses the original words.
  *
  * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
  */
@@ -24,6 +28,12 @@
   var NEIGHBOURS = 5;
   var MAX_TAGS = 5;
 
+  /* Unicode words: letters, combining marks and digits in any script, plus the
+     apostrophe. The marks are the part that matters — a Devanagari word is a
+     consonant plus its vowel signs, and without \p{M} every word is cut at its
+     first matra ("शर्करा" became "शर" and "कर"). */
+  var TOKEN_RE = /[\p{L}\p{M}\p{N}']+/gu;
+
   var STOP = {};
   ("the a an and or but if then than that this these those of in on at to for from with without by as is are was were be been being it its " +
    "i me my we our you your he she they them his her their not no yes do does did done have has had will would can could should may might " +
@@ -31,6 +41,10 @@
    "after before during between through against above below again once always never often sometimes soon later early still back well better best worse worst " +
    "log note notes entry list today tomorrow yesterday new old get got make made see saw say said use used using one two three first last next " +
    "read reading write writing keep kept want need need way thing things time times day days week month year").split(" ")
+    .concat(("और का के की को में से पर यह वह ये वे है हैं था थी थे नहीं एक दो तीन कि जो तो भी ही " +
+             "कर करने करता करती लिए साथ बाद पहले आज कल अभी यहाँ वहाँ कुछ सब बहुत " +
+             "અને નો ની નું ને માં થી પર આ તે છે હતું નથી એક બે ત્રણ કે જે તો પણ જ હાથ " +
+             "કર કરવા કરે માટે સાથે પછી પહેલાં આજે ગઈકાલે હવે અહીં ત્યાં કંઈ બધું ઘણું").split(" "))
     .forEach(function (w) { STOP[w] = 1; });
 
   function ML() {
@@ -43,11 +57,32 @@
   }
 
   function tokens(s) {
-    return String(s || "").toLowerCase().match(/[a-z0-9']+/g) || [];
+    var m = String(s || "").toLowerCase().match(TOKEN_RE);
+    return m || [];
   }
 
+  /* One ascii token per distinct word, stable across calls, so ml-kit can index
+     text it could not otherwise read. The mapping is per call: the surrogate only
+     has to be consistent within the corpus it is built for. */
+  function surrogate(tokensList) {
+    var map = {};
+    var next = 0;
+    function token(t) {
+      if (!(t in map)) map[t] = "w" + (next++).toString(36);
+      return map[t];
+    }
+    return tokensList.map(function (list) { return list.map(token).join(" "); });
+  }
+
+  /* A term worth suggesting: long enough to mean something, not a stopword, not
+     a bare number. The length floor is script-aware — a two-character Devanagari
+     word carries more than a two-letter Latin one. */
   function useful(term) {
-    return term.length >= 3 && !STOP[term] && !/^\d+$/.test(term);
+    if (STOP[term] || /^\d+$/.test(term)) return false;
+    var latin = /^[a-z0-9']+$/.test(term);
+    /* count code points, not UTF-16 units, so a two-glyph Devanagari word is two */
+    var len = Array.from(term).length;
+    return len >= (latin ? 3 : 2);
   }
 
   /* How many tokens does this text have at all? Zero means "cannot suggest". */
@@ -69,7 +104,7 @@
     };
 
     if (!out.canSuggest) {
-      out.reason = "not enough Latin-script words to compare";
+      out.reason = "not enough words to compare";
       return out;
     }
     if (!ml || !ml.tfidf || !ml.search) {
@@ -82,10 +117,12 @@
       return out;
     }
 
-    /* corpus: index 0 is the draft, so the draft is scored with the same idf */
-    var corpus = [draftText].concat(live.map(text));
+    /* corpus: index 0 is the draft, so the draft is scored with the same idf.
+       ml-kit sees surrogates; the records are mapped back by position. */
+    var raw = [draftText].concat(live.map(text));
+    var corpus = surrogate(raw.map(tokens));
     var index = ml.tfidf(corpus);
-    var hits = ml.search(index, draftText, NEIGHBOURS + 1)
+    var hits = ml.search(index, corpus[0], NEIGHBOURS + 1)
       .filter(function (h) { return h.i !== 0; })
       .slice(0, NEIGHBOURS);
 

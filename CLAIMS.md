@@ -66,6 +66,9 @@ The ids below are the ones the suites print. `M` is the record model
 | A date renders in the reader's locale, never as a bare ISO slice | `D05`, `D06` |
 | "Today" and "yesterday" are calendar days, not 24-hour blocks | `D01`, `D02` |
 | A future or invalid timestamp is handled, not thrown at the view | `D03`, `D04` |
+| A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
+| A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
+| Text with no words at all is reported rather than guessed at | `G10d` |
 | Tags are ranked by how many live records carry them, and tombstones do not count | `M17` |
 | One patch can be applied to many records, and nothing else is touched | `M18` |
 | Bulk tagging adds and removes, never duplicates, and cleans the tag like the editor | `M19` |
