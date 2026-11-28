@@ -365,6 +365,19 @@ Written down so the absence is a decision rather than an oversight.
       it actually ran, and the gate fails when a claim names one that no suite
       produced — verified by adding `M99` to `CLAIMS.md` and watching it fail.
 
+- [x] **R67 · The single file kept a dead link.** `build.py` inlined scripts and
+      styles but left the app's `<a href="../">` brand link, which points at the
+      landing page when served from `play/` and at nothing inside one file. CI
+      caught it on its first run. The build now keeps the element and drops the
+      link, and the local runner and the workflow check the same rule so they
+      cannot disagree again.
+- [x] **R68 · CI depended on an executable bit.** The first workflow run exited
+      126: `Permission denied`. `git add -A` recorded the working tree's 644
+      because chmod is not permitted in this environment, silently reverting the
+      755 set in the index. Fixed at both ends — the index is re-stamped and
+      checked with `git ls-files -s` before committing, and the workflow calls
+      `bash tools/run-tests.sh`.
+
 ## If you only do five
 
 The order I would actually work in, given everything above:
