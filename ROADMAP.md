@@ -330,9 +330,11 @@ drift apart.
       potency and response; the health view ignores them.
       *Done when:* a health record can carry a follow-up, and follow-ups appear on
       the timeline distinctly from symptoms.
-- [ ] **R41 · A clinician-ready export.** A doctor cannot read a JSON file.
-      *Done when:* the health timeline exports to a one-page PDF or a printable
-      page, with the dates and severities in order.
+- [x] **R41 · A clinician-ready export.** *(done in v0.24.0 — one self-contained
+      HTML page that prints to a single A4 sheet: dates, severities, entries, tags,
+      and a warning that says it is a patient's record and not a diagnosis. Sealed
+      records contribute their existence, not their text. Wiki links are stripped so
+      a clinician reads words rather than syntax.)*
 
 **Suggestions**
 

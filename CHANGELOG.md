@@ -5,6 +5,16 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.24.0] — 2026-11-29
+
+### Added
+- **A clinician summary.** One printable page from the health timeline — dates,
+  severities, entries and tags in order — as a self-contained HTML file that opens
+  anywhere and prints to a single A4 sheet. Nothing leaves the device to make it.
+- The page says what it is: a patient's own record, not a diagnosis, not medical
+  advice, and not verified by anyone. Sealed records contribute their existence and
+  not their text.
+
 ## [0.23.0] — 2026-11-29
 
 ### Added

@@ -69,6 +69,8 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| A clinician summary is one escaped page that says it is not a diagnosis | `R03`, `R04` |
+| A sealed record contributes its existence, not its text | `R02` |
 | A severity chart places points by date, not by index, and reports the longest gap | `H05` |
 | A repeat rule keeps its day of the month across February | `L11` |
 | Only unposted instances are due, and posting advances the rule | `L12` |
@@ -158,6 +160,7 @@ workflow is still a claim worth naming:
 - a recurring rule posting three missed months, then nothing, with the next date shown
 - the severity chart with a point per reading, a tooltip on each, dated ends and a
   text description
+- a clinician summary built, downloaded and opened, carrying the disclaimer
 
 ## What is not claimed
 

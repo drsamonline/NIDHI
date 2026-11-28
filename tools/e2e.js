@@ -765,6 +765,37 @@ srv.listen(0,async()=>{
      chart.width>200 && chart.height>50 && Math.abs(chart.width/chart.height - 640/150) < 0.8,
      chart.width+'x'+chart.height+' ratio '+(chart.width/chart.height).toFixed(2));
 
+  // ---- R41: a clinician summary is a printable page, not a JSON file ----
+  await p.evaluate(()=>document.querySelector('[data-view="health"]').click());
+  await new Promise(r=>setTimeout(r,400));
+  const clinicianHtml = await p.evaluate(()=>{
+    const recs = window.__nidhi.state.records;
+    return window.NidhiClinician.report(recs, { name: 'Dr Test', today: '2026-11-29' });
+  });
+  ok('the summary is a whole document', /^<!doctype html>/i.test(clinicianHtml));
+  ok('it carries the disclaimer', /not a diagnosis/i.test(clinicianHtml));
+  ok('it names the patient', /Dr Test/.test(clinicianHtml));
+  ok('it has a table of entries', /<table>/.test(clinicianHtml));
+  ok('it states the severity scale', /1 \(mild\) to 5 \(severe\)/.test(clinicianHtml));
+  ok('it carries no script', !/<script/i.test(clinicianHtml));
+  ok('it loads nothing from outside', !/(src|href)=["']https?:/i.test(clinicianHtml));
+  ok('it is set up to print', /@media print/.test(clinicianHtml));
+
+  // the button is wired and the file arrives
+  const dl = require('path').join(require('os').tmpdir(), 'nidhi-dl-' + Date.now());
+  require('fs').mkdirSync(dl, { recursive: true });
+  const cdp = await p.createCDPSession();
+  await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: dl });
+  p.once('dialog', async d => { await d.accept('Dr Test'); });
+  await p.click('#clinician-btn');
+  await new Promise(r=>setTimeout(r,1800));
+  const got = require('fs').readdirSync(dl);
+  ok('pressing the button produces a file', got.length===1 && /\.html$/.test(got[0]), JSON.stringify(got));
+  if (got.length) {
+    const text = require('fs').readFileSync(require('path').join(dl, got[0]), 'utf8');
+    ok('and the file is the summary', /not a diagnosis/i.test(text) && /<table>/.test(text), String(text.length));
+  }
+
   // ---- R32b: a recurring rule posts only what is due, and only once ----
   await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
   await new Promise(r=>setTimeout(r,400));

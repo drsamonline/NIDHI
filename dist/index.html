@@ -496,6 +496,8 @@ svg.chart circle.pt:hover { r: 5; }
   <section id="health-view" hidden aria-label="Health timeline">
     <div id="health-stats" class="statline"></div>
     <div id="health-spark"></div>
+    <p><button class="linkish" id="clinician-btn">Clinician summary</button>
+      <span class="mut" style="font-size:.74rem">— one printable page of this timeline, with what it is and is not stated on it</span></p>
     <div id="health-timeline"></div>
   </section>
 
@@ -2358,6 +2360,8 @@ function palette(opts) {
     "money.ruleStopped": "The rule is stopped.",
     "health.chartAlt": "Severity over time: {n} readings from {from} to {to}",
     "health.bigGap": "Longest gap between readings: {n} days.",
+    "clinician.name": "Name to put on the summary (leave empty to omit):",
+    "clinician.made": "Made {name}. Open it and print, or send it as it is.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2705,6 +2709,8 @@ function palette(opts) {
     "money.ruleStopped": "नियम रुक गया।",
     "health.chartAlt": "समय के साथ गंभीरता: {from} से {to} तक {n} मापन",
     "health.bigGap": "मापनों के बीच सबसे लंबा अंतराल: {n} दिन।",
+    "clinician.name": "सारांश पर नाम (खाली छोड़ने पर नाम नहीं आएगा):",
+    "clinician.made": "{name} बनाई गई। खोलकर छापें या जैसी है वैसी भेजें।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -3052,6 +3058,8 @@ function palette(opts) {
     "money.ruleStopped": "નિયમ બંધ થયો.",
     "health.chartAlt": "સમય સાથે તીવ્રતા: {from} થી {to} સુધી {n} માપન",
     "health.bigGap": "માપન વચ્ચે સૌથી લાંબો ગાળો: {n} દિવસ.",
+    "clinician.name": "સારાંશ પર નામ (ખાલી છોડવાથી નામ નહીં આવે):",
+    "clinician.made": "{name} બનાવ્યું. ખોલીને છાપો અથવા જેમ છે તેમ મોકલો.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -4058,6 +4066,144 @@ function palette(opts) {
     fingerprint: fingerprint,
     fingerprintsOf: fingerprintsOf,
     toRecords: toRecords
+  };
+});
+
+</script>
+<script>
+/* ../src/clinician.js */
+/* nidhi — a summary a doctor can read.
+ *
+ * The vault is for the person keeping it. This is the one artefact meant for
+ * somebody else: one printable page of what was recorded, in order, with dates and
+ * severities, and a heading that says exactly what it is and what it is not.
+ *
+ * It is not a diagnosis, not a clinical opinion, and not a substitute for the
+ * consultation. It is a patient's own log, formatted so a clinician does not have
+ * to read JSON. The disclaimer is not decoration and it is not removable: a
+ * summary of symptoms that looks like a medical document but does not say what it
+ * is would be worse than no summary at all.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiClinician = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+
+  var DISCLAIMER = "This is a record kept by the patient, not a clinical document. " +
+    "It is not a diagnosis, not medical advice, and not a substitute for assessment by a qualified clinician. " +
+    "Severity is the patient's own rating from 1 (mild) to 5 (severe).";
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function day(ms) {
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return "";
+    return d.toISOString().slice(0, 10);
+  }
+
+  /* Wiki links are the vault's own syntax. A clinician should read "Reading list",
+     not "[[Reading list]]", so the brackets come off and the text stays. */
+  function plain(text) {
+    return String(text || "")
+      .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2")
+      .replace(/\[\[([^\]]+)\]\]/g, "$1");
+  }
+
+  /* The entries, in order, with the fields a clinician actually reads. A sealed
+     record contributes its existence and nothing else — the point of sealing is
+     that the text is not available, and a summary must not quietly defeat it. */
+  function entries(records) {
+    return (records || [])
+      .filter(function (r) { return r && !r.deleted && !r.purged && r.folder === "health"; })
+      .slice()
+      .sort(function (a, b) { return Date.parse(a.created) - Date.parse(b.created); })
+      .map(function (r) {
+        var sev = Number(r.severity);
+        return {
+          date: day(Date.parse(r.created)),
+          title: plain(r.title) || "(untitled)",
+          body: r.sealed ? "" : plain(r.body),
+          sealed: !!r.sealed,
+          severity: isNaN(sev) ? null : Math.max(1, Math.min(5, Math.round(sev))),
+          tags: (r.tags || []).slice()
+        };
+      });
+}
+
+  /* One page. Inline CSS, no scripts, no external anything — it prints, it opens
+     from a USB stick, and it does not call home from a doctor's computer. */
+  function report(records, opts) {
+    opts = opts || {};
+    var rows = entries(records);
+    var name = String(opts.name || "").trim();
+    var from = rows.length ? rows[0].date : "";
+    var to = rows.length ? rows[rows.length - 1].date : "";
+    var generated = opts.today || new Date().toISOString().slice(0, 10);
+    var scored = rows.filter(function (r) { return r.severity !== null; });
+    var avg = scored.length
+      ? (scored.reduce(function (a, r) { return a + r.severity; }, 0) / scored.length).toFixed(1)
+      : null;
+
+    var table = rows.length
+      ? '<table><thead><tr><th>Date</th><th>Severity</th><th>Entry</th><th>Tags</th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          return "<tr><td class=\"d\">" + esc(r.date) + "</td>" +
+            '<td class="s">' + (r.severity === null ? "—" : esc(r.severity) + "/5") + "</td>" +
+            "<td><b>" + esc(r.title) + "</b>" + (r.sealed
+              ? ' <i>(sealed — text not included)</i>'
+              : (r.body ? "<br>" + esc(r.body) : "")) + "</td>" +
+            '<td class="t">' + esc(r.tags.join(", ")) + "</td></tr>";
+        }).join("") + "</tbody></table>"
+      : '<p class="none">No health entries in this record.</p>';
+
+    return "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">" +
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      "<title>" + esc(name ? name + " — health summary" : "Health summary") + "</title>" +
+      "<style>" +
+      "@page{margin:18mm}" +
+      "body{font:12pt/1.5 Georgia,serif;color:#1a1a1a;max-width:46em;margin:0 auto;padding:16px}" +
+      "h1{font-size:17pt;margin:0 0 2px}" +
+      ".meta{color:#555;font-size:10pt;margin:0 0 14px}" +
+      ".warn{border:1px solid #b45309;background:#fffbeb;padding:9px 11px;font-size:9.5pt;margin:0 0 16px}" +
+      "table{width:100%;border-collapse:collapse;font-size:10pt}" +
+      "th{text-align:left;border-bottom:1.5px solid #333;padding:5px 6px;font-size:9pt;text-transform:uppercase;letter-spacing:.04em}" +
+      "td{border-bottom:1px solid #ddd;padding:6px;vertical-align:top}" +
+      "td.d{white-space:nowrap;font-family:ui-monospace,monospace;font-size:9.5pt}" +
+      "td.s{white-space:nowrap;text-align:right}" +
+      "td.t{color:#555;font-size:9pt}" +
+      ".none{color:#555;font-style:italic}" +
+      "footer{margin-top:18px;border-top:1px solid #ddd;padding-top:8px;font-size:9pt;color:#555}" +
+      "@media print{body{padding:0}.warn{border-color:#999}}" +
+      "</style></head><body>" +
+      "<h1>" + esc(name ? name + " — health summary" : "Health summary") + "</h1>" +
+      '<p class="meta">' +
+      (from ? esc(from) + " to " + esc(to) + " · " : "") +
+      esc(rows.length + (rows.length === 1 ? " entry" : " entries")) +
+      (avg !== null ? " · average severity " + esc(avg) + "/5" : "") +
+      " · generated " + esc(generated) +
+      "</p>" +
+      '<div class="warn"><b>Please read.</b> ' + esc(DISCLAIMER) + "</div>" +
+      table +
+      "<footer>Produced by Nidhi, a personal record vault. " +
+      "Nothing here has been verified by anyone other than the person who wrote it.</footer>" +
+      "</body></html>";
+  }
+
+  return {
+    VERSION: VERSION,
+    DISCLAIMER: DISCLAIMER,
+    entries: entries,
+    plain: plain,
+    report: report
   };
 });
 
@@ -6086,15 +6232,15 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.23.0";
-  var BUILT = "2026-11-29T07:20:00Z";
+  var BUILD = "0.24.0";
+  var BUILT = "2026-11-29T08:05:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
   var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM,
-      St = window.NidhiStatement;
+      St = window.NidhiStatement, Cl = window.NidhiClinician;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -7612,6 +7758,22 @@ function palette(opts) {
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
   }
 
+  /* ---------- the clinician summary ----------
+     A file the person can hand to somebody else. It is generated in the page and
+     downloaded, so nothing leaves the device to produce it. */
+  function clinicianSummary() {
+    if (!Cl) return;
+    var name = Loom.storage.get("clinician-name", "") || "";
+    var answer = prompt(t("clinician.name", "Name to put on the summary (leave empty to omit):"), name);
+    if (answer === null) return;
+    Loom.storage.set("clinician-name", answer);
+    var html = Cl.report(state.records, { name: answer });
+    var file = "nidhi-health-" + new Date().toISOString().slice(0, 10) + ".html";
+    if (downloadBlob(file, html, "text/html")) {
+      say(tf("clinician.made", { name: file }), "good");
+    }
+  }
+
   /* ---------- the severity chart ----------
      A line, drawn by hand in SVG, because a chart library is a dependency and this
      is a hundred lines. The x axis is real time, not one step per record: three
@@ -8361,6 +8523,7 @@ function palette(opts) {
     $("e-suggest-btn").addEventListener("click", runSuggest);
     $("e-preview-btn").addEventListener("click", togglePreview);
     $("e-draft-btn").addEventListener("click", draftFromText);
+    $("clinician-btn").addEventListener("click", clinicianSummary);
     $("statement-open").addEventListener("click", openStatement);
     $("statement-close").addEventListener("click", function () {
       $("statement-panel").hidden = true;

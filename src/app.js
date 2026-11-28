@@ -9,15 +9,15 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.23.0";
-  var BUILT = "2026-11-29T07:20:00Z";
+  var BUILD = "0.24.0";
+  var BUILT = "2026-11-29T08:05:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
   var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM,
-      St = window.NidhiStatement;
+      St = window.NidhiStatement, Cl = window.NidhiClinician;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -1535,6 +1535,22 @@
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
   }
 
+  /* ---------- the clinician summary ----------
+     A file the person can hand to somebody else. It is generated in the page and
+     downloaded, so nothing leaves the device to produce it. */
+  function clinicianSummary() {
+    if (!Cl) return;
+    var name = Loom.storage.get("clinician-name", "") || "";
+    var answer = prompt(t("clinician.name", "Name to put on the summary (leave empty to omit):"), name);
+    if (answer === null) return;
+    Loom.storage.set("clinician-name", answer);
+    var html = Cl.report(state.records, { name: answer });
+    var file = "nidhi-health-" + new Date().toISOString().slice(0, 10) + ".html";
+    if (downloadBlob(file, html, "text/html")) {
+      say(tf("clinician.made", { name: file }), "good");
+    }
+  }
+
   /* ---------- the severity chart ----------
      A line, drawn by hand in SVG, because a chart library is a dependency and this
      is a hundred lines. The x axis is real time, not one step per record: three
@@ -2284,6 +2300,7 @@
     $("e-suggest-btn").addEventListener("click", runSuggest);
     $("e-preview-btn").addEventListener("click", togglePreview);
     $("e-draft-btn").addEventListener("click", draftFromText);
+    $("clinician-btn").addEventListener("click", clinicianSummary);
     $("statement-open").addEventListener("click", openStatement);
     $("statement-close").addEventListener("click", function () {
       $("statement-panel").hidden = true;
