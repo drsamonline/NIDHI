@@ -74,6 +74,27 @@ node tools/sync-host.js --pin 4821
 
 Then **Sync** in the app on both, pointing at the address it prints.
 
+## The optional model
+
+Nidhi works completely without one, and ships with it off. If you turn one on in
+**✦ Model**, the editor grows a **Draft from text** button that reads the record
+and proposes a title, tags and a folder. The proposal is checked against the same
+rules the editor enforces — a folder outside the list is refused, tags are cleaned
+by the model's own rules — so a bad answer changes nothing.
+
+| Provider | Key | Network | What leaves the device |
+|---|---|---|---|
+| Off | — | — | nothing |
+| Ollama on this machine | none | localhost | nothing leaves the machine |
+| Your own key (OpenAI-compatible) | yes | yes | the text of the record you are drafting |
+| lm-kit, in this tab | none | none | nothing |
+
+The fourth is the fleet's own [lm-kit](https://github.com/drsamonline/lm-kit):
+44 KB of WebAssembly and a 1.1 MB checkpoint, run from this repository. It is the
+1.08 M **demo** model — its JSON is well formed and its values are mostly wrong,
+which is what its own README says — so it is offered as a demonstration that the
+pipeline runs, and it is deliberately *not* wired to the draft button.
+
 ## What it will not claim
 
 Every one of these is in the product's own words, not a disclaimer bolted on:

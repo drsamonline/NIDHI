@@ -103,6 +103,10 @@ focus handling.
 `e2e-sync.js` opens two isolated browser contexts, starts a real host, and checks
 that a record created in one arrives in the other and an edit comes back.
 
+`e2e-lm.js` covers the optional model: no draft button while it is off, the
+lm-kit demo checkpoint running in the tab, a stubbed local endpoint filling the
+title, tags and folder, prose filling nothing, and turning it off again.
+
 `e2e-pwa.js` covers first-run guidance, the manifest and its icons, service-worker
 registration, and — the point of all three — that the app opens with the network
 switched off.

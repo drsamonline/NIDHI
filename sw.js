@@ -30,6 +30,8 @@ const SHELL = [
   "src/strings.js",
   "src/dates.js",
   "src/exporters.js",
+  "src/markdown.js",
+  "src/lm.js",
   "src/nidhi.js",
   "src/suggest.js",
   "src/cards.js",

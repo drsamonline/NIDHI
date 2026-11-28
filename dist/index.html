@@ -415,6 +415,7 @@ button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78re
     </select>
     <button id="theme" title="Toggle light and dark" aria-label="Toggle light and dark">◐</button>
     <button id="help-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+    <button id="model-btn" title="Model (optional)" aria-label="Model">✦</button>
     <button id="select-btn" title="Select several records">Select</button>
     <button id="export" title="Export every record as JSON">Export</button>
     <label class="visually-hidden" for="import">Import</label>
@@ -525,6 +526,7 @@ button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78re
     <div class="actions">
       <button id="e-save" class="primary">Save</button>
       <button id="e-cancel">Close</button>
+      <button id="e-draft-btn" hidden>Draft</button>
       <button id="e-preview-btn">Preview</button>
       <button id="e-suggest-btn">Suggest</button>
       <button id="e-seal">Seal</button>
@@ -535,6 +537,38 @@ button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78re
   </section>
 
   <footer class="foot" id="foot"></footer>
+</div>
+
+<div id="model-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="lm-title">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h2 id="lm-title">Model</h2>
+      <button id="lm-close">Close</button>
+    </div>
+    <p class="mut" id="lm-note"></p>
+    <div class="row"><label for="lm-provider" id="lm-provider-label">Provider</label></div>
+    <select id="lm-provider"></select>
+    <p class="mut" id="lm-provider-note" style="font-size:.8rem;margin:8px 0 14px"></p>
+    <div id="lm-fields" hidden>
+      <div class="row two">
+        <div><label for="lm-endpoint" id="lm-endpoint-label">Endpoint</label>
+          <input id="lm-endpoint" type="url" autocomplete="off" spellcheck="false"></div>
+        <div><label for="lm-model" id="lm-model-label">Model name</label>
+          <input id="lm-model" type="text" autocomplete="off" spellcheck="false"></div>
+      </div>
+      <div id="lm-key-row"><label for="lm-key" id="lm-key-label">Key</label>
+        <input id="lm-key" type="password" autocomplete="off" spellcheck="false">
+        <p class="mut" id="lm-key-note" style="font-size:.75rem;margin:6px 0 0"></p>
+      </div>
+    </div>
+    <div id="lm-demo" hidden>
+      <div class="actions"><button id="lm-try">Try the demo model</button></div>
+      <p class="mut" id="lm-demo-note" style="font-size:.78rem;margin:10px 0 0"></p>
+      <pre id="lm-demo-out" style="margin-top:10px;font-size:.78rem;white-space:pre-wrap"></pre>
+    </div>
+    <!-- Save lives outside the provider fields: choosing Off must still be savable -->
+    <div class="actions" style="margin-top:16px"><button id="lm-save" class="primary">Save</button></div>
+  </div>
 </div>
 
 <div id="export-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="export-title">
@@ -2179,6 +2213,24 @@ function palette(opts) {
     "toast.txUpdated": "Transaction updated.",
     "toast.txDeleted": "Transaction removed. The record is in Recently deleted.",
     "money.note": "What for",
+    "lm.title": "Model",
+    "lm.note": "Off by default. The vault is complete without it.",
+    "lm.provider": "Provider",
+    "lm.endpoint": "Endpoint",
+    "lm.model": "Model name",
+    "lm.key": "Key",
+    "lm.keyNote": "Stored in this browser's local storage, which any script on this page can read. Use a key you can revoke.",
+    "lm.save": "Save",
+    "lm.close": "Close",
+    "lm.try": "Try the demo model",
+    "lm.draft": "Draft from text",
+    "lm.working": "Asking the model…",
+    "lm.drafted": "Drafted. Check it before saving.",
+    "lm.failed": "The model did not help: {error}",
+    "lm.off": "The model is off. Turn it on in Model.",
+    "lm.demoNote": "This is the demo checkpoint. It returns valid JSON whose values are mostly wrong — that is the honest result at 1.08 M parameters.",
+    "lm.saved": "Model saved.",
+    "lm.demoRan": "Ran in {ms} ms, in this tab, with no network.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2461,6 +2513,24 @@ function palette(opts) {
     "toast.txUpdated": "लेन-देन बदला गया।",
     "toast.txDeleted": "लेन-देन हटाया गया। अभिलेख हाल में हटाए गए में है।",
     "money.note": "किस लिए",
+    "lm.title": "मॉडल",
+    "lm.note": "डिफ़ॉल्ट रूप से बंद। इसके बिना भी तिजोरी पूरी है।",
+    "lm.provider": "प्रदाता",
+    "lm.endpoint": "पता",
+    "lm.model": "मॉडल का नाम",
+    "lm.key": "कुंजी",
+    "lm.keyNote": "यह इस ब्राउज़र के स्थानीय भंडार में रहती है, जिसे इस पृष्ठ की कोई भी स्क्रिप्ट पढ़ सकती है। ऐसी कुंजी लें जिसे आप रद्द कर सकें।",
+    "lm.save": "सहेजें",
+    "lm.close": "बंद करें",
+    "lm.try": "डेमो मॉडल आज़माएँ",
+    "lm.draft": "पाठ से मसौदा",
+    "lm.working": "मॉडल से पूछ रहे हैं…",
+    "lm.drafted": "मसौदा तैयार। सहेजने से पहले देख लें।",
+    "lm.failed": "मॉडल से मदद नहीं मिली: {error}",
+    "lm.off": "मॉडल बंद है। मॉडल में चालू करें।",
+    "lm.demoNote": "यह डेमो चेकपॉइंट है। यह मान्य JSON देता है जिसके मान अधिकतर गलत हैं — 1.08 M पैरामीटर पर यही ईमानदार नतीजा है।",
+    "lm.saved": "मॉडल सहेजा गया।",
+    "lm.demoRan": "{ms} मि.से. में चला, इसी टैब में, बिना नेटवर्क।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -2743,6 +2813,24 @@ function palette(opts) {
     "toast.txUpdated": "વ્યવહાર બદલાયો.",
     "toast.txDeleted": "વ્યવહાર દૂર થયો. રેકોર્ડ તાજેતરમાં કાઢેલામાં છે.",
     "money.note": "શેના માટે",
+    "lm.title": "મોડેલ",
+    "lm.note": "ડિફોલ્ટ રૂપે બંધ. તેના વિના પણ તિજોરી પૂરી છે.",
+    "lm.provider": "પ્રદાતા",
+    "lm.endpoint": "સરનામું",
+    "lm.model": "મોડેલનું નામ",
+    "lm.key": "કી",
+    "lm.keyNote": "આ બ્રાઉઝરના સ્થાનિક ભંડારમાં રહે છે, જે આ પૃષ્ઠની કોઈપણ સ્ક્રિપ્ટ વાંચી શકે. એવી કી લો જે તમે રદ કરી શકો.",
+    "lm.save": "સાચવો",
+    "lm.close": "બંધ કરો",
+    "lm.try": "ડેમો મોડેલ અજમાવો",
+    "lm.draft": "લખાણમાંથી ખરડો",
+    "lm.working": "મોડેલને પૂછી રહ્યા છીએ…",
+    "lm.drafted": "ખરડો તૈયાર. સાચવતાં પહેલાં જોઈ લો.",
+    "lm.failed": "મોડેલથી મદદ મળી નહીં: {error}",
+    "lm.off": "મોડેલ બંધ છે. મોડેલમાં ચાલુ કરો.",
+    "lm.demoNote": "આ ડેમો ચેકપોઈન્ટ છે. તે માન્ય JSON આપે છે જેનાં મૂલ્યો મોટે ભાગે ખોટાં છે — 1.08 M પેરામીટર પર આ જ પ્રામાણિક પરિણામ છે.",
+    "lm.saved": "મોડેલ સાચવ્યું.",
+    "lm.demoRan": "{ms} મિ.સે.માં ચાલ્યું, આ જ ટેબમાં, નેટવર્ક વિના.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -3254,6 +3342,243 @@ function palette(opts) {
   }
 
   return { VERSION: VERSION, esc: esc, inline: inline, render: render, wordCount: wordCount };
+});
+
+</script>
+<script>
+/* ../src/lm.js */
+/* nidhi — the optional model.
+ *
+ * Off by default, and the app is complete without it. When it is on, it does one
+ * bounded thing: read a record's text and propose a title, some tags and a
+ * folder, as JSON, which is then checked against the same rules the editor uses.
+ *
+ * Three providers, and they are not equal:
+ *
+ *   none     nothing leaves the device, no button appears.
+ *   local    Ollama on localhost. No key, no internet, real quality if you have
+ *            a model pulled. This is the one that keeps the promise.
+ *   byok     any OpenAI-compatible endpoint with your own key. The text of the
+ *            record leaves the device. The sheet says so, in those words.
+ *   lm-kit   the fleet's own 1.08 M demo checkpoint, in this tab, no key, no
+ *            network. It produces valid JSON and mostly wrong values — its own
+ *            README says so. Offered as a demonstration of the pipeline, not as
+ *            something that files your records, and it is not wired to the
+ *            draft button for exactly that reason.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiLM = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+
+  var PROVIDERS = {
+    none: {
+      id: "none", key: false, network: false,
+      label: "Off", note: "Nothing leaves this device."
+    },
+    local: {
+      id: "local", key: false, network: "localhost",
+      label: "Ollama on this machine",
+      note: "Talks to http://localhost:11434. No key, no internet, nothing leaves the machine.",
+      defaultEndpoint: "http://localhost:11434/api/generate",
+      defaultModel: "llama3.2"
+    },
+    byok: {
+      id: "byok", key: true, network: true,
+      label: "Your own key",
+      note: "The text of the record you are drafting is sent to the endpoint you name. Nothing else is.",
+      defaultEndpoint: "https://api.openai.com/v1/chat/completions",
+      defaultModel: "gpt-4o-mini"
+    },
+    "lm-kit": {
+      id: "lm-kit", key: false, network: false,
+      label: "lm-kit — the demo checkpoint, in this tab",
+      note: "44 KB of WebAssembly and a 1.1 MB weight file, loaded from this repository. No key, no network. It is the 1.08 M demo model: the JSON is well formed and its values are mostly wrong. Here to show the pipeline runs, not to file your records."
+    }
+  };
+
+  /* ---------- strict JSON, because a model is not a parser ----------
+     The first balanced {...} in the output, ignoring braces inside strings and
+     escapes. Anything else — a markdown fence, an apology, two objects — is
+     rejected rather than guessed at. */
+  function parseJSONObject(text) {
+    var s = String(text == null ? "" : text);
+    var start = s.indexOf("{");
+    if (start === -1) return null;
+    var depth = 0, inStr = false, esc = false;
+    for (var i = start; i < s.length; i++) {
+      var c = s[i];
+      if (inStr) {
+        if (esc) { esc = false; continue; }
+        if (c === "\\") { esc = true; continue; }
+        if (c === '"') inStr = false;
+        continue;
+      }
+      if (c === '"') { inStr = true; continue; }
+      if (c === "{") depth++;
+      else if (c === "}") {
+        depth--;
+        if (depth === 0) {
+          try { return JSON.parse(s.slice(start, i + 1)); }
+          catch (e) { return null; }
+        }
+      }
+    }
+    return null;
+  }
+
+  /* A draft is only usable if every field survives the rules the editor already
+     enforces: a folder from the fixed list, tags the model would accept, a title
+     that is not a sentence. */
+  function validateDraft(obj, opts) {
+    opts = opts || {};
+    var folders = opts.folders || [];
+    var cleanTags = opts.cleanTags || function (t) { return t; };
+    var errors = [];
+    if (!obj || typeof obj !== "object") return { ok: false, errors: ["not an object"], draft: null };
+
+    var title = String(obj.title == null ? "" : obj.title).trim().slice(0, 120);
+    if (!title) errors.push("no title");
+
+    var folder = String(obj.folder == null ? "" : obj.folder).trim().toLowerCase();
+    if (folders.length && folders.indexOf(folder) === -1) {
+      errors.push("folder is not one of: " + folders.join(", "));
+      folder = "";
+    }
+
+    var rawTags = Array.isArray(obj.tags) ? obj.tags : String(obj.tags || "").split(",");
+    var tags = cleanTags(rawTags).slice(0, 6);
+    if (!tags.length) errors.push("no tags");
+
+    if (errors.length) return { ok: false, errors: errors, draft: null };
+    return { ok: true, errors: [], draft: { title: title, folder: folder, tags: tags } };
+  }
+
+  /* The instruction. Schema-locked and short: a model that is asked for prose
+     will give prose, and this is not a chat. */
+  function buildPrompt(text, opts) {
+    opts = opts || {};
+    var folders = opts.folders || [];
+    return [
+      "You file records into a personal vault. Read the text and reply with one JSON object and nothing else.",
+      'Schema: {"title": string (max 60 characters), "folder": one of ' + JSON.stringify(folders) + ', "tags": array of 1 to 4 lowercase words}',
+      "Do not explain. Do not use markdown. If the text is too short to file, reply {\"title\":\"\",\"folder\":\"\",\"tags\":[]}.",
+      "",
+      "TEXT:",
+      String(text || "").slice(0, 4000)
+    ].join("\n");
+  }
+
+  /* ---------- providers ---------- */
+
+  function callLocal(cfg, prompt) {
+    return fetch(cfg.endpoint || PROVIDERS.local.defaultEndpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: cfg.model || PROVIDERS.local.defaultModel, prompt: prompt, stream: false })
+    }).then(function (r) {
+      if (!r.ok) throw new Error("the model answered " + r.status);
+      return r.json();
+    }).then(function (j) { return String((j && j.response) || ""); });
+  }
+
+  function callByok(cfg, prompt) {
+    var headers = { "Content-Type": "application/json" };
+    if (cfg.key) headers.Authorization = "Bearer " + cfg.key;
+    return fetch(cfg.endpoint || PROVIDERS.byok.defaultEndpoint, {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify({
+        model: cfg.model || PROVIDERS.byok.defaultModel,
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0
+      })
+    }).then(function (r) {
+      if (!r.ok) throw new Error("the endpoint answered " + r.status);
+      return r.json();
+    }).then(function (j) {
+      var c = j && j.choices && j.choices[0];
+      return String((c && ((c.message && c.message.content) || c.text)) || "");
+    });
+  }
+
+  /* One call, whatever the provider, returning raw text. lm-kit is not here:
+     it cannot answer this prompt, and pretending otherwise would be the exact
+     thing this repository exists not to do. */
+  function complete(providerId, cfg, prompt) {
+    cfg = cfg || {};
+    if (providerId === "local") return callLocal(cfg, prompt);
+    if (providerId === "byok") {
+      if (!cfg.key) return Promise.reject(new Error("no key"));
+      return callByok(cfg, prompt);
+    }
+    return Promise.reject(new Error("no provider"));
+  }
+
+  /* The whole feature, in one function: text in, a validated draft out. */
+  function draft(providerId, cfg, text, opts) {
+    opts = opts || {};
+    var prompt = buildPrompt(text, opts);
+    /* a refusal is an answer, not an exception: the caller always gets an object */
+    return complete(providerId, cfg, prompt).catch(function (e) {
+      return { ok: false, error: e && e.message ? e.message : "the model failed", raw: "" };
+    }).then(function (raw) {
+      if (raw && raw.ok === false) return raw;
+      var obj = parseJSONObject(raw);
+      if (!obj) return { ok: false, error: "the model did not return JSON", raw: raw };
+      var v = validateDraft(obj, opts);
+      if (!v.ok) return { ok: false, error: v.errors.join("; "), raw: raw };
+      return { ok: true, draft: v.draft, raw: raw };
+    });
+  }
+
+  /* ---------- lm-kit, in this tab ---------- */
+
+  function runLmKit(prompt, opts) {
+    opts = opts || {};
+    var base = opts.base || "../kits/lm-kit/";
+    var tokens = opts.tokens || 60;
+    var wasi = null;
+    return Promise.all([
+      import(base + "wasi-mini.mjs"),
+      fetch(base + "lm.wasm").then(function (r) { return r.arrayBuffer(); }),
+      fetch(base + "model.lmk").then(function (r) { return r.arrayBuffer(); })
+    ]).then(function (parts) {
+      var mod = parts[0];
+      var t0 = (typeof performance !== "undefined" ? performance.now() : Date.now());
+      var text = "";
+      wasi = mod.createWASI({
+        argv: ["lm", "model.lmk", String(prompt || "").slice(0, 400), String(tokens)],
+        files: { "model.lmk": new Uint8Array(parts[2]) },
+        onStdout: function (bytes) { text += new TextDecoder().decode(bytes); }
+      });
+      return WebAssembly.compile(parts[1]).then(function (compiled) {
+        return WebAssembly.instantiate(compiled, mod.buildImports(compiled, wasi));
+      }).then(function (inst) {
+        wasi.setMemory(inst.exports.memory);
+        try { inst.exports._start(); }
+        catch (e) { if (!(e instanceof mod.WASIExit)) throw e; }
+        var ms = (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0;
+        return { ok: true, raw: String(text).trim(), ms: Math.round(ms) };
+      });
+    });
+  }
+
+  return {
+    VERSION: VERSION,
+    PROVIDERS: PROVIDERS,
+    parseJSONObject: parseJSONObject,
+    validateDraft: validateDraft,
+    buildPrompt: buildPrompt,
+    complete: complete,
+    draft: draft,
+    runLmKit: runLmKit
+  };
 });
 
 </script>
@@ -4978,14 +5303,14 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.15.0";
-  var BUILT = "2026-11-28T14:10:00Z";
+  var BUILD = "0.16.0";
+  var BUILT = "2026-11-28T15:05:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
-  var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown;
+  var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -6042,6 +6367,7 @@ function palette(opts) {
     $("e-body").hidden = false;
     $("e-preview-btn").textContent = t("editor.preview", "Preview");
     drawEditorState();
+    drawLmButton();
     offerDraft(state.editing);
     $("editor").hidden = false;
     $("list").hidden = true;
@@ -6317,6 +6643,116 @@ function palette(opts) {
       sealed.folder = $("e-folder").value;
       return put(sealed).then(function () { say(t("toast.sealed", "Sealed."), "good"); openEditor(sealed); render(); });
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
+  }
+
+  /* ---------- the model (optional) ----------
+     Off unless someone turns it on, and the draft button does not exist until
+     they do. Every provider states what leaves the device, in the sheet, before
+     it is chosen. */
+  function lmConfig() {
+    return Loom.storage.get("lm", { provider: "none", endpoint: "", model: "", key: "" }) ||
+      { provider: "none", endpoint: "", model: "", key: "" };
+  }
+
+  function lmEnabled() {
+    var c = lmConfig();
+    return !!(Lm && (c.provider === "local" || c.provider === "byok"));
+  }
+
+  function drawLmButton() {
+    var b = $("e-draft-btn");
+    if (!b) return;
+    b.hidden = !lmEnabled();
+    b.textContent = t("lm.draft", "Draft from text");
+  }
+
+  function openModel(opener) {
+    if (!Lm) return;
+    state.sheetOpener = opener || document.activeElement;
+    var c = lmConfig();
+    $("lm-title").textContent = t("lm.title", "Model");
+    $("lm-close").textContent = t("lm.close", "Close");
+    $("lm-note").textContent = t("lm.note", "");
+    $("lm-provider-label").textContent = t("lm.provider", "Provider");
+    $("lm-endpoint-label").textContent = t("lm.endpoint", "Endpoint");
+    $("lm-model-label").textContent = t("lm.model", "Model name");
+    $("lm-key-label").textContent = t("lm.key", "Key");
+    $("lm-key-note").textContent = t("lm.keyNote", "");
+    $("lm-save").textContent = t("lm.save", "Save");
+    $("lm-try").textContent = t("lm.try", "Try the demo model");
+    $("lm-demo-note").textContent = t("lm.demoNote", "");
+
+    $("lm-provider").innerHTML = Object.keys(Lm.PROVIDERS).map(function (id) {
+      var p = Lm.PROVIDERS[id];
+      return '<option value="' + esc(id) + '"' + (id === c.provider ? " selected" : "") + ">" +
+        esc(p.label) + "</option>";
+    }).join("");
+    $("lm-endpoint").value = c.endpoint || "";
+    $("lm-model").value = c.model || "";
+    $("lm-key").value = c.key || "";
+    drawLmProviderNote();
+    $("model-sheet").hidden = false;
+    $("lm-close").focus();
+    state.sheetTrap = (Loom && Loom.a11y && Loom.a11y.trapFocus) ? Loom.a11y.trapFocus($("model-sheet")) : null;
+  }
+
+  function drawLmProviderNote() {
+    var id = $("lm-provider").value;
+    var p = Lm.PROVIDERS[id] || Lm.PROVIDERS.none;
+    $("lm-provider-note").textContent = p.note || "";
+    $("lm-fields").hidden = !(id === "local" || id === "byok");
+    $("lm-key-row").hidden = !p.key;
+    $("lm-demo").hidden = id !== "lm-kit";
+    $("lm-endpoint").placeholder = p.defaultEndpoint || "";
+    $("lm-model").placeholder = p.defaultModel || "";
+    $("lm-demo-out").textContent = "";   /* clearing, not a sentence */
+  }
+
+  function saveLm() {
+    var c = {
+      provider: $("lm-provider").value,
+      endpoint: $("lm-endpoint").value.trim(),
+      model: $("lm-model").value.trim(),
+      key: $("lm-key").value.trim()
+    };
+    Loom.storage.set("lm", c);
+    closeSheet("model-sheet");
+    drawLmButton();
+    say(c.provider === "none" ? t("lm.off", "The model is off.")
+        : t("lm.saved", "Model saved."), "good");
+  }
+
+  function tryLmKit() {
+    if (!Lm) return;
+    var out = $("lm-demo-out");
+    out.textContent = t("lm.working", "Asking the model\u2026");
+    Lm.runLmKit("Job postings from 185 sources", { base: "../kits/lm-kit/", tokens: 60 })
+      .then(function (r) {
+        out.textContent = (r.raw || "") + "\n\n" + tf("lm.demoRan", { ms: r.ms });
+      })
+      .catch(function (e) {
+        out.textContent = tf("lm.failed", { error: e.message });
+      });
+  }
+
+  function draftFromText() {
+    if (!lmEnabled()) { say(t("lm.off", "The model is off."), ""); return; }
+    var body = $("e-body").value;
+    if (!body.trim()) { say(t("editor.noLinks", ""), "bad"); return; }
+    var c = lmConfig();
+    say(t("lm.working", "Asking the model\u2026"), "");
+    Lm.draft(c.provider, c, body, { folders: N.FOLDERS, cleanTags: N.cleanTags }).then(function (r) {
+      if (!r.ok) { say(tf("lm.failed", { error: r.error }), "bad"); return; }
+      if (!$("e-title").value.trim()) $("e-title").value = r.draft.title;
+      var existing = N.cleanTags($("e-tags").value);
+      var merged = N.cleanTags(existing.concat(r.draft.tags));
+      $("e-tags").value = merged.join(", ");
+      if (r.draft.folder && r.draft.folder !== $("e-folder").value) $("e-folder").value = r.draft.folder;
+      state.draftTouched = true;
+      drawEditorState();
+      scheduleDraft();
+      say(t("lm.drafted", "Drafted. Check it before saving."), "good");
+    });
   }
 
   /* ---------- export ----------
@@ -6609,6 +7045,12 @@ function palette(opts) {
     $("e-seal").addEventListener("click", toggleSeal);
     $("e-suggest-btn").addEventListener("click", runSuggest);
     $("e-preview-btn").addEventListener("click", togglePreview);
+    $("e-draft-btn").addEventListener("click", draftFromText);
+    $("model-btn").addEventListener("click", function (e) { openModel(e.currentTarget); });
+    $("lm-close").addEventListener("click", function () { closeSheet("model-sheet"); });
+    $("lm-provider").addEventListener("change", drawLmProviderNote);
+    $("lm-save").addEventListener("click", saveLm);
+    $("lm-try").addEventListener("click", tryLmKit);
     $("e-suggest").addEventListener("click", function (e) {
       var b = e.target.closest("button");
       if (!b) return;
@@ -6665,6 +7107,7 @@ function palette(opts) {
       var mod = e.ctrlKey || e.metaKey;
       /* Escape closes the topmost thing first: the help, then the editor. */
       if (e.key === "Escape") {
+        if (closeSheet("model-sheet")) { e.preventDefault(); return; }
         if (closeSheet("export-sheet")) { e.preventDefault(); return; }
         if (!$("import-sheet").hidden) { cancelImport(); e.preventDefault(); return; }
         if (closeHelp()) { e.preventDefault(); return; }

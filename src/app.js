@@ -9,14 +9,14 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.15.0";
-  var BUILT = "2026-11-28T14:10:00Z";
+  var BUILD = "0.16.0";
+  var BUILT = "2026-11-28T15:05:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
-  var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown;
+  var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -1073,6 +1073,7 @@
     $("e-body").hidden = false;
     $("e-preview-btn").textContent = t("editor.preview", "Preview");
     drawEditorState();
+    drawLmButton();
     offerDraft(state.editing);
     $("editor").hidden = false;
     $("list").hidden = true;
@@ -1348,6 +1349,116 @@
       sealed.folder = $("e-folder").value;
       return put(sealed).then(function () { say(t("toast.sealed", "Sealed."), "good"); openEditor(sealed); render(); });
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
+  }
+
+  /* ---------- the model (optional) ----------
+     Off unless someone turns it on, and the draft button does not exist until
+     they do. Every provider states what leaves the device, in the sheet, before
+     it is chosen. */
+  function lmConfig() {
+    return Loom.storage.get("lm", { provider: "none", endpoint: "", model: "", key: "" }) ||
+      { provider: "none", endpoint: "", model: "", key: "" };
+  }
+
+  function lmEnabled() {
+    var c = lmConfig();
+    return !!(Lm && (c.provider === "local" || c.provider === "byok"));
+  }
+
+  function drawLmButton() {
+    var b = $("e-draft-btn");
+    if (!b) return;
+    b.hidden = !lmEnabled();
+    b.textContent = t("lm.draft", "Draft from text");
+  }
+
+  function openModel(opener) {
+    if (!Lm) return;
+    state.sheetOpener = opener || document.activeElement;
+    var c = lmConfig();
+    $("lm-title").textContent = t("lm.title", "Model");
+    $("lm-close").textContent = t("lm.close", "Close");
+    $("lm-note").textContent = t("lm.note", "");
+    $("lm-provider-label").textContent = t("lm.provider", "Provider");
+    $("lm-endpoint-label").textContent = t("lm.endpoint", "Endpoint");
+    $("lm-model-label").textContent = t("lm.model", "Model name");
+    $("lm-key-label").textContent = t("lm.key", "Key");
+    $("lm-key-note").textContent = t("lm.keyNote", "");
+    $("lm-save").textContent = t("lm.save", "Save");
+    $("lm-try").textContent = t("lm.try", "Try the demo model");
+    $("lm-demo-note").textContent = t("lm.demoNote", "");
+
+    $("lm-provider").innerHTML = Object.keys(Lm.PROVIDERS).map(function (id) {
+      var p = Lm.PROVIDERS[id];
+      return '<option value="' + esc(id) + '"' + (id === c.provider ? " selected" : "") + ">" +
+        esc(p.label) + "</option>";
+    }).join("");
+    $("lm-endpoint").value = c.endpoint || "";
+    $("lm-model").value = c.model || "";
+    $("lm-key").value = c.key || "";
+    drawLmProviderNote();
+    $("model-sheet").hidden = false;
+    $("lm-close").focus();
+    state.sheetTrap = (Loom && Loom.a11y && Loom.a11y.trapFocus) ? Loom.a11y.trapFocus($("model-sheet")) : null;
+  }
+
+  function drawLmProviderNote() {
+    var id = $("lm-provider").value;
+    var p = Lm.PROVIDERS[id] || Lm.PROVIDERS.none;
+    $("lm-provider-note").textContent = p.note || "";
+    $("lm-fields").hidden = !(id === "local" || id === "byok");
+    $("lm-key-row").hidden = !p.key;
+    $("lm-demo").hidden = id !== "lm-kit";
+    $("lm-endpoint").placeholder = p.defaultEndpoint || "";
+    $("lm-model").placeholder = p.defaultModel || "";
+    $("lm-demo-out").textContent = "";   /* clearing, not a sentence */
+  }
+
+  function saveLm() {
+    var c = {
+      provider: $("lm-provider").value,
+      endpoint: $("lm-endpoint").value.trim(),
+      model: $("lm-model").value.trim(),
+      key: $("lm-key").value.trim()
+    };
+    Loom.storage.set("lm", c);
+    closeSheet("model-sheet");
+    drawLmButton();
+    say(c.provider === "none" ? t("lm.off", "The model is off.")
+        : t("lm.saved", "Model saved."), "good");
+  }
+
+  function tryLmKit() {
+    if (!Lm) return;
+    var out = $("lm-demo-out");
+    out.textContent = t("lm.working", "Asking the model\u2026");
+    Lm.runLmKit("Job postings from 185 sources", { base: "../kits/lm-kit/", tokens: 60 })
+      .then(function (r) {
+        out.textContent = (r.raw || "") + "\n\n" + tf("lm.demoRan", { ms: r.ms });
+      })
+      .catch(function (e) {
+        out.textContent = tf("lm.failed", { error: e.message });
+      });
+  }
+
+  function draftFromText() {
+    if (!lmEnabled()) { say(t("lm.off", "The model is off."), ""); return; }
+    var body = $("e-body").value;
+    if (!body.trim()) { say(t("editor.noLinks", ""), "bad"); return; }
+    var c = lmConfig();
+    say(t("lm.working", "Asking the model\u2026"), "");
+    Lm.draft(c.provider, c, body, { folders: N.FOLDERS, cleanTags: N.cleanTags }).then(function (r) {
+      if (!r.ok) { say(tf("lm.failed", { error: r.error }), "bad"); return; }
+      if (!$("e-title").value.trim()) $("e-title").value = r.draft.title;
+      var existing = N.cleanTags($("e-tags").value);
+      var merged = N.cleanTags(existing.concat(r.draft.tags));
+      $("e-tags").value = merged.join(", ");
+      if (r.draft.folder && r.draft.folder !== $("e-folder").value) $("e-folder").value = r.draft.folder;
+      state.draftTouched = true;
+      drawEditorState();
+      scheduleDraft();
+      say(t("lm.drafted", "Drafted. Check it before saving."), "good");
+    });
   }
 
   /* ---------- export ----------
@@ -1640,6 +1751,12 @@
     $("e-seal").addEventListener("click", toggleSeal);
     $("e-suggest-btn").addEventListener("click", runSuggest);
     $("e-preview-btn").addEventListener("click", togglePreview);
+    $("e-draft-btn").addEventListener("click", draftFromText);
+    $("model-btn").addEventListener("click", function (e) { openModel(e.currentTarget); });
+    $("lm-close").addEventListener("click", function () { closeSheet("model-sheet"); });
+    $("lm-provider").addEventListener("change", drawLmProviderNote);
+    $("lm-save").addEventListener("click", saveLm);
+    $("lm-try").addEventListener("click", tryLmKit);
     $("e-suggest").addEventListener("click", function (e) {
       var b = e.target.closest("button");
       if (!b) return;
@@ -1696,6 +1813,7 @@
       var mod = e.ctrlKey || e.metaKey;
       /* Escape closes the topmost thing first: the help, then the editor. */
       if (e.key === "Escape") {
+        if (closeSheet("model-sheet")) { e.preventDefault(); return; }
         if (closeSheet("export-sheet")) { e.preventDefault(); return; }
         if (!$("import-sheet").hidden) { cancelImport(); e.preventDefault(); return; }
         if (closeHelp()) { e.preventDefault(); return; }

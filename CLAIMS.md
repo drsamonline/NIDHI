@@ -7,7 +7,7 @@ fails the build when a claim names an id that no suite produces.
 The ids below are the ones the suites print. `M` is the record model
 (`tests/test-nidhi.js`), `G` is filing suggestions (`tests/test-suggest.js`),
 `C` is learning cards, `H` is the health timeline and `L` is the ledger
-(`tests/test-modules.js`), `D` is date handling (`tests/test-dates.js`), `X` is export (`tests/test-export.js`), `V` is rendering and `K` is highlighting (`tests/test-render.js`), `I` is translation coverage (`tests/test-i18n.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
+(`tests/test-modules.js`), `D` is date handling (`tests/test-dates.js`), `X` is export (`tests/test-export.js`), `V` is rendering and `K` is highlighting (`tests/test-render.js`), `P` is the optional model (`tests/test-lm.js`), `I` is translation coverage (`tests/test-i18n.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
 `B` is the build, `S` is snapshots.
 
 ## What is claimed
@@ -69,6 +69,10 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| The model is off unless it is turned on, and nothing is sent when it is off | `P01`, `P04` |
+| A model that answers with prose, or an invented folder, changes nothing | `P02`, `P03`, `P06` |
+| No key means no request | `P05` |
+| The prompt asks for one JSON object and lists the real folders | `P07` |
 | Each month reports the closing balance, and the last one equals net worth | `L08` |
 | An edit to a posted transaction is revalidated like a new posting | `L09` |
 | Tags are ranked by how many live records carry them, and tombstones do not count | `M17` |
@@ -122,6 +126,10 @@ are listed here so the distinction is visible rather than implied:
 - saving a record not building the search index, and searching building it once
 - editing a posted transaction in place, with the books still balancing
 - an edit that cannot balance being refused
+- no draft button while the model is off, and the button returning when it is on
+- the lm-kit demo checkpoint running in the tab with no network
+- a stubbed local model filling the title, tags and folder, and prose filling nothing
+- turning the model off again from the same sheet
 
 ## What is not claimed
 

@@ -65,7 +65,7 @@ langs.forEach((l) => {
 {
   const sinks = [
     /say\(\s*"/g,
-    /textContent\s*=\s*"/g,
+    /textContent\s*=\s*"[^"]/g,
     /placeholder\s*=\s*"/g,
     /confirm\(\s*"/g,
     /prompt\(\s*"/g
