@@ -69,6 +69,7 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| A record that arrives keeps attachments, transactions, schedules and provenance | `M22` |
 | A pairing line carries the address, room and PIN, and refuses anything else | `N10` |
 | A merge can be asked instead of decided, and hands both copies back | `N11` |
 | A file attaches to a record, with limits that are refused before anything is stored | `M21` |
@@ -137,6 +138,8 @@ workflow is still a claim worth naming:
 - a file attached, its bytes stored beside the vault and not inside the record,
   and both surviving a reload
 - removing an attachment clearing both the list and the reference
+- a pair line filling the address, room and PIN
+- discovery explaining that localhost has no subnet to scan
 
 ## What is not claimed
 

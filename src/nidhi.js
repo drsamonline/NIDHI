@@ -171,6 +171,24 @@
      id and a newer `updated` replaces; an older one is kept as a separate copy
      so nothing is lost. */
   /* Read an export file. Accepts a Nidhi export or a bare array of records. */
+  /* The fields this model owns. Anything else on an incoming record is carried
+     through untouched — attachments, a transaction, a card's schedule, a health
+     severity, the device that wrote it. Rebuilding a record from the core fields
+     alone silently dropped every one of those on import and on sync. */
+  var CORE = {
+    id: 1, title: 1, body: 1, folder: 1, tags: 1, created: 1, updated: 1,
+    sealed: 1, cipher: 1, deleted: 1, deletedAt: 1, purged: 1
+  };
+
+  function carryExtra(raw, rec) {
+    if (!raw || typeof raw !== "object") return rec;
+    Object.keys(raw).forEach(function (k) {
+      if (CORE[k]) return;
+      rec[k] = raw[k];
+    });
+    return rec;
+  }
+
   function parseExport(text) {
     var parsed;
     try { parsed = JSON.parse(text); }
@@ -190,7 +208,7 @@
     var added = [], replaced = [], kept = [];
 
     incoming.forEach(function (raw) {
-      var rec = newRecord(raw, { id: raw && raw.id });
+      var rec = carryExtra(raw, newRecord(raw, { id: raw && raw.id }));
       if (raw && raw.created) rec.created = raw.created;
       if (raw && raw.updated) rec.updated = raw.updated;
       if (raw && raw.sealed && raw.cipher) { rec.sealed = true; rec.cipher = raw.cipher; rec.body = ""; }
@@ -246,7 +264,7 @@
     var fresh = [], identical = [], conflicts = [], invalid = [];
 
     (incoming || []).forEach(function (raw) {
-      var rec = newRecord(raw, { id: raw && raw.id });
+      var rec = carryExtra(raw, newRecord(raw, { id: raw && raw.id }));
       if (raw && raw.created) rec.created = raw.created;
       if (raw && raw.updated) rec.updated = raw.updated;
       if (raw && raw.deleted) { rec.deleted = true; rec.deletedAt = raw.deletedAt; rec.body = ""; rec.tags = []; }

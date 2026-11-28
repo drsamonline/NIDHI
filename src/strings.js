@@ -337,6 +337,14 @@
     "file.attached": "Attached {name}.",
     "file.detached": "Removed {name}.",
     "file.sealed": "Attachments are not encrypted by sealing — only the text is.",
+    "sync.paired": "Paired from the host’s line.",
+    "sync.scanning": "looking for hosts on this network…",
+    "sync.noHosts": "No host answered on this network.",
+    "sync.noSubnet": "Open Nidhi from this machine's network address to scan the network.",
+    "sync.scanFailed": "Could not scan: {error}",
+    "sync.found": "Found on this network",
+    "sync.picked": "Address filled in. Add the PIN and connect.",
+    "sync.noScan": "Discovery is not available here.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -647,6 +655,14 @@
     "file.attached": "{name} जुड़ी।",
     "file.detached": "{name} हटाई।",
     "file.sealed": "सील करने से केवल पाठ सुरक्षित होता है, फ़ाइलें नहीं।",
+    "sync.paired": "होस्ट की पंक्ति से जुड़ा।",
+    "sync.scanning": "इस नेटवर्क पर होस्ट खोज रहे हैं…",
+    "sync.noHosts": "इस नेटवर्क पर कोई होस्ट नहीं मिला।",
+    "sync.noSubnet": "नेटवर्क खोजने के लिए निधि को इस मशीन के नेटवर्क पते से खोलें।",
+    "sync.scanFailed": "खोज नहीं कर सके: {error}",
+    "sync.found": "इस नेटवर्क पर मिले",
+    "sync.picked": "पता भर गया। पिन डालकर जोड़ें।",
+    "sync.noScan": "यहाँ खोज उपलब्ध नहीं है।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -957,6 +973,14 @@
     "file.attached": "{name} જોડાઈ.",
     "file.detached": "{name} દૂર થઈ.",
     "file.sealed": "સીલ કરવાથી ફક્ત લખાણ સુરક્ષિત થાય છે, ફાઇલો નહીં.",
+    "sync.paired": "હોસ્ટની લીટીથી જોડાયું.",
+    "sync.scanning": "આ નેટવર્ક પર હોસ્ટ શોધી રહ્યા છીએ…",
+    "sync.noHosts": "આ નેટવર્ક પર કોઈ હોસ્ટ મળ્યું નહીં.",
+    "sync.noSubnet": "નેટવર્ક શોધવા માટે નિધિને આ મશીનના નેટવર્ક સરનામેથી ખોલો.",
+    "sync.scanFailed": "શોધી શક્યા નહીં: {error}",
+    "sync.found": "આ નેટવર્ક પર મળ્યું",
+    "sync.picked": "સરનામું ભરાયું. પિન નાખીને જોડો.",
+    "sync.noScan": "અહીં શોધ ઉપલબ્ધ નથી.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

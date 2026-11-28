@@ -358,17 +358,17 @@ drift apart.
       says how many, not which.
       *Done when:* the log names the records that changed and the fields that
       differed, the same way the import review does.
-- [ ] **R47 · Peer discovery.** *(not started. `Lan.scan()` exists and works; the
-      button, the result list and the "this page is on localhost, so there is no
-      subnet to scan" message are designed and not built.)* You type an IP address by hand. lan-kit has
+- [x] **R47 · Peer discovery.** *(done in v0.18.0 — a Find button over `Lan.scan()`,
+      a result list that fills the address on click, and a refusal to scan loopback
+      with the reason said out loud.)* You type an IP address by hand. lan-kit has
       `Lan.scan()`; use it.
       *Done when:* the Sync view lists hosts found on the network with one-tap
       connect.
-- [x] **R48 · Pairing code.** *(done in the library, v0.17.0 — `Sync.pairCode()` and
-      `Sync.parsePairCode()` encode address, room and PIN in one line, tested with
-      junk, a missing address and an empty PIN. **Not yet wired into the app**: the
-      panel still takes three fields, and the host does not print the line. A QR of
-      the same string remains the next step; the encoder is not written.)* The host prints an address and a PIN; typing both on a
+- [x] **R48 · Pairing code.** *(done in v0.18.0 — `Sync.pairCode()` and
+      `Sync.parsePairCode()` encode address, room and PIN in one line; the panel
+      accepts it in the address field and fills the rest. A QR of the same string
+      remains open: the encoder is not written, and a half-right QR is worse than a
+      line you can paste.)* The host prints an address and a PIN; typing both on a
       phone is the friction that stops people.
       *Done when:* the host prints a QR code that encodes address and PIN, and the
       app can read it with the camera.

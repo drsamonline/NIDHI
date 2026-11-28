@@ -326,6 +326,38 @@ const FIXED = () => new Date("2026-11-28T06:00:00.000Z");
   eq("M21 the ids a vault refers to", N.fileIds([one.record, rec]).length, 1);
 }
 
+/* M22 — a record that arrives keeps everything this model does not own */
+{
+  const mine = N.newRecord({ title: "Photo note", body: "text" }, { id: "r-1", clock: FIXED });
+  const incoming = {
+    ...mine,
+    files: [{ id: "f-1", name: "a.png", type: "image/png", size: 9 }],
+    tx: { amount: 45000, from: "bank", to: "expense", date: "2026-11-01" },
+    severity: 4,
+    srs: { reps: 2, ease: 2.5 },
+    by: "dev-abc"
+  };
+
+  const fresh = N.reconcile([incoming], []).fresh[0];
+  eq("M22 attachments survive reconcile", fresh.files.length, 1);
+  ok("M22 a transaction survives reconcile", !!fresh.tx && fresh.tx.amount === 45000, JSON.stringify(fresh.tx));
+  eq("M22 a health severity survives reconcile", fresh.severity, 4);
+  ok("M22 a card schedule survives reconcile", !!fresh.srs, JSON.stringify(fresh.srs));
+  eq("M22 the device that wrote it survives reconcile", fresh.by, "dev-abc");
+
+  const imported = N.importJSON(JSON.stringify({ records: [incoming] }), []).added[0];
+  ok("M22 the same is true of an import", !!imported.files && !!imported.tx && imported.severity === 4 && imported.by === "dev-abc",
+    JSON.stringify({ files: !!imported.files, tx: !!imported.tx, sev: imported.severity, by: imported.by }));
+
+  /* the core fields are still this model's, not the file's */
+  const junk = N.reconcile([{ ...incoming, folder: "nowhere", title: "" }], []).invalid;
+  eq("M22 a bad folder is still refused", junk.length, 1);
+
+  /* and a tombstone still erases the text */
+  const dead = N.reconcile([{ ...incoming, deleted: true, deletedAt: "2026-11-28T00:00:00Z" }], []).fresh[0];
+  eq("M22 a deletion still clears the body", dead.body, "");
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi record model — " + (pass + fail) + " checks");

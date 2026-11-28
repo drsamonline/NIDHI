@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.17.0";
-  var BUILT = "2026-11-28T15:45:00Z";
+  var BUILD = "0.18.0";
+  var BUILT = "2026-11-28T16:40:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -239,9 +239,16 @@
     });
   }
 
+  function deviceId() {
+    var id = Loom.storage.get("device-id", null);
+    if (!id) { id = "dev-" + Math.random().toString(36).slice(2, 8); Loom.storage.set("device-id", id); }
+    return id;
+  }
+
   function put(rec) {
     var at = -1;
     for (var i = 0; i < state.records.length; i++) if (state.records[i].id === rec.id) { at = i; break; }
+    if (!state.applyingRemote) rec = Object.assign({}, rec, { by: deviceId() });
     if (at === -1) state.records.push(rec); else state.records[at] = rec;
     scheduleIndex();
     scheduleCache();
@@ -472,6 +479,14 @@
     var counts = N.tagCounts(state.records).slice(0, 14);
     if (!counts.length && !state.tag) { host.innerHTML = ""; return; }
     var html = "";
+    if (state.hosts && state.hosts.length) {
+      html += "<h3 style='font-size:1rem;margin:0 0 6px'>" + esc(t("sync.found", "Found on this network")) + "</h3>" +
+        state.hosts.map(function (h) {
+          return '<div class="line"><button class="sugg" data-host="' + esc(h.url) + '">' +
+            esc(String(h.url).replace(/^https?:\/\//, "")) + "</button> <span class=\"why\">" +
+            esc(h.app || "") + (h.room ? " \u00b7 " + esc(h.room) : "") + "</span></div>";
+        }).join("");
+    }
     if (state.tag) {
       html += '<button class="tagchip on" data-tag="' + esc(state.tag) + '" title="' +
         esc(t("tag.clear", "clear")) + '">#' + esc(state.tag) + ' <span class="x">\u00d7</span></button>' +
@@ -820,6 +835,14 @@
         Lg.rupees(months[months.length - 1].out) + "</b></span>" : "");
 
     var html = "";
+    if (state.hosts && state.hosts.length) {
+      html += "<h3 style='font-size:1rem;margin:0 0 6px'>" + esc(t("sync.found", "Found on this network")) + "</h3>" +
+        state.hosts.map(function (h) {
+          return '<div class="line"><button class="sugg" data-host="' + esc(h.url) + '">' +
+            esc(String(h.url).replace(/^https?:\/\//, "")) + "</button> <span class=\"why\">" +
+            esc(h.app || "") + (h.room ? " \u00b7 " + esc(h.room) : "") + "</span></div>";
+        }).join("");
+    }
     if (!txCount) {
       html = '<div class="empty"><h2>' + esc(t("money.empty.title", "No transactions yet.")) + "</h2><p>" +
         esc(t("money.empty.hint", "Post one above.")) + "</p></div>";
@@ -927,6 +950,13 @@
   function connectSync(e) {
     if (e) e.preventDefault();
     if (!Sy) return;
+    var pair = (Sy && Sy.parsePairCode) ? Sy.parsePairCode($("sync-url").value.trim()) : null;
+    if (pair) {
+      $("sync-url").value = pair.url;
+      $("sync-pin").value = pair.pin;
+      $("sync-room").value = pair.room;
+      say(t("sync.paired", "Paired from the host line."), "good");
+    }
     var url = $("sync-url").value.trim();
     if (!/^https?:\/\//.test(url)) { say(t("sync.addressNeeded", "The host address must start with http://"), "bad"); return; }
     if (state.sync && state.sync.close) state.sync.close();
@@ -937,7 +967,9 @@
     $("sync-status").textContent = t("sync.status.checking", "checking the host\u2026");
     $("sync-status").className = "";
 
-    Sy.probe(url, $("sync-pin").value, { room: "nidhi" }).then(function (res) {
+    var room = ($("sync-room").value || "nidhi").trim() || "nidhi";
+    Loom.storage.set("sync-room", room);
+    Sy.probe(url, $("sync-pin").value, { room: room }).then(function (res) {
       if (!res.ok) {
         state.sync = { ok: false, status: "not connected", error: res.error };
         syncNote(tf("sync.couldNotJoin", { error: res.error }));
@@ -953,7 +985,7 @@
     var handle = Sy.connect({
       url: url,
       pin: $("sync-pin").value,
-      room: "nidhi",
+      room: ($("sync-room").value || "nidhi").trim() || "nidhi",
       device: "nidhi-" + Math.random().toString(36).slice(2, 7),
       onStatus: function () { renderSync(); },
       onOpen: function (hello) {
@@ -982,6 +1014,29 @@
     state.sync = handle;
     if (!handle.ok) { say(handle.error, "bad"); }
     renderSync();
+  }
+
+  /* lan-kit scans the /24 this page was served from. On localhost or file://
+     there is no subnet to scan, and saying so is better than a button that
+     quietly finds nothing. */
+  function findHosts() {
+    var L = window.Lan;
+    if (!L || !L.scan) { say(t("sync.noScan", "Discovery is not available here."), "bad"); return; }
+    var host = location.hostname;
+    var loopback = host === "localhost" || /^127\./.test(host) || location.protocol === "file:";
+    if (loopback || !/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+      say(t("sync.noSubnet", "Open Nidhi from this machine's network address to scan the network."), "bad");
+      return;
+    }
+    var port = 8787;
+    var m = /:(\d+)/.exec($("sync-url").value || "");
+    if (m) port = Number(m[1]);
+    $("sync-status").textContent = t("sync.scanning", "looking for hosts on this network\u2026");
+    L.scan({ port: port }).then(function (found) {
+      state.hosts = found || [];
+      renderSync();
+      if (!state.hosts.length) say(t("sync.noHosts", "No host answered on this network."), "");
+    }).catch(function (e) { say(tf("sync.scanFailed", { error: e.message }), "bad"); });
   }
 
   function stopSync() {
@@ -1881,6 +1936,13 @@
     $("money-body").addEventListener("click", editTx);
     $("sync-form").addEventListener("submit", connectSync);
     $("sync-stop").addEventListener("click", stopSync);
+    $("sync-find").addEventListener("click", findHosts);
+    $("sync-view").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-host]");
+      if (!b) return;
+      $("sync-url").value = b.getAttribute("data-host");
+      say(t("sync.picked", "Address filled in. Add the PIN and connect."), "good");
+    });
     ["tx-from", "tx-to"].forEach(function (id) {
       $(id).addEventListener("change", function () { $(id).setAttribute("data-pick", $(id).value); });
     });
@@ -2057,6 +2119,7 @@
       $("lang").value = state.lang;
       paintChrome();
       $("sync-url").value = Loom.storage.get("sync-url", "");
+      $("sync-room").value = Loom.storage.get("sync-room", "nidhi");
       $("sync-pin").value = Loom.storage.get("sync-pin", "");
       $("q").placeholder = t("nidhi_search_hint", "Search titles, text and tags");
       $("new").textContent = t("nidhi_new", "New record");

@@ -485,9 +485,11 @@ button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78re
       <div class="row two">
         <input id="sync-url" type="text" placeholder="http://192.168.1.20:8787" spellcheck="false">
         <input id="sync-pin" type="text" placeholder="PIN, if the host has one" spellcheck="false">
+        <input id="sync-room" type="text" placeholder="room" spellcheck="false" value="nidhi">
       </div>
       <div class="actions">
         <button type="submit" class="primary" id="sync-connect">Connect</button>
+        <button type="button" id="sync-find">Find</button>
         <button type="button" id="sync-stop" hidden>Disconnect</button>
         <span class="mut" style="font-size:.75rem;align-self:center" id="sync-status"></span>
       </div>
@@ -2260,6 +2262,14 @@ function palette(opts) {
     "file.attached": "Attached {name}.",
     "file.detached": "Removed {name}.",
     "file.sealed": "Attachments are not encrypted by sealing — only the text is.",
+    "sync.paired": "Paired from the host’s line.",
+    "sync.scanning": "looking for hosts on this network…",
+    "sync.noHosts": "No host answered on this network.",
+    "sync.noSubnet": "Open Nidhi from this machine's network address to scan the network.",
+    "sync.scanFailed": "Could not scan: {error}",
+    "sync.found": "Found on this network",
+    "sync.picked": "Address filled in. Add the PIN and connect.",
+    "sync.noScan": "Discovery is not available here.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2570,6 +2580,14 @@ function palette(opts) {
     "file.attached": "{name} जुड़ी।",
     "file.detached": "{name} हटाई।",
     "file.sealed": "सील करने से केवल पाठ सुरक्षित होता है, फ़ाइलें नहीं।",
+    "sync.paired": "होस्ट की पंक्ति से जुड़ा।",
+    "sync.scanning": "इस नेटवर्क पर होस्ट खोज रहे हैं…",
+    "sync.noHosts": "इस नेटवर्क पर कोई होस्ट नहीं मिला।",
+    "sync.noSubnet": "नेटवर्क खोजने के लिए निधि को इस मशीन के नेटवर्क पते से खोलें।",
+    "sync.scanFailed": "खोज नहीं कर सके: {error}",
+    "sync.found": "इस नेटवर्क पर मिले",
+    "sync.picked": "पता भर गया। पिन डालकर जोड़ें।",
+    "sync.noScan": "यहाँ खोज उपलब्ध नहीं है।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -2880,6 +2898,14 @@ function palette(opts) {
     "file.attached": "{name} જોડાઈ.",
     "file.detached": "{name} દૂર થઈ.",
     "file.sealed": "સીલ કરવાથી ફક્ત લખાણ સુરક્ષિત થાય છે, ફાઇલો નહીં.",
+    "sync.paired": "હોસ્ટની લીટીથી જોડાયું.",
+    "sync.scanning": "આ નેટવર્ક પર હોસ્ટ શોધી રહ્યા છીએ…",
+    "sync.noHosts": "આ નેટવર્ક પર કોઈ હોસ્ટ મળ્યું નહીં.",
+    "sync.noSubnet": "નેટવર્ક શોધવા માટે નિધિને આ મશીનના નેટવર્ક સરનામેથી ખોલો.",
+    "sync.scanFailed": "શોધી શક્યા નહીં: {error}",
+    "sync.found": "આ નેટવર્ક પર મળ્યું",
+    "sync.picked": "સરનામું ભરાયું. પિન નાખીને જોડો.",
+    "sync.noScan": "અહીં શોધ ઉપલબ્ધ નથી.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -3815,6 +3841,24 @@ function palette(opts) {
      id and a newer `updated` replaces; an older one is kept as a separate copy
      so nothing is lost. */
   /* Read an export file. Accepts a Nidhi export or a bare array of records. */
+  /* The fields this model owns. Anything else on an incoming record is carried
+     through untouched — attachments, a transaction, a card's schedule, a health
+     severity, the device that wrote it. Rebuilding a record from the core fields
+     alone silently dropped every one of those on import and on sync. */
+  var CORE = {
+    id: 1, title: 1, body: 1, folder: 1, tags: 1, created: 1, updated: 1,
+    sealed: 1, cipher: 1, deleted: 1, deletedAt: 1, purged: 1
+  };
+
+  function carryExtra(raw, rec) {
+    if (!raw || typeof raw !== "object") return rec;
+    Object.keys(raw).forEach(function (k) {
+      if (CORE[k]) return;
+      rec[k] = raw[k];
+    });
+    return rec;
+  }
+
   function parseExport(text) {
     var parsed;
     try { parsed = JSON.parse(text); }
@@ -3834,7 +3878,7 @@ function palette(opts) {
     var added = [], replaced = [], kept = [];
 
     incoming.forEach(function (raw) {
-      var rec = newRecord(raw, { id: raw && raw.id });
+      var rec = carryExtra(raw, newRecord(raw, { id: raw && raw.id }));
       if (raw && raw.created) rec.created = raw.created;
       if (raw && raw.updated) rec.updated = raw.updated;
       if (raw && raw.sealed && raw.cipher) { rec.sealed = true; rec.cipher = raw.cipher; rec.body = ""; }
@@ -3890,7 +3934,7 @@ function palette(opts) {
     var fresh = [], identical = [], conflicts = [], invalid = [];
 
     (incoming || []).forEach(function (raw) {
-      var rec = newRecord(raw, { id: raw && raw.id });
+      var rec = carryExtra(raw, newRecord(raw, { id: raw && raw.id }));
       if (raw && raw.created) rec.created = raw.created;
       if (raw && raw.updated) rec.updated = raw.updated;
       if (raw && raw.deleted) { rec.deleted = true; rec.deletedAt = raw.deletedAt; rec.body = ""; rec.tags = []; }
@@ -5460,8 +5504,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.17.0";
-  var BUILT = "2026-11-28T15:45:00Z";
+  var BUILD = "0.18.0";
+  var BUILT = "2026-11-28T16:40:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -5690,9 +5734,16 @@ function palette(opts) {
     });
   }
 
+  function deviceId() {
+    var id = Loom.storage.get("device-id", null);
+    if (!id) { id = "dev-" + Math.random().toString(36).slice(2, 8); Loom.storage.set("device-id", id); }
+    return id;
+  }
+
   function put(rec) {
     var at = -1;
     for (var i = 0; i < state.records.length; i++) if (state.records[i].id === rec.id) { at = i; break; }
+    if (!state.applyingRemote) rec = Object.assign({}, rec, { by: deviceId() });
     if (at === -1) state.records.push(rec); else state.records[at] = rec;
     scheduleIndex();
     scheduleCache();
@@ -5923,6 +5974,14 @@ function palette(opts) {
     var counts = N.tagCounts(state.records).slice(0, 14);
     if (!counts.length && !state.tag) { host.innerHTML = ""; return; }
     var html = "";
+    if (state.hosts && state.hosts.length) {
+      html += "<h3 style='font-size:1rem;margin:0 0 6px'>" + esc(t("sync.found", "Found on this network")) + "</h3>" +
+        state.hosts.map(function (h) {
+          return '<div class="line"><button class="sugg" data-host="' + esc(h.url) + '">' +
+            esc(String(h.url).replace(/^https?:\/\//, "")) + "</button> <span class=\"why\">" +
+            esc(h.app || "") + (h.room ? " \u00b7 " + esc(h.room) : "") + "</span></div>";
+        }).join("");
+    }
     if (state.tag) {
       html += '<button class="tagchip on" data-tag="' + esc(state.tag) + '" title="' +
         esc(t("tag.clear", "clear")) + '">#' + esc(state.tag) + ' <span class="x">\u00d7</span></button>' +
@@ -6271,6 +6330,14 @@ function palette(opts) {
         Lg.rupees(months[months.length - 1].out) + "</b></span>" : "");
 
     var html = "";
+    if (state.hosts && state.hosts.length) {
+      html += "<h3 style='font-size:1rem;margin:0 0 6px'>" + esc(t("sync.found", "Found on this network")) + "</h3>" +
+        state.hosts.map(function (h) {
+          return '<div class="line"><button class="sugg" data-host="' + esc(h.url) + '">' +
+            esc(String(h.url).replace(/^https?:\/\//, "")) + "</button> <span class=\"why\">" +
+            esc(h.app || "") + (h.room ? " \u00b7 " + esc(h.room) : "") + "</span></div>";
+        }).join("");
+    }
     if (!txCount) {
       html = '<div class="empty"><h2>' + esc(t("money.empty.title", "No transactions yet.")) + "</h2><p>" +
         esc(t("money.empty.hint", "Post one above.")) + "</p></div>";
@@ -6378,6 +6445,13 @@ function palette(opts) {
   function connectSync(e) {
     if (e) e.preventDefault();
     if (!Sy) return;
+    var pair = (Sy && Sy.parsePairCode) ? Sy.parsePairCode($("sync-url").value.trim()) : null;
+    if (pair) {
+      $("sync-url").value = pair.url;
+      $("sync-pin").value = pair.pin;
+      $("sync-room").value = pair.room;
+      say(t("sync.paired", "Paired from the host line."), "good");
+    }
     var url = $("sync-url").value.trim();
     if (!/^https?:\/\//.test(url)) { say(t("sync.addressNeeded", "The host address must start with http://"), "bad"); return; }
     if (state.sync && state.sync.close) state.sync.close();
@@ -6388,7 +6462,9 @@ function palette(opts) {
     $("sync-status").textContent = t("sync.status.checking", "checking the host\u2026");
     $("sync-status").className = "";
 
-    Sy.probe(url, $("sync-pin").value, { room: "nidhi" }).then(function (res) {
+    var room = ($("sync-room").value || "nidhi").trim() || "nidhi";
+    Loom.storage.set("sync-room", room);
+    Sy.probe(url, $("sync-pin").value, { room: room }).then(function (res) {
       if (!res.ok) {
         state.sync = { ok: false, status: "not connected", error: res.error };
         syncNote(tf("sync.couldNotJoin", { error: res.error }));
@@ -6404,7 +6480,7 @@ function palette(opts) {
     var handle = Sy.connect({
       url: url,
       pin: $("sync-pin").value,
-      room: "nidhi",
+      room: ($("sync-room").value || "nidhi").trim() || "nidhi",
       device: "nidhi-" + Math.random().toString(36).slice(2, 7),
       onStatus: function () { renderSync(); },
       onOpen: function (hello) {
@@ -6433,6 +6509,29 @@ function palette(opts) {
     state.sync = handle;
     if (!handle.ok) { say(handle.error, "bad"); }
     renderSync();
+  }
+
+  /* lan-kit scans the /24 this page was served from. On localhost or file://
+     there is no subnet to scan, and saying so is better than a button that
+     quietly finds nothing. */
+  function findHosts() {
+    var L = window.Lan;
+    if (!L || !L.scan) { say(t("sync.noScan", "Discovery is not available here."), "bad"); return; }
+    var host = location.hostname;
+    var loopback = host === "localhost" || /^127\./.test(host) || location.protocol === "file:";
+    if (loopback || !/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+      say(t("sync.noSubnet", "Open Nidhi from this machine's network address to scan the network."), "bad");
+      return;
+    }
+    var port = 8787;
+    var m = /:(\d+)/.exec($("sync-url").value || "");
+    if (m) port = Number(m[1]);
+    $("sync-status").textContent = t("sync.scanning", "looking for hosts on this network\u2026");
+    L.scan({ port: port }).then(function (found) {
+      state.hosts = found || [];
+      renderSync();
+      if (!state.hosts.length) say(t("sync.noHosts", "No host answered on this network."), "");
+    }).catch(function (e) { say(tf("sync.scanFailed", { error: e.message }), "bad"); });
   }
 
   function stopSync() {
@@ -7332,6 +7431,13 @@ function palette(opts) {
     $("money-body").addEventListener("click", editTx);
     $("sync-form").addEventListener("submit", connectSync);
     $("sync-stop").addEventListener("click", stopSync);
+    $("sync-find").addEventListener("click", findHosts);
+    $("sync-view").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-host]");
+      if (!b) return;
+      $("sync-url").value = b.getAttribute("data-host");
+      say(t("sync.picked", "Address filled in. Add the PIN and connect."), "good");
+    });
     ["tx-from", "tx-to"].forEach(function (id) {
       $(id).addEventListener("change", function () { $(id).setAttribute("data-pick", $(id).value); });
     });
@@ -7508,6 +7614,7 @@ function palette(opts) {
       $("lang").value = state.lang;
       paintChrome();
       $("sync-url").value = Loom.storage.get("sync-url", "");
+      $("sync-room").value = Loom.storage.get("sync-room", "nidhi");
       $("sync-pin").value = Loom.storage.get("sync-pin", "");
       $("q").placeholder = t("nidhi_search_hint", "Search titles, text and tags");
       $("new").textContent = t("nidhi_new", "New record");

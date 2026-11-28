@@ -1,5 +1,5 @@
 const http=require('http'),fs=require('fs'),path=require('path'),puppeteer=require('puppeteer-core');
-const {createHost}=require(path.join(__dirname,'..','kits','lan-host.js'));
+const {createHost}=require('/scratch/work/nidhi/kits/lan-host.js');
 const root=path.resolve(__dirname,'..');
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
 const srv=http.createServer((req,res)=>{const u=decodeURIComponent(req.url.split('?')[0]);
@@ -89,6 +89,44 @@ const results=[]; const ok=(n,c,d)=>results.push({n,ok:!!c,d});
   const cCards=(await C.$$('#list .card')).length;
   ok('a wrong PIN does not join', /^not connected/.test(stC), stC);
   ok('and receives nothing', cCards===0, 'cards='+cCards);
+
+  // ---- R48: a pair line fills all three fields ----
+  await A.evaluate(()=>document.querySelector('[data-view="sync"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  await A.evaluate((h)=>{
+    const code = window.NidhiSync.pairCode({ url: h, pin: '4821', room: 'nidhi' });
+    const u = document.getElementById('sync-url');
+    u.value = code;
+    document.getElementById('sync-pin').value = '';
+    document.getElementById('sync-form').dispatchEvent(new Event('submit',{cancelable:true}));
+  }, hostUrl);
+  await new Promise(r=>setTimeout(r,900));
+  const filled=await A.evaluate(()=>({
+    url:document.getElementById('sync-url').value,
+    pin:document.getElementById('sync-pin').value,
+    room:document.getElementById('sync-room').value
+  }));
+  ok('a pair line fills the address', filled.url===hostUrl, filled.url);
+  ok('and the pin', filled.pin==='4821', filled.pin);
+  ok('and the room', filled.room==='nidhi', filled.room);
+
+  // ---- R47: discovery says why it cannot scan from localhost ----
+  const scanNote=await A.evaluate(()=>{
+    document.getElementById('sync-find').click();
+    return true;
+  });
+  await new Promise(r=>setTimeout(r,600));
+  const scanMsg=await A.evaluate(()=>document.getElementById('toast').textContent);
+  ok('discovery explains that localhost has no subnet to scan',
+     /network address|no subnet|नेटवर्क|નેટવર્ક/i.test(scanMsg), scanMsg.slice(0,100));
+
+  // ---- R08: the log of what arrived survives a reload ----
+  await A.reload({waitUntil:'networkidle0'});
+  await new Promise(r=>setTimeout(r,800));
+  await A.evaluate(()=>document.querySelector('[data-view="sync"]').click());
+  await new Promise(r=>setTimeout(r,400));
+  const keptLog=await A.evaluate(()=>document.getElementById('sync-log').textContent);
+  ok('the sync log survives a reload', /merged|new/.test(keptLog), keptLog.slice(0,120));
 
   await A.evaluate(()=>document.querySelector('[data-view="sync"]').click());
   await new Promise(r=>setTimeout(r,400));

@@ -5,6 +5,23 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.18.0] — 2026-11-28
+
+### Added
+- **Pairing line.** `Sync.pairCode()` encodes address, room and PIN in one string;
+  the panel accepts it in the address field and fills the rest. The host prints it.
+- **Peer discovery.** A Find button over `lan-kit`'s scan, with a result list that
+  fills the address, and a refusal to scan loopback that says why.
+- **Device provenance.** A record remembers which device last wrote it, and a
+  conflict can name it.
+
+### Fixed
+- **Fields were dropped on every import and every sync.** `reconcile()` and
+  `importJSON()` rebuilt incoming records through `newRecord()`, which knows only
+  the core fields — so attachments, transactions, card schedules, health severities
+  and provenance were discarded whenever a record arrived from a file or another
+  device. Unknown fields are carried through now, with a regression test (M22).
+
 ## [0.17.0] — 2026-11-28
 
 ### Added

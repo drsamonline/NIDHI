@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="../docs/apple-touch-icon.png">
 <meta name="theme-color" content="#7a2e2e">
 <link rel="stylesheet" href="../kits/design.css">
-<link rel="stylesheet" href="../src/app.css?v=0.17.0">
+<link rel="stylesheet" href="../src/app.css?v=0.18.0">
 </head>
 <body>
 <a class="skip" href="#list" id="skip-link">Skip to the records</a>
@@ -86,9 +86,11 @@
       <div class="row two">
         <input id="sync-url" type="text" placeholder="http://192.168.1.20:8787" spellcheck="false">
         <input id="sync-pin" type="text" placeholder="PIN, if the host has one" spellcheck="false">
+        <input id="sync-room" type="text" placeholder="room" spellcheck="false" value="nidhi">
       </div>
       <div class="actions">
         <button type="submit" class="primary" id="sync-connect">Connect</button>
+        <button type="button" id="sync-find">Find</button>
         <button type="button" id="sync-stop" hidden>Disconnect</button>
         <span class="mut" style="font-size:.75rem;align-self:center" id="sync-status"></span>
       </div>
@@ -240,11 +242,11 @@
 <script src="../kits/search-kit.js?v=1.0.0"></script>
 <script src="../kits/crypto-kit.js?v=1.0.0"></script>
 <script src="../kits/ml-kit.js?v=0.1.0"></script>
-<script src="../src/strings.js?v=0.17.0"></script>
-<script src="../src/dates.js?v=0.17.0"></script>
-<script src="../src/exporters.js?v=0.17.0"></script>
-<script src="../src/markdown.js?v=0.17.0"></script>
-<script src="../src/lm.js?v=0.17.0"></script>
+<script src="../src/strings.js?v=0.18.0"></script>
+<script src="../src/dates.js?v=0.18.0"></script>
+<script src="../src/exporters.js?v=0.18.0"></script>
+<script src="../src/markdown.js?v=0.18.0"></script>
+<script src="../src/lm.js?v=0.18.0"></script>
 <script src="../src/nidhi.js?v=0.2.0"></script>
 <script src="../src/suggest.js?v=0.2.0"></script>
 <script src="../kits/srs-kit.js?v=0.2.0"></script>
@@ -253,8 +255,8 @@
 <script src="../src/timeline.js?v=0.3.0"></script>
 <script src="../src/ledger.js?v=0.3.0"></script>
 <script src="../kits/lan-kit.js?v=1.1.0"></script>
-<script src="../src/sync.js?v=0.17.0"></script>
-<script src="../src/app.js?v=0.17.0"></script>
+<script src="../src/sync.js?v=0.18.0"></script>
+<script src="../src/app.js?v=0.18.0"></script>
 <script>
   /* the Import button opens the hidden file input; kept out of app.js so the
      button and the input can never drift apart */
