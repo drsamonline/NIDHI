@@ -270,3 +270,12 @@ nav#tags:empty { display: none; }
   border: 1px solid var(--line); border-bottom-width: 2px; background: var(--bg1); color: var(--ink);
 }
 .sheet #help-note { font-size: .78rem; margin: 0; }
+
+/* first run */
+.welcome {
+  border: 1px dashed var(--line); border-radius: var(--radius); padding: clamp(22px,3.4vw,36px);
+  background: var(--surface); text-align: left;
+}
+.welcome h2 { font-size: var(--step-2); margin: 0 0 10px; }
+.welcome p { color: var(--ink-soft); font-size: .94rem; max-width: 62ch; margin: 0 0 18px; }
+.welcome .actions { display: flex; flex-wrap: wrap; gap: 10px; }

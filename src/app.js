@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.10.0";
-  var BUILT = "2026-11-28T11:15:00Z";
+  var BUILD = "0.11.0";
+  var BUILT = "2026-11-28T11:50:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -444,9 +444,71 @@
     host.innerHTML = html;
   }
 
+  /* An empty vault used to be one line of text. This is the same emptiness with
+     three ordinary records offered, because the fastest way to understand a data
+     model is to look at three of them — and the slowest is to read a description
+     of it. */
+  function showWelcome() {
+    return !state.query.trim() && state.folder === "all" && !state.tag &&
+      N.alive(state.records).length === 0 && !Loom.storage.get("welcome-dismissed", false);
+  }
+
+  function renderWelcome(host) {
+    host.innerHTML = '<div class="welcome">' +
+      "<h2>" + esc(t("welcome.title", "An empty vault")) + "</h2>" +
+      "<p>" + esc(t("welcome.body", "")) + "</p>" +
+      '<div class="actions"><button id="welcome-create" class="primary">' +
+      esc(t("welcome.create", "Create the three examples")) + "</button>" +
+      '<button id="welcome-skip">' + esc(t("welcome.skip", "Start with a blank record")) + "</button></div>" +
+      "</div>";
+  }
+
+  function createExamples() {
+    var now = Date.now();
+    const day = 86400000;
+    var specs = [
+      { title: t("welcome.example1", ""), body: t("welcome.example1Body", ""), folder: "health", tags: "sugar, log", age: 0, severity: 3 },
+      { title: t("welcome.example2", ""), body: t("welcome.example2Body", ""), folder: "learning", tags: "books", age: 2 },
+      { title: t("welcome.example3", ""), body: t("welcome.example3Body", ""), folder: "finance", tags: "money", age: 5 }
+    ];
+    /* the first example's link must match the second's title, or the welcome
+       ships with a broken link in it */
+    specs[0].body = specs[0].body.replace("[[Sulphur 30 — notes]]", "[[" + specs[1].title + "]]");
+    specs[1].body = specs[1].body.replace("[[Glucose log — today]]", "[[" + specs[0].title + "]]");
+    specs[1].body = specs[1].body.replace("[[शर्करा लॉग — आज]]", "[[" + specs[0].title + "]]");
+    specs[1].body = specs[1].body.replace("[[શર્કરા લોગ — આજે]]", "[[" + specs[0].title + "]]");
+    specs[2].body = specs[2].body.replace("[[Reading list]]", "[[" + specs[1].title + "]]");
+    specs[2].body = specs[2].body.replace("[[पढ़ने की सूची]]", "[[" + specs[1].title + "]]");
+    specs[2].body = specs[2].body.replace("[[વાંચવાની યાદી]]", "[[" + specs[1].title + "]]");
+
+    var made = specs.map(function (sp) {
+      var stampISO = new Date(now - sp.age * day).toISOString();
+      var rec = N.newRecord({ title: sp.title, body: sp.body, folder: sp.folder, tags: sp.tags });
+      rec.created = stampISO;
+      rec.updated = stampISO;
+      if (sp.severity) rec.severity = sp.severity;
+      return rec;
+    });
+    Loom.storage.set("welcome-dismissed", true);
+    Promise.all(made.map(put)).then(function () {
+      say(t("toast.examplesAdded", "Three examples added."), "good");
+      offerUndo("examples", function () {
+        return Promise.all(made.map(function (r) { return put(N.remove(r)); }));
+      });
+      render();
+    });
+  }
+
+  function dismissWelcome() {
+    Loom.storage.set("welcome-dismissed", true);
+    render();
+    openEditor(null);
+  }
+
   function renderList() {
     var rows = visible();
     var host = $("list");
+    if (showWelcome()) { renderWelcome(host); return; }
     if (!rows.length) {
       host.innerHTML = '<div class="empty"><h2>' + esc(t("list.empty.title", "Nothing here yet.")) + "</h2><p>" +
         esc(state.query ? tf("list.empty.search", { query: state.query }, "No record matches")
@@ -1335,6 +1397,8 @@
       render();
     });
     $("list").addEventListener("click", function (e) {
+      if (e.target.id === "welcome-create") { createExamples(); return; }
+      if (e.target.id === "welcome-skip") { dismissWelcome(); return; }
       var act = e.target.closest("[data-act]");
       if (act) {
         var id = act.getAttribute("data-id");
@@ -1446,6 +1510,22 @@
     });
   }
 
+  /* The service worker makes the app installable and lets it open offline. It
+     only exists over http(s): on a file:// page there is nothing to register,
+     and the single file needs no worker at all. */
+  function registerWorker() {
+    if (!("serviceWorker" in navigator)) return;
+    /* the single-file build has its manifest stripped, and has no shell to
+       cache — that link is the honest signal for "this is the multi-file app" */
+    if (!document.querySelector('link[rel="manifest"]')) return;
+    if (location.protocol !== "http:" && location.protocol !== "https:") return;
+    try {
+      navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(function () {
+        /* a failed registration is not worth a toast: everything still works */
+      });
+    } catch (e) {}
+  }
+
   /* ---------- boot ---------- */
   function boot() {
     try {
@@ -1459,6 +1539,7 @@
       $("q").placeholder = t("nidhi_search_hint", "Search titles, text and tags");
       $("new").textContent = t("nidhi_new", "New record");
       wire();
+      registerWorker();
       loadAll().then(function () {
         state.syncLog = Loom.storage.get("sync-log", []) || [];
         loadPendingConflicts();

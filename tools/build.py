@@ -45,6 +45,12 @@ def build(out_path, src_html="play/index.html"):
     html = STYLE_RE.sub(style_sub, html)
     html = SCRIPT_RE.sub(script_sub, html)
 
+    # One file has no siblings: a manifest, an apple-touch-icon and a service
+    # worker all point at things that are not there. Drop the first two; the app
+    # skips the third when it finds no manifest.
+    html = re.sub(r'\n<link rel="manifest"[^>]*>', "", html)
+    html = re.sub(r'\n<link rel="apple-touch-icon"[^>]*>', "", html)
+
     # The app's brand links back to the landing page at ../ — correct when served
     # from play/, meaningless inside one file that has no parent. Keep the
     # element and its styling, drop the link.

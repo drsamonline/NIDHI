@@ -181,14 +181,21 @@ drift apart.
       *Done when:* `1`–`5` or Alt+arrow switch views, with `aria-current` on the
       active tab.
 
-- [ ] **R22 · PWA manifest and service worker.** The landing page tells people to
+- [x] **R22 · PWA manifest and service worker.** *(done in v0.11.0 — a manifest with
+      192/512/maskable icons drawn in code, and a service worker that is
+      network-first with a cache fallback, same-origin only so it can never
+      intercept the sync host. Verified by switching the network off and
+      reloading.)* The landing page tells people to
       "Add to Home Screen", which works through the browser menu but is not an
       install: there is no manifest, no icon set, and no offline cache for the
       multi-file `play/` form.
       *Done when:* the app installs as a PWA with an icon and opens offline from the
       installed shell.
 
-- [ ] **R23 · First-run guidance.** A new vault is an empty list with one line of
+- [x] **R23 · First-run guidance.** *(done in v0.11.0 — three ordinary records,
+      created in one click, that link to each other and carry a severity, a tag and
+      a transaction so the four views have something to show. The links are rewritten
+      to match the translated titles, so the welcome cannot ship a broken link.)* A new vault is an empty list with one line of
       text. Each view has its own empty state, but nothing tells you what the thing
       is for.
       *Done when:* an empty vault offers three example records you can create in one

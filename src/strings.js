@@ -276,6 +276,17 @@
     "import.nothing": "There is nothing in that file to import.",
     "toast.exportedZip": "Exported {name} ({n} files)",
     "toast.importCancelled": "Import cancelled. Nothing was written.",
+    "welcome.title": "An empty vault, for about ten seconds",
+    "welcome.body": "A record has a title, some text, a folder and tags, and it can link to another record by name. Three examples will show you the shape — they are ordinary records you can edit or delete.",
+    "welcome.create": "Create the three examples",
+    "welcome.skip": "Start with a blank record",
+    "welcome.example1": "Glucose log — today",
+    "welcome.example1Body": "Fasting 96, post-meal 128.\nThe walk after dinner helped, so keep it.\n\nseverity is optional, and [[Sulphur 30 — notes]] is a link.",
+    "welcome.example2": "Reading list",
+    "welcome.example2Body": "What to read next.\n\n[[Glucose log — today]] is the shape I want every log to take: date, number, one note.",
+    "welcome.example3": "Household budget — November",
+    "welcome.example3Body": "Transport up ₹400 this month.\nMethod from [[Reading list]].\n\nThe Money view turns anything with a transaction on it into double entry.",
+    "toast.examplesAdded": "Three examples added. Edit them, or delete them and start clean.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -525,6 +536,17 @@
     "import.nothing": "उस फ़ाइल में आयात करने को कुछ नहीं है।",
     "toast.exportedZip": "{name} निर्यात हुआ ({n} फ़ाइलें)",
     "toast.importCancelled": "आयात रद्द। कुछ नहीं लिखा गया।",
+    "welcome.title": "लगभग दस सेकंड के लिए खाली तिजोरी",
+    "welcome.body": "एक अभिलेख में शीर्षक, कुछ पाठ, एक फ़ोल्डर और टैग होते हैं, और वह नाम से दूसरे अभिलेख से जुड़ सकता है। तीन उदाहरण इसकी बनावट दिखा देंगे — वे साधारण अभिलेख हैं जिन्हें आप बदल या हटा सकते हैं।",
+    "welcome.create": "तीनों उदाहरण बनाएँ",
+    "welcome.skip": "खाली अभिलेख से शुरू करें",
+    "welcome.example1": "शर्करा लॉग — आज",
+    "welcome.example1Body": "खाली पेट 96, भोजन के बाद 128।\nरात के भोजन के बाद टहलने से फ़ायदा हुआ, इसे रखें।\n\nतीव्रता वैकल्पिक है, और [[Sulphur 30 — notes]] एक लिंक है।",
+    "welcome.example2": "पढ़ने की सूची",
+    "welcome.example2Body": "आगे क्या पढ़ें।\n\n[[शर्करा लॉग — आज]] वही ढाँचा है जो मुझे हर लॉग के लिए चाहिए: तारीख, संख्या, एक नोट।",
+    "welcome.example3": "घरेलू बजट — नवंबर",
+    "welcome.example3Body": "इस माह यात्रा पर ₹400 अधिक।\nतरीका [[पढ़ने की सूची]] से।\n\nपैसा दृश्य लेन-देन वाले अभिलेख को दोहरी प्रविष्टि में बदल देता है।",
+    "toast.examplesAdded": "तीन उदाहरण जोड़े गए। उन्हें बदलें, या हटाकर खाली शुरू करें।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -774,6 +796,17 @@
     "import.nothing": "તે ફાઇલમાં આયાત કરવા જેવું કંઈ નથી.",
     "toast.exportedZip": "{name} નિકાસ થયું ({n} ફાઇલો)",
     "toast.importCancelled": "આયાત રદ. કંઈ લખાયું નથી.",
+    "welcome.title": "લગભગ દસ સેકન્ડ માટે ખાલી તિજોરી",
+    "welcome.body": "રેકોર્ડમાં શીર્ષક, થોડું લખાણ, એક ફોલ્ડર અને ટૅગ હોય છે, અને તે નામથી બીજા રેકોર્ડ સાથે જોડાઈ શકે છે. ત્રણ ઉદાહરણ તેનો આકાર બતાવશે — તે સામાન્ય રેકોર્ડ છે જે તમે બદલી કે કાઢી શકો.",
+    "welcome.create": "ત્રણેય ઉદાહરણ બનાવો",
+    "welcome.skip": "ખાલી રેકોર્ડથી શરૂ કરો",
+    "welcome.example1": "શર્કરા લોગ — આજે",
+    "welcome.example1Body": "ભૂખ્યા પેટે 96, જમ્યા પછી 128.\nજમ્યા પછીની ચાલથી ફાયદો થયો, તે રાખો.\n\nતીવ્રતા વૈકલ્પિક છે, અને [[Sulphur 30 — notes]] એક કડી છે.",
+    "welcome.example2": "વાંચવાની યાદી",
+    "welcome.example2Body": "આગળ શું વાંચવું.\n\n[[શર્કરા લોગ — આજે]] એ જ આકાર છે જે મને દરેક લોગ માટે જોઈએ: તારીખ, આંકડો, એક નોંધ.",
+    "welcome.example3": "ઘરનું બજેટ — નવેમ્બર",
+    "welcome.example3Body": "આ મહિને વાહનવ્યવહાર પર ₹400 વધુ.\nપદ્ધતિ [[વાંચવાની યાદી]] માંથી.\n\nપૈસા દૃશ્ય વ્યવહાર વાળા રેકોર્ડને બેવડી નોંધમાં ફેરવે છે.",
+    "toast.examplesAdded": "ત્રણ ઉદાહરણ ઉમેર્યાં. તે બદલો, અથવા કાઢીને ખાલીથી શરૂ કરો.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

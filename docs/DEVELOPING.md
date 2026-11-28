@@ -95,10 +95,17 @@ PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium node tools/e2e.js
 PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium node tools/e2e-sync.js
 ```
 
-`e2e.js` covers the records list, search, folders, the editor, suggestions, the
-import conflict review, review grading, the health timeline and the money form.
+`e2e.js` covers the records list, search, folders, tags, selection and undo, the
+editor, suggestions, the import preview and conflict review, review grading, the
+health timeline, the money form, dates, the language switch, the help sheet and
+focus handling.
+
 `e2e-sync.js` opens two isolated browser contexts, starts a real host, and checks
 that a record created in one arrives in the other and an edit comes back.
+
+`e2e-pwa.js` covers first-run guidance, the manifest and its icons, service-worker
+registration, and — the point of all three — that the app opens with the network
+switched off.
 
 Screenshots for the landing page are taken the same way; see `docs/shot-*.png`.
 

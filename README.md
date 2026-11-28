@@ -50,8 +50,8 @@ And two things that cut across them:
 ## Quick start
 
 **Nothing at all.** Open <https://drsamonline.github.io/NIDHI/play/> — the hosted
-app, served over https, where sealing works. Records stay in that browser's
-storage on your device.
+app, served over https, where sealing works and the browser will offer to install
+it. Records stay in that browser's storage on your device.
 
 **One file.** Download [`dist/index.html`](dist/index.html) and open it. Everything
 is inlined, it works with the network off, and it needs no install.

@@ -101,6 +101,9 @@ are listed here so the distinction is visible rather than implied:
 - an import showing its counts and writing nothing until confirmed, and cancelling
   writing nothing at all
 - the export sheet offering three formats and saying which one is the backup
+- an empty vault offering three example records, which link to each other
+- the manifest loading with its icons, and a service worker registering
+- the app opening with the network off, records intact
 
 ## What is not claimed
 
