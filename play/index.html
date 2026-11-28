@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIDHI — a private record vault</title>
+<meta name="description" content="A private record vault. Offline, no account, no telemetry. Your records stay on this device.">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="../kits/design.css">
+<link rel="stylesheet" href="../src/app.css?v=0.4.0">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <a class="brand" href="../" title="Back to the Nidhi page">NIDHI<small>private record vault</small></a>
+    <div class="spacer"></div>
+    <label class="visually-hidden" for="q">Search</label>
+    <input id="q" type="search" placeholder="Search titles, text and tags" autocomplete="off">
+    <button id="new" class="primary">New record</button>
+    <label class="visually-hidden" for="lang">Language</label>
+    <select id="lang" style="width:auto;flex:0 0 auto">
+      <option value="en">EN</option>
+      <option value="hi">हिं</option>
+      <option value="gu">ગુ</option>
+    </select>
+    <button id="theme" title="Toggle light and dark" aria-label="Toggle light and dark">◐</button>
+    <button id="export" title="Export every record as JSON">Export</button>
+    <label class="visually-hidden" for="import">Import</label>
+    <input id="import" type="file" accept="application/json,.json" style="display:none">
+    <button id="import-btn" title="Import a Nidhi JSON export">Import</button>
+  </header>
+
+  <nav id="views" aria-label="Views">
+    <button data-view="records" class="on">Records</button>
+    <button data-view="review">Review <span id="due-count" class="pill">0</span></button>
+    <button data-view="health">Health</button>
+    <button data-view="money">Money</button>
+    <button data-view="sync">Sync</button>
+  </nav>
+
+  <nav id="folders" aria-label="Folders"></nav>
+
+  <section id="review" hidden aria-label="Conflicts to resolve">
+    <h2 id="review-title">Conflicts</h2>
+    <p class="mut" id="review-note"></p>
+    <div id="review-body"></div>
+  </section>
+
+  <main id="list" aria-live="polite"></main>
+
+  <section id="review-view" hidden aria-label="Learning review">
+    <div id="review-stats" class="statline"></div>
+    <div id="review-card"></div>
+  </section>
+
+  <section id="health-view" hidden aria-label="Health timeline">
+    <div id="health-stats" class="statline"></div>
+    <div id="health-spark"></div>
+    <div id="health-timeline"></div>
+  </section>
+
+  <section id="sync-view" hidden aria-label="Sync">
+    <div id="sync-note" class="note"></div>
+    <form id="sync-form" autocomplete="off">
+      <div class="row two">
+        <input id="sync-url" type="text" placeholder="http://192.168.1.20:8787" spellcheck="false">
+        <input id="sync-pin" type="text" placeholder="PIN, if the host has one" spellcheck="false">
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary" id="sync-connect">Connect</button>
+        <button type="button" id="sync-stop" hidden>Disconnect</button>
+        <span class="mut" style="font-size:.75rem;align-self:center" id="sync-status">not connected</span>
+      </div>
+    </form>
+    <div id="sync-log"></div>
+  </section>
+
+  <section id="money-view" hidden aria-label="Money">
+    <div id="money-stats" class="statline"></div>
+    <form id="tx-form" autocomplete="off">
+      <div class="row two">
+        <input id="tx-amount" type="text" inputmode="decimal" placeholder="Amount, e.g. 450.50">
+        <input id="tx-note" type="text" placeholder="What for">
+      </div>
+      <div class="row two">
+        <select id="tx-from"></select>
+        <select id="tx-to"></select>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary">Post</button>
+        <span class="mut" style="font-size:.75rem;align-self:center" id="tx-hint">Both sides are written; a transaction that does not balance cannot be posted.</span>
+      </div>
+    </form>
+    <div id="money-body"></div>
+  </section>
+
+  <section id="editor" hidden aria-label="Record editor">
+    <div class="row">
+      <label class="visually-hidden" for="e-title">Title</label>
+      <input id="e-title" type="text" placeholder="Title" maxlength="200" autocomplete="off">
+    </div>
+    <div class="row two">
+      <div>
+        <label class="visually-hidden" for="e-folder">Folder</label>
+        <select id="e-folder">
+          <option value="inbox">inbox</option>
+          <option value="notes">notes</option>
+          <option value="learning">learning</option>
+          <option value="finance">finance</option>
+          <option value="health">health</option>
+          <option value="relationships">relationships</option>
+        </select>
+      </div>
+      <div>
+        <label class="visually-hidden" for="e-tags">Tags</label>
+        <input id="e-tags" type="text" placeholder="tags, comma separated" autocomplete="off">
+      </div>
+    </div>
+    <div class="row">
+      <label class="visually-hidden" for="e-body">Text</label>
+      <textarea id="e-body" placeholder="Write. Link another record with [[Its title]]."></textarea>
+    </div>
+    <div id="e-links"></div>
+    <div id="e-suggest" hidden></div>
+    <div class="actions">
+      <button id="e-save" class="primary">Save</button>
+      <button id="e-cancel">Close</button>
+      <button id="e-suggest-btn">Suggest</button>
+      <button id="e-seal">Seal</button>
+      <button id="e-del" class="danger" hidden>Delete</button>
+      <span class="spacer"></span>
+      <span class="mut" style="font-size:.75rem;align-self:center">Ctrl/Cmd+S saves · Esc closes</span>
+    </div>
+  </section>
+
+  <footer class="foot" id="foot"></footer>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="../kits/web-kit.js?v=1.1.0"></script>
+<script src="../kits/search-kit.js?v=1.0.0"></script>
+<script src="../kits/crypto-kit.js?v=1.0.0"></script>
+<script src="../kits/ml-kit.js?v=0.1.0"></script>
+<script src="../src/nidhi.js?v=0.2.0"></script>
+<script src="../src/suggest.js?v=0.2.0"></script>
+<script src="../kits/srs-kit.js?v=0.2.0"></script>
+<script src="../kits/case-kit.js?v=0.1.0"></script>
+<script src="../src/cards.js?v=0.3.0"></script>
+<script src="../src/timeline.js?v=0.3.0"></script>
+<script src="../src/ledger.js?v=0.3.0"></script>
+<script src="../kits/lan-kit.js?v=1.1.0"></script>
+<script src="../src/sync.js?v=0.4.0"></script>
+<script src="../src/app.js?v=0.4.0"></script>
+<script>
+  /* the Import button opens the hidden file input; kept out of app.js so the
+     button and the input can never drift apart */
+  document.getElementById("import-btn").addEventListener("click", function () {
+    document.getElementById("import").click();
+  });
+</script>
+</body>
+</html>

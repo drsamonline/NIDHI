@@ -8,7 +8,8 @@ run it, or work on it.
 ### Any computer, no tools
 
 Download the repository (**Code → Download ZIP**), unpack it, and open
-`index.html` in a browser.
+`index.html` — that is the landing page. **Open the vault** takes you to
+`play/index.html`, which is the app itself.
 
 That works, with one limit: browsers only expose Web Crypto in a *secure context*,
 and a plain `file://` path is not one. Everything works except **Sealing**, which
@@ -21,8 +22,8 @@ cd NIDHI
 python3 -m http.server 8080
 ```
 
-Open <http://localhost:8080>. `localhost` counts as a secure context, so sealing
-works here.
+Open <http://localhost:8080/play/>. `localhost` counts as a secure context, so
+sealing works here.
 
 ### Windows
 
@@ -32,7 +33,7 @@ and gives you the same app without sealing.
 ### Android
 
 1. Copy the folder to the phone, or host `dist/index.html` on any https address.
-2. Open `index.html` in Chrome. From a `file://` path, sealing is unavailable;
+2. Open `play/index.html` in Chrome. From a `file://` path, sealing is unavailable;
    over https it works.
 3. **Menu → Add to Home screen** installs it as an app that opens offline.
 
@@ -55,7 +56,7 @@ node tests/test-nidhi.js       # the record model
 python3 tools/build.py         # rebuild dist/index.html
 ```
 
-`index.html` loads `kits/` and `src/` as separate files, which is what you want
+`play/index.html` loads `kits/` and `src/` as separate files, which is what you want
 while editing. `dist/index.html` is the same app with every script and stylesheet
 inlined, for handing to someone as one file. Never edit `dist/` by hand: change the
 sources and run the build.

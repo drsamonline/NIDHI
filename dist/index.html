@@ -7,7 +7,7 @@
 <meta name="description" content="A private record vault. Offline, no account, no telemetry. Your records stay on this device.">
 <meta name="color-scheme" content="light dark">
 <style>
-/* kits/design.css */
+/* ../kits/design.css */
 /* web-kit design layer - tokens, a minimal reset, and shared keyframes.
  *
  * SPDX-FileCopyrightText: 2026 Dr Sohil Momin
@@ -76,7 +76,7 @@ table { border-collapse: collapse; }
 
 </style>
 <style>
-/* src/app.css */
+/* ../src/app.css */
 /* nidhi — layout and components, on top of web-kit's design tokens.
  * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin. */
 
@@ -96,6 +96,7 @@ header.top {
   backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--line);
 }
+a.brand { text-decoration: none; color: var(--accent); }
 .brand { font-weight: 700; letter-spacing: .14em; font-size: var(--step-1); color: var(--accent); }
 .brand small { display: block; letter-spacing: .02em; font-weight: 400; color: var(--faint); font-size: .7rem; }
 .spacer { flex: 1 1 auto; }
@@ -274,7 +275,7 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
 <div class="wrap">
 
   <header class="top">
-    <div class="brand">NIDHI<small>private record vault</small></div>
+    <a class="brand" href="../" title="Back to the Nidhi page">NIDHI<small>private record vault</small></a>
     <div class="spacer"></div>
     <label class="visually-hidden" for="q">Search</label>
     <input id="q" type="search" placeholder="Search titles, text and tags" autocomplete="off">
@@ -401,7 +402,7 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
-/* kits/web-kit.js */
+/* ../kits/web-kit.js */
 /* web-kit — the shared offline-first runtime for drsamonline apps.
  * One file. No build step. No CDN. Works from file:// and GitHub Pages.
  * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
@@ -874,7 +875,7 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
 
 </script>
 <script>
-/* kits/search-kit.js */
+/* ../kits/search-kit.js */
 /* search-kit — small, dependency-free ranked search. Zero dependencies.
  *
  * The shared search behind the repertory apps, materia medica readers and notes:
@@ -1244,7 +1245,7 @@ function palette(opts) {
 
 </script>
 <script>
-/* kits/crypto-kit.js */
+/* ../kits/crypto-kit.js */
 /* crypto-kit — the shared crypto core for drsamonline apps.
  *
  * One file, no dependencies. Wraps the Web Crypto API so apps never hand-roll
@@ -1381,7 +1382,7 @@ function palette(opts) {
 
 </script>
 <script>
-/* kits/ml-kit.js */
+/* ../kits/ml-kit.js */
 /* ml-kit — the classic algorithms, from scratch, for offline features. Zero dependencies.
  *
  * tf-idf + cosine, Naive Bayes, k-NN, k-means, PCA, ID3, linear regression, Markov
@@ -1685,7 +1686,7 @@ function palette(opts) {
 
 </script>
 <script>
-/* src/nidhi.js */
+/* ../src/nidhi.js */
 /* nidhi — the record model.
  *
  * Pure, DOM-free, dependency-free. Everything here is testable in Node with no
@@ -2031,7 +2032,7 @@ function palette(opts) {
 
 </script>
 <script>
-/* src/suggest.js */
+/* ../src/suggest.js */
 /* nidhi — filing suggestions.
  *
  * Given a draft and the records already in the vault, propose a folder and a few
@@ -2199,7 +2200,7 @@ function palette(opts) {
 
 </script>
 <script>
-/* kits/srs-kit.js */
+/* ../kits/srs-kit.js */
 /* srs-kit — spaced repetition (SM-2). Zero dependencies.
  *
  * The shared scheduling behind every study/companion app: given a card and how
@@ -2293,7 +2294,7 @@ function palette(opts) {
 
 </script>
 <script>
-/* kits/case-kit.js */
+/* ../kits/case-kit.js */
 /* case-kit — clinical case tracking. Zero dependencies.
  *
  * The shared record behind the case-taking apps (skin cases, hospital records,
@@ -2451,7 +2452,7 @@ function palette(opts) {
 
 </script>
 <script>
-/* src/cards.js */
+/* ../src/cards.js */
 /* nidhi — learning cards.
  *
  * A record in the learning folder is a card: the title is the front, the text is
@@ -2568,7 +2569,7 @@ function palette(opts) {
 
 </script>
 <script>
-/* src/timeline.js */
+/* ../src/timeline.js */
 /* nidhi — the health timeline.
  *
  * Health records become a case-kit case: each record is a dated symptom entry,
@@ -2675,7 +2676,7 @@ function palette(opts) {
 
 </script>
 <script>
-/* src/ledger.js */
+/* ../src/ledger.js */
 /* nidhi — the ledger.
  *
  * Double-entry bookkeeping over finance records. A transaction that does not
@@ -2871,7 +2872,7 @@ function palette(opts) {
 
 </script>
 <script>
-/* kits/lan-kit.js */
+/* ../kits/lan-kit.js */
 /* lan-kit.js — the browser client for a drsamonline LAN room. Zero dependencies.
  *
  * Talks to a lan-host over Server-Sent Events (server -> client) and POST
@@ -3020,7 +3021,7 @@ function palette(opts) {
 
 </script>
 <script>
-/* src/sync.js */
+/* ../src/sync.js */
 /* nidhi — sync.
  *
  * Two halves, and only one of them needs a network.
@@ -3186,7 +3187,7 @@ function palette(opts) {
 
 </script>
 <script>
-/* src/app.js */
+/* ../src/app.js */
 /* nidhi — the app shell.
  *
  * Everything below the surface is a fleet kit: web-kit for storage, theme and

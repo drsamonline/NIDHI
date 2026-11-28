@@ -51,7 +51,7 @@ run "module tests (cards, timeline, ledger)" node tests/test-modules.js
 run "sync tests (merge, wire, host round trip)" node tests/test-sync.js
 
 # 3. the single-file build
-run "single-file build"      python3 tools/build.py --out dist/index.html
+run "single-file build"      python3 tools/build.py --src play/index.html --out dist/index.html
 if [ -f dist/index.html ]; then
   if grep -qE '(src|href)="(kits|src)/' dist/index.html; then
     FAIL=$((FAIL+1)); ROWS+=("| dist has no external local refs | **FAIL** | still points at kits/ or src/ |")
@@ -139,6 +139,25 @@ fi
   echo "- Sealing with Web Crypto. It needs a secure context, so it is not in an offline run."
   echo "- Two devices syncing. lan-kit is not wired in yet."
 } > "$REPORT"
+
+# ---------- the checks badge, written from this run ----------
+if [ -f README.md ] && grep -q "checks-badge" README.md; then
+  if [ "$FAIL" -eq 0 ]; then BADGE_COLOUR="brightgreen"; else BADGE_COLOUR="critical"; fi
+  python3 - "$PASS" "$FAIL" "$BADGE_COLOUR" <<'PYEOF'
+import re, sys
+p, f, colour = sys.argv[1], sys.argv[2], sys.argv[3]
+total = str(int(p) + int(f))
+text = open("README.md", encoding="utf-8").read()
+badge = ('[![checks](https://img.shields.io/badge/checks-%s%%2F%s-%s?style=flat-square)]'
+         '(AUDIT_REPORT.md)' % (p, total, colour))
+new, n = re.subn(r"<!-- checks-badge -->.*?<!-- /checks-badge -->",
+                 "<!-- checks-badge -->\n" + badge + "\n<!-- /checks-badge -->",
+                 text, flags=re.S)
+if n:
+    open("README.md", "w", encoding="utf-8").write(new)
+    print("  badge  README.md checks badge -> %s/%s" % (p, total))
+PYEOF
+fi
 
 echo
 echo "$PASS passed, $FAIL failed — wrote $REPORT"

@@ -17,6 +17,7 @@ header.top {
   backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--line);
 }
+a.brand { text-decoration: none; color: var(--accent); }
 .brand { font-weight: 700; letter-spacing: .14em; font-size: var(--step-1); color: var(--accent); }
 .brand small { display: block; letter-spacing: .02em; font-weight: 400; color: var(--faint); font-size: .7rem; }
 .spacer { flex: 1 1 auto; }

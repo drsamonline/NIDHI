@@ -5,7 +5,7 @@ Reads index.html, replaces each <link rel="stylesheet"> and <script src> with th
 file's contents, and writes the result. Nothing is fetched, minified or rewritten:
 the point is that the shipped file has no external requests, not that it is small.
 
-Usage:  python3 tools/build.py [--out dist/index.html]
+Usage:  python3 tools/build.py [--src play/index.html] [--out dist/index.html]
 """
 import argparse
 import os
@@ -17,25 +17,26 @@ STYLE_RE = re.compile(r'<link\s+rel="stylesheet"\s+href="([^"?]+)(?:\?[^"]*)?"\s
 SCRIPT_RE = re.compile(r'<script\s+src="([^"?]+)(?:\?[^"]*)?"></script>')
 
 
-def read(path):
-    full = os.path.join(ROOT, path)
+def read(path, base=None):
+    full = os.path.join(base or ROOT, path)
     if not os.path.isfile(full):
         raise SystemExit("build: missing %s" % path)
     with open(full, "r", encoding="utf-8") as fh:
         return fh.read()
 
 
-def build(out_path):
-    html = read("index.html")
+def build(out_path, src_html="play/index.html"):
+    html = read(src_html)
+    base = os.path.join(ROOT, os.path.dirname(src_html))
     inlined = []
 
     def style_sub(m):
-        css = read(m.group(1))
+        css = read(m.group(1), base)
         inlined.append(m.group(1))
         return "<style>\n/* %s */\n%s\n</style>" % (m.group(1), css)
 
     def script_sub(m):
-        js = read(m.group(1))
+        js = read(m.group(1), base)
         inlined.append(m.group(1))
         # a literal </script> inside a string would end the block early
         js = js.replace("</script>", "<\\/script>")
@@ -62,5 +63,6 @@ def build(out_path):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="dist/index.html")
+    ap.add_argument("--src", default="play/index.html")
     a = ap.parse_args()
-    sys.exit(build(a.out))
+    sys.exit(build(a.out, a.src))

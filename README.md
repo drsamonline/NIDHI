@@ -1,134 +1,176 @@
+<div align="center">
+
 # NIDHI
 
-**A private record vault.** Records, folders, tags and `[[links]]` between them —
-offline, no account, no server, no telemetry. Everything stays on the device you
-opened it on.
+**A private record vault.** Records, folders, tags and links between them — offline, in one HTML file, on your disk.
 
-One HTML file. Works from `file://` or from GitHub Pages. Nothing is fetched at
-runtime.
+[![licence](https://img.shields.io/badge/licence-PolyForm%20Noncommercial%201.0.0-7a2e2e?style=flat-square)](LICENSE)
+[![offline](https://img.shields.io/badge/network-none%20of%20its%20own-2e7d32?style=flat-square)](#what-it-will-not-claim)
+[![telemetry](https://img.shields.io/badge/telemetry-none-2e7d32?style=flat-square)](#what-it-will-not-claim)
+[![single file](https://img.shields.io/badge/single%20file-171%20KB-b8862b?style=flat-square)](dist/index.html)
+[![languages](https://img.shields.io/badge/languages-EN%20%2F%20HI%20%2F%20GU-6e6e6e?style=flat-square)](#the-app)
+<!-- checks-badge -->
+[![checks](https://img.shields.io/badge/checks-14%2F14-brightgreen?style=flat-square)](AUDIT_REPORT.md)
+<!-- /checks-badge -->
+
+**[Open the vault](play/)** · [Landing page](index.html) · [One file](dist/index.html) · [Docs](docs/ARCHITECTURE.md) · [Claims](CLAIMS.md)
+
+</div>
+
+![The records view](docs/shot-records.png)
+
+---
+
+## What it is
+
+Nidhi is a place to keep the things you would otherwise scatter across notes apps,
+spreadsheets and a folder of text files. A record has a title, some text, a folder
+and tags, and it can link to another record by name. That is the whole data model,
+and it is deliberately the whole data model — a vault you have to design is a
+vault you stop using.
+
+Four views sit on top of the same records:
+
+| View | What it does | Built on |
+|---|---|---|
+| **Records** | The list, folder chips, ranked search as you type, the editor with live backlinks | search-kit |
+| **Review** | Every learning record is a flashcard; SM-2 decides what is due | srs-kit |
+| **Health** | Health records as a dated timeline with a severity trend | case-kit |
+| **Money** | Double-entry bookkeeping in integer paise; an unbalanced entry cannot be posted | app-ledger's rule |
+
+And two things that cut across them:
+
+- **Filing suggestions** — press *Suggest* in the editor and the vault proposes a
+  folder and tags from records you already have, naming what it compared you
+  against (ml-kit, tf-idf + cosine). It never files anything itself.
+- **Sync, optionally** — two devices on your own Wi-Fi exchange records through a
+  small host you start yourself. No internet, no account, and the host stores
+  nothing (lan-kit).
+
+## Quick start
+
+**One file.** Download [`dist/index.html`](dist/index.html) and open it. Everything
+is inlined, it works with the network off, and it needs no install.
+
+**From a checkout.** This gives you sealing, because `localhost` is a secure
+context and `file://` is not:
 
 ```bash
 git clone https://github.com/drsamonline/NIDHI.git
 cd NIDHI
-# open index.html in a browser, or serve it:
 python3 -m http.server 8080
+# → http://localhost:8080/play/
 ```
 
-Then press **New record**. To link one record to another, type `[[Its title]]` in
-the body; the editor shows what resolves and what is missing.
+**Two devices.** On one machine:
 
-## What it does today
+```bash
+node tools/sync-host.js --pin 4821
+```
 
-- **Records** — title, text, folder, tags, created and updated times.
-- **Links** — `[[Another record]]` in the body; backlinks are computed both ways
-  and a link to a record that does not exist is shown as missing rather than
-  dropped.
-- **Filing suggestions** — press Suggest in the editor and it proposes a folder
-  and tags from the records you already have (tf-idf and cosine, via ml-kit).
-  It shows what it compared you against, and it never files anything itself.
-- **Search** — ranked, as you type, over titles, text and tags (search-kit).
-- **Folders** — inbox, notes, learning, finance, health, relationships.
-- **Sealing** — seal a record with a passphrase; the plaintext is removed from the
-  device and only the ciphertext is stored (crypto-kit, AES-256-GCM).
-- **Export and import** — one JSON file. An import sorts what arrives into new,
-  identical and conflicting, then asks about each conflict: merge, keep mine or
-  take theirs. Nothing is overwritten without a click.
-- **Deletion** — a deleted record leaves a tombstone, so a future sync can carry
-  the deletion instead of resurrecting the record.
-- **Review** — every record in the learning folder is a flashcard; SM-2
-  scheduling (srs-kit) decides what is due. The schedule lives on the record, so
-  it survives export, import and merge.
-- **Health** — health records as a dated timeline with a severity trend, built on
-  case-kit's timeline and summary.
-- **Money** — double-entry bookkeeping (app-ledger's rule): a transaction that
-  does not balance cannot be posted, money is integer paise, and net worth is
-  assets minus liabilities.
-- **Sync, optionally** — start the small host on one machine, point both devices
-  at it, and records move between them over your own Wi-Fi. No internet, no
-  account. The host stores nothing.
-- **Language** — English, Hindi, Gujarati (web-kit).
-- **Integrity** — `tools/verify.py` writes a hash manifest outside the vault and
-  reports added, changed and missing files.
-- **Snapshots** — `tools/snapshot.py` writes a verified `.tar.gz` and rotates the
-  oldest out past the cap.
+Then **Sync** in the app on both, pointing at the address it prints.
 
-## What it does not do yet
+## What it will not claim
 
-Named here rather than in a roadmap, because a list of what is missing is more
-useful than a list of what is planned.
+Every one of these is in the product's own words, not a disclaimer bolted on:
 
-- **No conflict-free sync.** Two devices either reconcile by file (export on one,
-  import on the other — the app asks about each record that differs), or join a
-  room on the local Wi-Fi and merge automatically, newest wins. Both are
-  conflict-*aware*. If two devices edit the same record at once you get the newer
-  text, not a merge of both paragraphs. There is no CRDT here.
-- **No private room.** The host's PIN stops other people *writing* to the room; it
-  does not stop them reading it, because the event stream is open to anyone who
-  can reach the host. That is lan-kit's design and the app says so rather than
-  implying the room is sealed.
-- **No CRDT.** There is no conflict-free merge anywhere in this repository.
-- **No OCR.** A receipt image can be attached; the amount is typed — the ledger
-  form takes the figure by hand, and that is deliberate.
-- **No post-quantum cryptography.** No Kyber, no ML-KEM. `crypto-kit` is
-  AES-256-GCM, which is the right tool for a file on a disk; a KEM solves a
-  different problem.
-- **No neural interface.**
-- **No published test total.** The suites are counted separately, in
-  [`AUDIT_REPORT.md`](AUDIT_REPORT.md), with the date they ran.
+- **It is not conflict-free.** Two devices merge newest-wins per field, tags
+  unioned. Simultaneous edits to the same record resolve to the newer text and a
+  line in the log. There is no CRDT here.
+- **It does not read receipts.** No OCR. You attach the image and type the figure.
+- **It is not quantum-resistant.** AES-256-GCM with a passphrase. A post-quantum
+  KEM solves key exchange over a channel; there is no channel here.
+- **The sync PIN gates writing, not reading.** The event stream is open to anyone
+  who can reach the host. lan-kit is built that way and the app says so.
+- **It publishes no test total.** Each suite is counted separately, with the date
+  it ran, in [`AUDIT_REPORT.md`](AUDIT_REPORT.md). Numbers from different suites
+  are never added together.
 
-## Built from
+[`CLAIMS.md`](CLAIMS.md) pairs every public claim with the check that supports it,
+and the test runner fails if a claim names a check that does not exist.
 
-Nidhi is the 188th repository in the fleet and reuses it rather than reinventing
-it. Every kit below is vendored in `kits/`, unmodified.
+## Documentation
+
+| Document | What is in it |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The five layers, the data flow, why the domain is pure, what is deliberately absent |
+| [docs/DATA.md](docs/DATA.md) | The record schema, sealed records, tombstones, the export format, the three merge paths, money in paise |
+| [docs/SYNC.md](docs/SYNC.md) | The room, the protocol, what the PIN does and does not protect, what sync is not |
+| [docs/DEVELOPING.md](docs/DEVELOPING.md) | Requirements, the loop, building the single file, adding a view, the claims gate, house rules |
+| [SETUP.md](SETUP.md) | Installing and running it on Windows, macOS, Linux, Android and iOS, with troubleshooting |
+| [CLAIMS.md](CLAIMS.md) | Every claim, and the check behind it |
+| [AUDIT_REPORT.md](AUDIT_REPORT.md) | Generated by `tools/run-tests.sh` — never edited by hand |
+| [SPEC.docx](SPEC.docx) | The build specification this was built from |
+
+## Built from the fleet
+
+Nidhi is the 188th repository in [drsamonline](https://github.com/drsamonline) and
+reuses it rather than reinventing it. Every kit below is vendored in `kits/`,
+unmodified, with its licence.
 
 | Kit | What it supplies |
 |---|---|
-| [web-kit](https://github.com/drsamonline/web-kit) | storage (IndexedDB + localStorage), theme, English/Hindi/Gujarati |
-| [search-kit](https://github.com/drsamonline/search-kit) | inverted index, prefix and fuzzy matching, tf-idf ranking |
-| [crypto-kit](https://github.com/drsamonline/crypto-kit) | AES-256-GCM, PBKDF2, sealed envelope |
+| [web-kit](https://github.com/drsamonline/web-kit) | Storage, theme, and English / Hindi / Gujarati |
+| [search-kit](https://github.com/drsamonline/search-kit) | The inverted index and tf-idf ranking behind search |
 | [ml-kit](https://github.com/drsamonline/ml-kit) | tf-idf and cosine for the filing suggestions |
-| [srs-kit](https://github.com/drsamonline/srs-kit) | SM-2 scheduling for the review view |
-| [case-kit](https://github.com/drsamonline/case-kit) | the timeline and summary behind the health view |
-| [lan-kit](https://github.com/drsamonline/lan-kit) | the room behind optional two-device sync, and its host |
+| [srs-kit](https://github.com/drsamonline/srs-kit) | SM-2 scheduling for review |
+| [case-kit](https://github.com/drsamonline/case-kit) | The timeline and summary behind the health view |
+| [crypto-kit](https://github.com/drsamonline/crypto-kit) | AES-256-GCM and PBKDF2 for sealing a record |
+| [lan-kit](https://github.com/drsamonline/lan-kit) | The room behind optional two-device sync, and its host |
 
 ## Checks
 
 ```bash
-./tools/run-tests.sh        # every check, and writes AUDIT_REPORT.md
-node tests/test-nidhi.js    # the record model alone
-node tests/test-suggest.js  # filing suggestions alone
-node tests/test-modules.js  # cards, health timeline and ledger
-node tests/test-sync.js     # the merge rules and a real host round trip
-python3 tools/build.py      # dist/index.html, everything inlined
+./tools/run-tests.sh          # everything, and rewrites AUDIT_REPORT.md
+node tests/test-nidhi.js      # the record model
+node tests/test-suggest.js    # filing suggestions
+node tests/test-modules.js    # cards, health timeline, ledger
+node tests/test-sync.js       # merge rules + a real host round trip over HTTP
+python3 tools/build.py        # dist/index.html
 python3 tools/verify.py write && python3 tools/verify.py check
 python3 tools/snapshot.py
-node tools/sync-host.js --pin 4821     # the optional sync room
 ```
 
-`AUDIT_REPORT.md` is generated by the test run and is never edited by hand. What
-each claim rests on is in [`CLAIMS.md`](CLAIMS.md).
+The browser checks — layout, the editor, suggestions, the conflict review,
+grading, the money form, and two devices syncing — live in `tools/e2e.js` and
+`tools/e2e-sync.js`. They need `puppeteer-core` and are not part of the runner,
+which must stay dependency-free. See [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
 ## Layout
 
 ```
-index.html            the app, loading kits/ and src/ separately (readable)
-dist/index.html       the same app with everything inlined (one file)
-src/nidhi.js          the record model: pure, DOM-free, testable in Node
-src/suggest.js        filing suggestions: pure, DOM-free, testable in Node
-src/cards.js          learning cards over srs-kit
-src/timeline.js       the health timeline over case-kit
-src/ledger.js         double-entry bookkeeping, integer paise
-src/sync.js           merge rules, the wire format, and the lan-kit wrapper
-src/app.js            the views and the wiring
-src/app.css           layout, on web-kit's design tokens
+index.html            the landing page
+play/index.html       the app (loads kits/ and src/ separately)
+dist/index.html       the same app, everything inlined — one file, no requests
+src/
+  nidhi.js            the record model: records, links, export, merge
+  suggest.js          filing suggestions over ml-kit
+  cards.js            learning cards over srs-kit
+  timeline.js         the health timeline over case-kit
+  ledger.js           double-entry bookkeeping, integer paise
+  sync.js             merge rules, the wire format, the lan-kit wrapper
+  app.js              the views and the wiring — the only file that touches the DOM
+  app.css             layout, on web-kit's design tokens
 kits/                 vendored kits, unmodified, with their licences
-tests/                the model tests
-tools/                build, integrity, snapshot, test runner, sync host
-CLAIMS.md             every claim and its check
-SPEC.docx             the build specification (v2)
+tests/                node tests for everything in src/
+tools/                build, integrity, snapshot, sync host, test runner, e2e
+docs/                 architecture, data, sync, developing, screenshots
 ```
+
+## Support
+
+Free, offline, accountless — and staying that way.
+
+| | |
+|---|---|
+| UPI (India) | `drsohilboi@ybl` — payee Dr Sohil Momin, open amount |
+| GitHub Sponsors | [github.com/sponsors/drsamonline](https://github.com/sponsors/drsamonline) |
+| Ko-fi | [ko-fi.com/matneo](https://ko-fi.com/matneo) |
+| My books | [Amazon author store](https://www.amazon.com/stores/author/B08ZT331LY/allbooks) |
+| More apps | [drsamonline.github.io](https://drsamonline.github.io/) |
+| Email | [sohilmomin2000@gmail.com](mailto:sohilmomin2000@gmail.com) |
 
 ## Licence
 
-PolyForm Noncommercial 1.0.0. Free for personal and noncommercial use.
-(c) 2026 Dr Sohil Momin. The vendored kits carry the same licence in `kits/`.
+PolyForm Noncommercial 1.0.0 — free for personal and noncommercial use.
+© 2026 Dr Sohil Momin. The vendored kits carry the same licence in `kits/`.
