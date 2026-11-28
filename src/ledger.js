@@ -174,6 +174,62 @@
       .sort(function (x, y) { return y.paise - x.paise; });
   }
 
+  /* ---------- recurring ----------
+     A repeat rule is a date and a period. The hard part is the calendar: 31 January
+     plus one month is 28 or 29 February, and it must not become 3 March, because a
+     rent due on the 31st is still due in February. So the day is clamped to the end
+     of the target month, and the original day is kept on the rule so March returns
+     to the 31st rather than sticking at 28. */
+  var REPEATS = { weekly: 7, monthly: 1, quarterly: 3, yearly: 12 };
+
+  function daysInMonth(year, month) {          /* month is 1-12 */
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+  }
+
+  function addPeriod(date, repeat, n) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(date || ""));
+    if (!m) return null;
+    var step = REPEATS[repeat];
+    if (!step) return null;
+    n = n == null ? 1 : n;
+    if (repeat === "weekly") {
+      var d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+      d.setUTCDate(d.getUTCDate() + 7 * n);
+      return d.toISOString().slice(0, 10);
+    }
+    var year = Number(m[1]), month = Number(m[2]) - 1 + step * n, day = Number(m[3]);
+    var y = year + Math.floor(month / 12);
+    var mo = ((month % 12) + 12) % 12 + 1;
+    var clamped = Math.min(day, daysInMonth(y, mo));
+    return y + "-" + String(mo).padStart(2, "0") + "-" + String(clamped).padStart(2, "0");
+  }
+
+  /* Every instance of a recurring transaction that is due on or before `today` and
+     has not been posted. The rule keeps `anchor` (the first date) and `posted` (how
+     many instances have been written), and each instance is computed from the anchor
+     rather than from the previous one — stepping from the previous date would let a
+     February clamp drag every later month back to the 28th. */
+  function dueInstances(records, today, opts) {
+    opts = opts || {};
+    var max = opts.max == null ? 12 : opts.max;
+    var out = [];
+    (records || []).filter(function (r) {
+      return r && !r.deleted && !r.purged && r.tx && r.tx.repeat;
+    }).forEach(function (r) {
+      var anchor = r.tx.anchor || String(r.tx.date || "").slice(0, 10);
+      var posted = Number(r.tx.posted) || 0;
+      var k = posted, guard = 0;
+      var date = addPeriod(anchor, r.tx.repeat, k);
+      while (date && date <= today && guard < max) {
+        out.push({ template: r, date: date, index: k });
+        k++;
+        guard++;
+        date = addPeriod(anchor, r.tx.repeat, k);
+      }
+    });
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  }
+
   /* What each budget has left this month. A budget is a limit in paise on a tag —
      "groceries", "fuel" — because there is one expense account and many things you
      spend on, and the tag is the only thing that tells them apart. Spending is what
@@ -263,6 +319,9 @@
     byMonth: byMonth,
     spendByAccount: spendByAccount,
     budgetStatus: budgetStatus,
+    addPeriod: addPeriod,
+    dueInstances: dueInstances,
+    REPEATS: REPEATS,
     rupees: rupees,
     toPaise: toPaise
   };

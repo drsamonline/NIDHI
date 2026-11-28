@@ -360,6 +360,18 @@
     "statement.readAs": "Amounts were read {how}.",
     "statement.more": "and {n} more",
     "statement.imported": "{n} transaction(s) imported, {dup} already there.",
+    "money.recurring": "Recurring",
+    "money.everyweekly": "every week",
+    "money.everymonthly": "every month",
+    "money.everyquarterly": "every quarter",
+    "money.everyyearly": "every year",
+    "money.stopRule": "Stop",
+    "money.dueNow": "{n} due now",
+    "money.nextDue": "next due {date}",
+    "money.postDue": "Post {n} due",
+    "money.postedDue": "{n} posted.",
+    "money.stopConfirm": "Stop the rule for “{title}”? The transactions already posted stay.",
+    "money.ruleStopped": "The rule is stopped.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -693,6 +705,18 @@
     "statement.readAs": "राशियाँ {how} पढ़ी गईं।",
     "statement.more": "और {n} अधिक",
     "statement.imported": "{n} लेन-देन आयात हुए, {dup} पहले से थे।",
+    "money.recurring": "आवर्ती",
+    "money.everyweekly": "हर हफ़्ते",
+    "money.everymonthly": "हर महीने",
+    "money.everyquarterly": "हर तिमाही",
+    "money.everyyearly": "हर साल",
+    "money.stopRule": "रोकें",
+    "money.dueNow": "{n} अभी देय",
+    "money.nextDue": "अगली तारीख {date}",
+    "money.postDue": "{n} देय दर्ज करें",
+    "money.postedDue": "{n} दर्ज हुए।",
+    "money.stopConfirm": "“{title}” का नियम रोकें? जो लेन-देन दर्ज हो चुके हैं वे रहेंगे।",
+    "money.ruleStopped": "नियम रुक गया।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -1026,6 +1050,18 @@
     "statement.readAs": "રકમો {how} વાંચવામાં આવી.",
     "statement.more": "અને {n} વધુ",
     "statement.imported": "{n} વ્યવહાર આયાત થયા, {dup} પહેલેથી હતા.",
+    "money.recurring": "આવર્તક",
+    "money.everyweekly": "દર અઠવાડિયે",
+    "money.everymonthly": "દર મહિને",
+    "money.everyquarterly": "દર ત્રિમાસે",
+    "money.everyyearly": "દર વર્ષે",
+    "money.stopRule": "બંધ કરો",
+    "money.dueNow": "{n} હવે બાકી",
+    "money.nextDue": "આગળની તારીખ {date}",
+    "money.postDue": "{n} બાકી નોંધો",
+    "money.postedDue": "{n} નોંધાયા.",
+    "money.stopConfirm": "“{title}”નો નિયમ બંધ કરવો? જે વ્યવહાર નોંધાઈ ગયા છે તે રહેશે.",
+    "money.ruleStopped": "નિયમ બંધ થયો.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

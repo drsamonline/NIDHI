@@ -412,14 +412,14 @@ button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78re
 
 /* budgets */
 .budgets { display: grid; gap: 10px; margin: 8px 0 14px; }
-.budget { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 12px; background: var(--surface); }
-.budget .bhead { display: flex; align-items: baseline; gap: 10px; font-size: .84rem; }
-.budget .btag { font-family: var(--mono); color: var(--accent); }
-.budget .bnum { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+.budget, .rule { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 12px; background: var(--surface); }
+.budget .bhead, .rule .bhead { display: flex; align-items: baseline; gap: 10px; font-size: .84rem; }
+.budget .btag, .rule .btag { font-family: var(--mono); color: var(--accent); }
+.budget .bnum, .rule .bnum { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
 .budget .bbar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 7px 0 4px; }
 .budget .bbar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .budget.over .bbar i { background: var(--danger); }
-.budget .bfoot { font-size: .74rem; }
+.budget .bfoot, .rule .bfoot { font-size: .74rem; }
 
 </style>
 </head>
@@ -510,6 +510,8 @@ button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78re
 
   <section id="money-view" hidden aria-label="Money">
     <div id="money-stats" class="statline"></div>
+    <div id="recurring"></div>
+
     <div id="statement-panel" class="note" hidden>
       <h3 style="margin:0 0 8px;font-size:1rem">Read a statement</h3>
       <p class="mut" style="font-size:.8rem;margin:0 0 8px">
@@ -550,6 +552,13 @@ button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78re
         <select id="tx-to"></select>
       </div>
       <div class="actions">
+        <select id="tx-repeat" aria-label="Repeat">
+          <option value="">one-off</option>
+          <option value="weekly">every week</option>
+          <option value="monthly">every month</option>
+          <option value="quarterly">every quarter</option>
+          <option value="yearly">every year</option>
+        </select>
         <button type="submit" class="primary" id="tx-post">Post</button>
         <span class="mut" style="font-size:.75rem;align-self:center" id="tx-hint"></span>
       </div>
@@ -2326,6 +2335,18 @@ function palette(opts) {
     "statement.readAs": "Amounts were read {how}.",
     "statement.more": "and {n} more",
     "statement.imported": "{n} transaction(s) imported, {dup} already there.",
+    "money.recurring": "Recurring",
+    "money.everyweekly": "every week",
+    "money.everymonthly": "every month",
+    "money.everyquarterly": "every quarter",
+    "money.everyyearly": "every year",
+    "money.stopRule": "Stop",
+    "money.dueNow": "{n} due now",
+    "money.nextDue": "next due {date}",
+    "money.postDue": "Post {n} due",
+    "money.postedDue": "{n} posted.",
+    "money.stopConfirm": "Stop the rule for “{title}”? The transactions already posted stay.",
+    "money.ruleStopped": "The rule is stopped.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2659,6 +2680,18 @@ function palette(opts) {
     "statement.readAs": "राशियाँ {how} पढ़ी गईं।",
     "statement.more": "और {n} अधिक",
     "statement.imported": "{n} लेन-देन आयात हुए, {dup} पहले से थे।",
+    "money.recurring": "आवर्ती",
+    "money.everyweekly": "हर हफ़्ते",
+    "money.everymonthly": "हर महीने",
+    "money.everyquarterly": "हर तिमाही",
+    "money.everyyearly": "हर साल",
+    "money.stopRule": "रोकें",
+    "money.dueNow": "{n} अभी देय",
+    "money.nextDue": "अगली तारीख {date}",
+    "money.postDue": "{n} देय दर्ज करें",
+    "money.postedDue": "{n} दर्ज हुए।",
+    "money.stopConfirm": "“{title}” का नियम रोकें? जो लेन-देन दर्ज हो चुके हैं वे रहेंगे।",
+    "money.ruleStopped": "नियम रुक गया।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -2992,6 +3025,18 @@ function palette(opts) {
     "statement.readAs": "રકમો {how} વાંચવામાં આવી.",
     "statement.more": "અને {n} વધુ",
     "statement.imported": "{n} વ્યવહાર આયાત થયા, {dup} પહેલેથી હતા.",
+    "money.recurring": "આવર્તક",
+    "money.everyweekly": "દર અઠવાડિયે",
+    "money.everymonthly": "દર મહિને",
+    "money.everyquarterly": "દર ત્રિમાસે",
+    "money.everyyearly": "દર વર્ષે",
+    "money.stopRule": "બંધ કરો",
+    "money.dueNow": "{n} હવે બાકી",
+    "money.nextDue": "આગળની તારીખ {date}",
+    "money.postDue": "{n} બાકી નોંધો",
+    "money.postedDue": "{n} નોંધાયા.",
+    "money.stopConfirm": "“{title}”નો નિયમ બંધ કરવો? જે વ્યવહાર નોંધાઈ ગયા છે તે રહેશે.",
+    "money.ruleStopped": "નિયમ બંધ થયો.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -5469,6 +5514,62 @@ function palette(opts) {
       .sort(function (x, y) { return y.paise - x.paise; });
   }
 
+  /* ---------- recurring ----------
+     A repeat rule is a date and a period. The hard part is the calendar: 31 January
+     plus one month is 28 or 29 February, and it must not become 3 March, because a
+     rent due on the 31st is still due in February. So the day is clamped to the end
+     of the target month, and the original day is kept on the rule so March returns
+     to the 31st rather than sticking at 28. */
+  var REPEATS = { weekly: 7, monthly: 1, quarterly: 3, yearly: 12 };
+
+  function daysInMonth(year, month) {          /* month is 1-12 */
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+  }
+
+  function addPeriod(date, repeat, n) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(date || ""));
+    if (!m) return null;
+    var step = REPEATS[repeat];
+    if (!step) return null;
+    n = n == null ? 1 : n;
+    if (repeat === "weekly") {
+      var d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+      d.setUTCDate(d.getUTCDate() + 7 * n);
+      return d.toISOString().slice(0, 10);
+    }
+    var year = Number(m[1]), month = Number(m[2]) - 1 + step * n, day = Number(m[3]);
+    var y = year + Math.floor(month / 12);
+    var mo = ((month % 12) + 12) % 12 + 1;
+    var clamped = Math.min(day, daysInMonth(y, mo));
+    return y + "-" + String(mo).padStart(2, "0") + "-" + String(clamped).padStart(2, "0");
+  }
+
+  /* Every instance of a recurring transaction that is due on or before `today` and
+     has not been posted. The rule keeps `anchor` (the first date) and `posted` (how
+     many instances have been written), and each instance is computed from the anchor
+     rather than from the previous one — stepping from the previous date would let a
+     February clamp drag every later month back to the 28th. */
+  function dueInstances(records, today, opts) {
+    opts = opts || {};
+    var max = opts.max == null ? 12 : opts.max;
+    var out = [];
+    (records || []).filter(function (r) {
+      return r && !r.deleted && !r.purged && r.tx && r.tx.repeat;
+    }).forEach(function (r) {
+      var anchor = r.tx.anchor || String(r.tx.date || "").slice(0, 10);
+      var posted = Number(r.tx.posted) || 0;
+      var k = posted, guard = 0;
+      var date = addPeriod(anchor, r.tx.repeat, k);
+      while (date && date <= today && guard < max) {
+        out.push({ template: r, date: date, index: k });
+        k++;
+        guard++;
+        date = addPeriod(anchor, r.tx.repeat, k);
+      }
+    });
+    return out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  }
+
   /* What each budget has left this month. A budget is a limit in paise on a tag —
      "groceries", "fuel" — because there is one expense account and many things you
      spend on, and the tag is the only thing that tells them apart. Spending is what
@@ -5558,6 +5659,9 @@ function palette(opts) {
     byMonth: byMonth,
     spendByAccount: spendByAccount,
     budgetStatus: budgetStatus,
+    addPeriod: addPeriod,
+    dueInstances: dueInstances,
+    REPEATS: REPEATS,
     rupees: rupees,
     toPaise: toPaise
   };
@@ -5937,8 +6041,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.21.0";
-  var BUILT = "2026-11-29T05:30:00Z";
+  var BUILD = "0.22.0";
+  var BUILT = "2026-11-29T06:40:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -6846,6 +6950,8 @@ function palette(opts) {
       }
       html += "<p><button class='linkish' id='budget-add'>" + esc(t("money.addBudget", "Set a budget")) + "</button></p>";
 
+      drawRecurring();
+
       if (spend.length) {
         html += "<h3>" + esc(t("money.spendByAccount", "Spend by account")) + "</h3><table><thead><tr><th>" +
           esc(t("money.account", "Account")) + "</th><th class='num'>" + esc(t("money.total", "Total")) + "</th></tr></thead><tbody>" +
@@ -7056,6 +7162,90 @@ function palette(opts) {
       offerUndo("tx", function () { return put(rec); });
       render();
     });
+  }
+
+  /* ---------- recurring ----------
+     A rule is a template, not a transaction: it carries the repeat and the anchor,
+     and posting writes an ordinary record for each instance that is due. Nothing
+     is posted automatically — a vault that writes to itself while you are not
+     looking is a different kind of app. */
+  function drawRecurring() {
+    var host = $("recurring");
+    if (!host) return;
+    var today = new Date().toISOString().slice(0, 10);
+    var due = Lg.dueInstances(state.records, today);
+    var rules = state.records.filter(function (r) { return r.tx && r.tx.repeat && !r.deleted && !r.purged; });
+    if (!rules.length) { host.innerHTML = ""; return; }
+
+    /* named one by one rather than built from a prefix, so the i18n checker can
+       see every string that is actually used */
+    var every = {
+      weekly: t("money.everyweekly", "every week"),
+      monthly: t("money.everymonthly", "every month"),
+      quarterly: t("money.everyquarterly", "every quarter"),
+      yearly: t("money.everyyearly", "every year")
+    };
+    host.innerHTML = "<h3>" + esc(t("money.recurring", "Recurring")) + "</h3>" +
+      rules.map(function (r) {
+        var next = Lg.addPeriod(r.tx.anchor || r.tx.date, r.tx.repeat, Number(r.tx.posted) || 0);
+        var mine = due.filter(function (d) { return d.template.id === r.id; }).length;
+        return "<div class='rule'><div class='bhead'><span class='btag'>" + esc(r.title || "—") + "</span>" +
+          "<span class='bnum'>₹" + Lg.rupees(r.tx.amount) + " · " + esc(every[r.tx.repeat] || r.tx.repeat) + "</span>" +
+          "<button class='linkish' data-stop-rule='" + esc(r.id) + "'>" + esc(t("money.stopRule", "Stop")) + "</button></div>" +
+          "<div class='bfoot mut'>" + (mine
+            ? esc(tf("money.dueNow", { n: mine }))
+            : esc(tf("money.nextDue", { date: next || "—" }))) + "</div></div>";
+      }).join("") +
+      (due.length ? "<p><button class='primary' id='post-due'>" + esc(tf("money.postDue", { n: due.length })) + "</button></p>" : "");
+  }
+
+  function postDue() {
+    var today = new Date().toISOString().slice(0, 10);
+    var due = Lg.dueInstances(state.records, today);
+    if (!due.length) return;
+    var now = new Date().toISOString().replace(/\D/g, "");
+    var made = [], touched = {};
+
+    due.forEach(function (d, i) {
+      var t = d.template;
+      var rec = N.newRecord({
+        title: (t.title || "Recurring") + " — " + d.date,
+        folder: t.folder || "finance",
+        tags: (t.tags || []).slice(),
+        body: ""
+      }, { id: "rec-" + now + "-" + i });
+      rec.tx = {
+        amount: t.tx.amount, from: t.tx.from, to: t.tx.to,
+        date: d.date, note: t.tx.note || t.title || ""
+      };
+      made.push(rec);
+      touched[t.id] = (touched[t.id] || 0) + 1;
+    });
+
+    Promise.all(made.map(put)).then(function () {
+      /* advance each rule by the number of instances written */
+      return Promise.all(Object.keys(touched).map(function (id) {
+        var t = state.records.filter(function (r) { return r.id === id; })[0];
+        if (!t) return null;
+        var next = Object.assign({}, t, { tx: Object.assign({}, t.tx, {
+          posted: (Number(t.tx.posted) || 0) + touched[id]
+        }) });
+        return put(next);
+      }));
+    }).then(function () {
+      say(tf("money.postedDue", { n: made.length }), "good");
+      render();
+    });
+  }
+
+  function stopRule(id) {
+    var t = state.records.filter(function (r) { return r.id === id; })[0];
+    if (!t || !confirm(tf("money.stopConfirm", { title: t.title || "" }))) return;
+    var next = Object.assign({}, t, { tx: Object.assign({}, t.tx) });
+    delete next.tx.repeat;
+    delete next.tx.anchor;
+    delete next.tx.posted;
+    put(next).then(function () { say(t("money.ruleStopped", "The rule is stopped."), "good"); render(); });
   }
 
   function postTransaction(e) {
@@ -7993,6 +8183,11 @@ function palette(opts) {
     });
     $("tx-form").addEventListener("submit", postTransaction);
     $("money-body").addEventListener("click", editTx);
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("#post-due")) { postDue(); return; }
+      var stop = e.target.closest("[data-stop-rule]");
+      if (stop) stopRule(stop.getAttribute("data-stop-rule"));
+    });
     $("money-body").addEventListener("click", function (e) {
       var add = e.target.closest("#budget-add");
       var change = e.target.closest("[data-budget]");

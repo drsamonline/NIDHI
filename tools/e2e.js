@@ -722,6 +722,49 @@ srv.listen(0,async()=>{
   await p.click('#e-cancel');
   await new Promise(r=>setTimeout(r,300));
 
+  // ---- R32b: a recurring rule posts only what is due, and only once ----
+  await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
+  await new Promise(r=>setTimeout(r,400));
+  const txCountBefore = await p.evaluate(()=>window.__nidhi.state.records.filter(r=>r.tx && !r.tx.repeat).length);
+  await p.evaluate(()=>{
+    const two = new Date(); two.setMonth(two.getMonth() - 2);
+    const day = two.toISOString().slice(0, 10);
+    const rec = window.Nidhi.newRecord({ title: 'Rent', folder: 'finance' }, { id: 'rule-e2e' });
+    rec.tx = { amount: 2000000, from: 'bank', to: 'expense', date: day, note: 'Rent',
+               repeat: 'monthly', anchor: day, posted: 0 };
+    return window.__nidhi.put(rec);
+  });
+  await new Promise(r=>setTimeout(r,800));
+  await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
+  await new Promise(r=>setTimeout(r,500));
+
+  const recPanel = await p.evaluate(()=>{
+    const host=document.getElementById('recurring');
+    return { text: host.textContent, due: !!document.getElementById('post-due') };
+  });
+  ok('a rule appears in the money view', /Rent/.test(recPanel.text), recPanel.text.slice(0,80));
+  ok('it says what is due', /3 due|due now/.test(recPanel.text), recPanel.text.slice(0,80));
+  ok('and offers to post them', recPanel.due);
+
+  await p.evaluate(()=>document.getElementById('post-due').click());
+  await new Promise(r=>setTimeout(r,1500));
+  const afterPost = await p.evaluate(()=>({
+    txs: window.__nidhi.state.records.filter(r=>r.tx && !r.tx.repeat).length,
+    posted: (window.__nidhi.state.records.find(r=>r.tx && r.tx.repeat) || { tx: {} }).tx.posted
+  }));
+  ok('posting writes one transaction per missed period', afterPost.txs === txCountBefore + 3,
+     txCountBefore + ' -> ' + afterPost.txs);
+  ok('and the rule remembers how many', afterPost.posted === 3, 'posted=' + afterPost.posted);
+
+  await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
+  await new Promise(r=>setTimeout(r,500));
+  const afterPanel = await p.evaluate(()=>({
+    text: document.getElementById('recurring').textContent,
+    due: !!document.getElementById('post-due')
+  }));
+  ok('nothing is due twice', !afterPanel.due, afterPanel.text.slice(0,80));
+  ok('and the next date is shown', /next due/.test(afterPanel.text), afterPanel.text.slice(0,80));
+
   // ---- R33: a bank statement, read and imported once ----
   await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
   await new Promise(r=>setTimeout(r,400));

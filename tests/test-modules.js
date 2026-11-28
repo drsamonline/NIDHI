@@ -283,6 +283,57 @@ const DAY = 86400000;
     [{ tags: ["groceries"], tx: { amount: 5000, from: "bank", to: "cash", date: "2026-11-01" } }], { groceries: 1000 }, "2026-11")[0].spent, 0);
 }
 
+/* L11 — a repeat rule keeps its day of the month */
+{
+  eq("L11 a month later", L.addPeriod("2026-11-05", "monthly"), "2026-12-05");
+  eq("L11 three months later", L.addPeriod("2026-11-05", "monthly", 3), "2027-02-05");
+  eq("L11 a week later", L.addPeriod("2026-11-05", "weekly"), "2026-11-12");
+  eq("L11 a year later", L.addPeriod("2026-11-05", "yearly"), "2027-11-05");
+
+  /* the calendar is the whole problem */
+  eq("L11 the 31st clamps to February", L.addPeriod("2026-01-31", "monthly"), "2026-02-28");
+  eq("L11 and returns to the 31st in March", L.addPeriod("2026-01-31", "monthly", 2), "2026-03-31");
+  eq("L11 a leap February keeps the 29th", L.addPeriod("2028-01-31", "monthly"), "2028-02-29");
+  eq("L11 the 30th clamps to a 30-day month", L.addPeriod("2026-03-31", "monthly"), "2026-04-30");
+  eq("L11 a year from 29 February", L.addPeriod("2028-02-29", "yearly"), "2029-02-28");
+  eq("L11 an unknown period is refused", L.addPeriod("2026-11-05", "daily"), null);
+  eq("L11 a bad date is refused", L.addPeriod("nope", "monthly"), null);
+}
+
+/* L12 — what is due, and nothing posted twice */
+{
+  const rule = (extra) => ({ id: "r-1", title: "Rent", tx: Object.assign({
+    amount: 2000000, from: "bank", to: "expense", date: "2026-01-31", repeat: "monthly",
+    anchor: "2026-01-31", posted: 0
+  }, extra || {}) });
+
+  const jan = L.dueInstances([rule()], "2026-01-31");
+  eq("L12 one is due on its first date", jan.map(d => d.date), ["2026-01-31"]);
+
+  const none = L.dueInstances([rule()], "2026-01-30");
+  eq("L12 nothing is due before it", none.length, 0);
+
+  const missed = L.dueInstances([rule()], "2026-04-15");
+  eq("L12 every missed month is listed", missed.map(d => d.date), ["2026-01-31", "2026-02-28", "2026-03-31"]);
+  eq("L12 and each knows its index", missed.map(d => d.index), [0, 1, 2]);
+
+  const caughtUp = L.dueInstances([rule({ posted: 3 })], "2026-04-15");
+  eq("L12 once posted they are not due again", caughtUp.length, 0);
+  const nextOne = L.dueInstances([rule({ posted: 3 })], "2026-04-30");
+  eq("L12 the next one is due on the 30th", nextOne.map(d => d.date), ["2026-04-30"]);
+
+  const capped = L.dueInstances([rule()], "2030-01-01", { max: 5 });
+  eq("L12 the number posted at once is capped", capped.length, 5);
+
+  const off = L.dueInstances([{ id: "x", deleted: true, tx: { repeat: "monthly", anchor: "2026-01-01" } }], "2026-06-01");
+  eq("L12 a deleted rule is not posted", off.length, 0);
+  const plain = L.dueInstances([{ id: "y", tx: { amount: 100, from: "bank", to: "expense", date: "2026-01-01" } }], "2026-06-01");
+  eq("L12 a one-off transaction is not a rule", plain.length, 0);
+
+  const two = L.dueInstances([rule(), rule({ anchor: "2026-01-05", posted: 0 })], "2026-02-01");
+  eq("L12 rules come back in date order", two.map(d => d.date), ["2026-01-05", "2026-01-31"]);
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi modules — " + (pass + fail) + " checks");

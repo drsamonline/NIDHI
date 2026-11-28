@@ -69,6 +69,8 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| A repeat rule keeps its day of the month across February | `L11` |
+| Only unposted instances are due, and posting advances the rule | `L12` |
 | A statement is read in the shapes Indian banks export, and unreadable rows are counted not guessed | `Q05`, `Q06` |
 | Importing the same statement twice adds nothing | `Q07` |
 | A date is never silently swapped between day and month | `Q02` |
@@ -152,6 +154,7 @@ workflow is still a claim worth naming:
 - a budget set, shown with what is left, and turning over when spending passes it
 - a statement previewed (writing nothing), imported, and imported again to find
   every row already there
+- a recurring rule posting three missed months, then nothing, with the next date shown
 
 ## What is not claimed
 

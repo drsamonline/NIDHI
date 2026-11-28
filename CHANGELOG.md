@@ -5,6 +5,18 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.22.0] — 2026-11-29
+
+### Added
+- **Recurring transactions.** Post with a repeat — weekly, monthly, quarterly or
+  yearly — and it becomes a rule. The money view lists each rule with what is due
+  and posts one transaction per missed period, then advances. Nothing is posted
+  automatically: a vault that writes to itself while you are not looking is a
+  different kind of app.
+- The 31st stays the 31st. A rent due on 31 January falls on 28 February and returns
+  to 31 March, because each instance is computed from the rule's anchor rather than
+  from the previous date.
+
 ## [0.21.0] — 2026-11-29
 
 ### Added

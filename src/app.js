@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.21.0";
-  var BUILT = "2026-11-29T05:30:00Z";
+  var BUILD = "0.22.0";
+  var BUILT = "2026-11-29T06:40:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -918,6 +918,8 @@
       }
       html += "<p><button class='linkish' id='budget-add'>" + esc(t("money.addBudget", "Set a budget")) + "</button></p>";
 
+      drawRecurring();
+
       if (spend.length) {
         html += "<h3>" + esc(t("money.spendByAccount", "Spend by account")) + "</h3><table><thead><tr><th>" +
           esc(t("money.account", "Account")) + "</th><th class='num'>" + esc(t("money.total", "Total")) + "</th></tr></thead><tbody>" +
@@ -1128,6 +1130,90 @@
       offerUndo("tx", function () { return put(rec); });
       render();
     });
+  }
+
+  /* ---------- recurring ----------
+     A rule is a template, not a transaction: it carries the repeat and the anchor,
+     and posting writes an ordinary record for each instance that is due. Nothing
+     is posted automatically — a vault that writes to itself while you are not
+     looking is a different kind of app. */
+  function drawRecurring() {
+    var host = $("recurring");
+    if (!host) return;
+    var today = new Date().toISOString().slice(0, 10);
+    var due = Lg.dueInstances(state.records, today);
+    var rules = state.records.filter(function (r) { return r.tx && r.tx.repeat && !r.deleted && !r.purged; });
+    if (!rules.length) { host.innerHTML = ""; return; }
+
+    /* named one by one rather than built from a prefix, so the i18n checker can
+       see every string that is actually used */
+    var every = {
+      weekly: t("money.everyweekly", "every week"),
+      monthly: t("money.everymonthly", "every month"),
+      quarterly: t("money.everyquarterly", "every quarter"),
+      yearly: t("money.everyyearly", "every year")
+    };
+    host.innerHTML = "<h3>" + esc(t("money.recurring", "Recurring")) + "</h3>" +
+      rules.map(function (r) {
+        var next = Lg.addPeriod(r.tx.anchor || r.tx.date, r.tx.repeat, Number(r.tx.posted) || 0);
+        var mine = due.filter(function (d) { return d.template.id === r.id; }).length;
+        return "<div class='rule'><div class='bhead'><span class='btag'>" + esc(r.title || "—") + "</span>" +
+          "<span class='bnum'>₹" + Lg.rupees(r.tx.amount) + " · " + esc(every[r.tx.repeat] || r.tx.repeat) + "</span>" +
+          "<button class='linkish' data-stop-rule='" + esc(r.id) + "'>" + esc(t("money.stopRule", "Stop")) + "</button></div>" +
+          "<div class='bfoot mut'>" + (mine
+            ? esc(tf("money.dueNow", { n: mine }))
+            : esc(tf("money.nextDue", { date: next || "—" }))) + "</div></div>";
+      }).join("") +
+      (due.length ? "<p><button class='primary' id='post-due'>" + esc(tf("money.postDue", { n: due.length })) + "</button></p>" : "");
+  }
+
+  function postDue() {
+    var today = new Date().toISOString().slice(0, 10);
+    var due = Lg.dueInstances(state.records, today);
+    if (!due.length) return;
+    var now = new Date().toISOString().replace(/\D/g, "");
+    var made = [], touched = {};
+
+    due.forEach(function (d, i) {
+      var t = d.template;
+      var rec = N.newRecord({
+        title: (t.title || "Recurring") + " — " + d.date,
+        folder: t.folder || "finance",
+        tags: (t.tags || []).slice(),
+        body: ""
+      }, { id: "rec-" + now + "-" + i });
+      rec.tx = {
+        amount: t.tx.amount, from: t.tx.from, to: t.tx.to,
+        date: d.date, note: t.tx.note || t.title || ""
+      };
+      made.push(rec);
+      touched[t.id] = (touched[t.id] || 0) + 1;
+    });
+
+    Promise.all(made.map(put)).then(function () {
+      /* advance each rule by the number of instances written */
+      return Promise.all(Object.keys(touched).map(function (id) {
+        var t = state.records.filter(function (r) { return r.id === id; })[0];
+        if (!t) return null;
+        var next = Object.assign({}, t, { tx: Object.assign({}, t.tx, {
+          posted: (Number(t.tx.posted) || 0) + touched[id]
+        }) });
+        return put(next);
+      }));
+    }).then(function () {
+      say(tf("money.postedDue", { n: made.length }), "good");
+      render();
+    });
+  }
+
+  function stopRule(id) {
+    var t = state.records.filter(function (r) { return r.id === id; })[0];
+    if (!t || !confirm(tf("money.stopConfirm", { title: t.title || "" }))) return;
+    var next = Object.assign({}, t, { tx: Object.assign({}, t.tx) });
+    delete next.tx.repeat;
+    delete next.tx.anchor;
+    delete next.tx.posted;
+    put(next).then(function () { say(t("money.ruleStopped", "The rule is stopped."), "good"); render(); });
   }
 
   function postTransaction(e) {
@@ -2065,6 +2151,11 @@
     });
     $("tx-form").addEventListener("submit", postTransaction);
     $("money-body").addEventListener("click", editTx);
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("#post-due")) { postDue(); return; }
+      var stop = e.target.closest("[data-stop-rule]");
+      if (stop) stopRule(stop.getAttribute("data-stop-rule"));
+    });
     $("money-body").addEventListener("click", function (e) {
       var add = e.target.closest("#budget-add");
       var change = e.target.closest("[data-budget]");
