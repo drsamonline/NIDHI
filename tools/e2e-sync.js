@@ -1,5 +1,5 @@
 const http=require('http'),fs=require('fs'),path=require('path'),puppeteer=require('puppeteer-core');
-const {createHost}=require('/scratch/work/nidhi/kits/lan-host.js');
+const {createHost}=require('../kits/lan-host.js');
 const root=path.resolve(__dirname,'..');
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
 const srv=http.createServer((req,res)=>{const u=decodeURIComponent(req.url.split('?')[0]);
