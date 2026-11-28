@@ -1,5 +1,5 @@
-const http=require('http'),fs=require('fs'),path=require('path'),puppeteer=require('puppeteer-core');
-const root=require("path").resolve(__dirname,"..");
+const http=require('http'),fs=require('fs'),path=require('path'),os=require('os'),puppeteer=require('puppeteer-core');
+const root=path.resolve(__dirname,'..');
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'};
 const srv=http.createServer((req,res)=>{
   const u=decodeURIComponent(req.url.split('?')[0]);
@@ -29,18 +29,18 @@ srv.listen(0,async()=>{
     await p.click('#e-save');
     await new Promise(r=>setTimeout(r,250));
   }
-  await make('Glucose log — November','Fasting 96, post-meal 128. Note the walk after dinner helped.','health','sugar, log');
+  await make('Glucose log — November','Fasting 96, post-meal 128. Note the walk after dinner helped.','health','sugar');
   await make('Reading list','[[Glucose log — November]] is the template for how I want these kept.','learning','books');
-  await make('Household budget','Transport up ₹400 this month. See [[Reading list]] for the method.','finance','money');
+  await make('Household budget','Transport up 400 this month. See [[Reading list]] for the method.','finance','money');
 
   ok('three records created', (await p.$$('#list .card')).length===3);
   ok('folder chips render', (await p.$$('#folders .chip')).length===7);
 
   // search
-  await p.click('#q'); await p.type('#q','glucose');
+  await p.type('#q','glucose');
   await new Promise(r=>setTimeout(r,250));
   ok('search matches the two records that mention glucose', (await p.$$('#list .card')).length===2);
-  await p.evaluate(()=>{document.getElementById('q').value='';document.getElementById('q').dispatchEvent(new Event('input'));});
+  await p.evaluate(()=>{const q=document.getElementById('q');q.value='';q.dispatchEvent(new Event('input'));});
   await new Promise(r=>setTimeout(r,200));
 
   // folder filter
@@ -54,10 +54,6 @@ srv.listen(0,async()=>{
   await p.evaluate(()=>{ [...document.querySelectorAll('#list .card')]
     .find(c=>c.querySelector('h3').textContent.trim().startsWith('Reading list')).click(); });
   await p.waitForSelector('#editor:not([hidden])');
-  const dbg=await p.evaluate(()=>({title:document.getElementById('e-title').value,
-      links:document.getElementById('e-links').textContent,
-      cards:[...document.querySelectorAll('#list .card')].map(c=>c.getAttribute('data-id'))}));
-  console.log('DEBUG', JSON.stringify(dbg));
   const links=await p.$eval('#e-links',e=>e.textContent);
   ok('links out resolve', /Glucose log/.test(links));
   ok('editor filled title', (await p.$eval('#e-title',e=>e.value)).startsWith('Reading list'));
@@ -65,12 +61,76 @@ srv.listen(0,async()=>{
   await p.click('#e-cancel');
   await new Promise(r=>setTimeout(r,200));
 
-  // persistence across reload
+  // ---- M2: filing suggestions ----
+  await p.click('#new');
+  await p.waitForSelector('#editor:not([hidden])');
+  await p.type('#e-title','Fasting sugar readings');
+  await p.type('#e-body','fasting sugar 102, post meal 140 after the dinner walk');
+  await p.click('#e-suggest-btn');
+  await new Promise(r=>setTimeout(r,300));
+  const sugg=await p.evaluate(()=>{
+    const h=document.getElementById('e-suggest');
+    return {hidden:h.hidden, text:h.textContent,
+      folderBtn:!!h.querySelector('button[data-folder]'),
+      folderVal:h.querySelector('button[data-folder]')?h.querySelector('button[data-folder]').getAttribute('data-folder'):null,
+      tags:[...h.querySelectorAll('button[data-tag]')].map(b=>b.getAttribute('data-tag'))};
+  });
+  ok('suggest panel opens', !sugg.hidden);
+  ok('suggest offers a folder', sugg.folderBtn, JSON.stringify(sugg).slice(0,140));
+  ok('suggest picks health for a glucose draft', sugg.folderVal==='health', 'got '+sugg.folderVal);
+  ok('suggest offers the existing sugar tag', sugg.tags.includes('sugar'), JSON.stringify(sugg.tags));
+  ok('suggest explains itself', /because of|Suggested/.test(sugg.text));
+  // apply it
+  await p.evaluate(()=>document.querySelector('#e-suggest button[data-folder]').click());
+  await new Promise(r=>setTimeout(r,150));
+  ok('applying a folder sets the select', (await p.$eval('#e-folder',e=>e.value))==='health');
+  await p.evaluate(()=>{const b=document.querySelector('#e-suggest button[data-tag]'); if(b) b.click();});
+  await new Promise(r=>setTimeout(r,150));
+  ok('applying a tag fills the tag field', /sugar/.test(await p.$eval('#e-tags',e=>e.value)));
+  await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-suggest.png'});
+  await p.click('#e-cancel');
+  await new Promise(r=>setTimeout(r,200));
+
+  // persistence
   await p.reload({waitUntil:'networkidle0'});
   await new Promise(r=>setTimeout(r,700));
   ok('records survive reload', (await p.$$('#list .card')).length===3);
 
-  await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-desktop.png'});
+  // ---- M4: import with a conflict ----
+  const ids=await p.evaluate(()=>window.__nidhi.state.records.map(r=>({id:r.id,title:r.title,updated:r.updated})));
+  const target=ids.find(r=>r.title.startsWith('Glucose'));
+  const payload={format:'nidhi/records',version:1,records:[
+    {id:target.id,title:'Glucose log — November',body:'Fasting 96, post-meal 128. FROM THE OTHER DEVICE.',folder:'health',tags:['sugar','walk'],created:'2026-11-01T00:00:00.000Z',updated:'2026-12-01T00:00:00.000Z'},
+    {id:'r-imported-1',title:'Imported note',body:'came from the other device',folder:'notes',tags:['sync'],created:'2026-11-20T00:00:00.000Z',updated:'2026-11-20T00:00:00.000Z'}
+  ]};
+  const tmp=path.join(os.tmpdir(),'nidhi-import-'+Date.now()+'.json');
+  fs.writeFileSync(tmp,JSON.stringify(payload,null,2));
+  const input=await p.$('#import');
+  await input.uploadFile(tmp);
+  await new Promise(r=>setTimeout(r,900));
+  const rev=await p.evaluate(()=>({
+    hidden:document.getElementById('review').hidden,
+    count:document.querySelectorAll('#review .conflict').length,
+    title:document.getElementById('review-title').textContent,
+    fields:document.querySelector('#review .fields')?document.querySelector('#review .fields').textContent:''
+  }));
+  ok('review panel opens on a conflict', !rev.hidden, JSON.stringify(rev));
+  ok('exactly one conflict listed', rev.count===1, 'count '+rev.count);
+  ok('conflict names the differing field', /body/.test(rev.fields), rev.fields);
+  ok('imported record was added', (await p.$$('#list .card')).length===4);
+  await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-conflict.png'});
+  // merge it
+  await p.evaluate(()=>document.querySelector('#review button[data-act="merge"]').click());
+  await new Promise(r=>setTimeout(r,500));
+  const after=await p.evaluate(()=>({
+    hidden:document.getElementById('review').hidden,
+    body:(window.__nidhi.state.records.find(r=>r.id===''+document.querySelector('#list .card')?.dataset?.id)||{}).body||'',
+    rec:(window.__nidhi.state.records.find(r=>r.title==='Glucose log — November')||{}),
+  }));
+  ok('review closes after merging', after.hidden);
+  ok('merge took the newer body', /FROM THE OTHER DEVICE/.test(after.rec.body||''), (after.rec.body||'').slice(0,60));
+  ok('merge unioned the tags', (after.rec.tags||[]).includes('walk') && (after.rec.tags||[]).includes('sugar'), JSON.stringify(after.rec.tags));
+
   await p.setViewport({width:360,height:800});
   await new Promise(r=>setTimeout(r,400));
   await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-mobile.png'});
@@ -78,7 +138,7 @@ srv.listen(0,async()=>{
   ok('no page errors', errs.length===0, errs.join(' | '));
 
   const fail=results.filter(r=>!r.ok);
-  results.forEach(r=>console.log((r.ok?'PASS ':'FAIL ')+r.n+(r.d?' — '+r.d:'')));
+  results.forEach(r=>console.log((r.ok?'PASS ':'FAIL ')+r.n+(r.ok?'':' — '+r.d)));
   console.log(`\n${results.length-fail.length}/${results.length} passed`);
   await b.close(); srv.close();
   process.exit(fail.length?1:0);

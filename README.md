@@ -23,12 +23,16 @@ the body; the editor shows what resolves and what is missing.
 - **Links** — `[[Another record]]` in the body; backlinks are computed both ways
   and a link to a record that does not exist is shown as missing rather than
   dropped.
+- **Filing suggestions** — press Suggest in the editor and it proposes a folder
+  and tags from the records you already have (tf-idf and cosine, via ml-kit).
+  It shows what it compared you against, and it never files anything itself.
 - **Search** — ranked, as you type, over titles, text and tags (search-kit).
 - **Folders** — inbox, notes, learning, finance, health, relationships.
 - **Sealing** — seal a record with a passphrase; the plaintext is removed from the
   device and only the ciphertext is stored (crypto-kit, AES-256-GCM).
-- **Export and import** — one JSON file. An import never silently overwrites: a
-  newer record replaces, an older one is kept beside it as a copy.
+- **Export and import** — one JSON file. An import sorts what arrives into new,
+  identical and conflicting, then asks about each conflict: merge, keep mine or
+  take theirs. Nothing is overwritten without a click.
 - **Deletion** — a deleted record leaves a tombstone, so a future sync can carry
   the deletion instead of resurrecting the record.
 - **Language** — English, Hindi, Gujarati (web-kit).
@@ -42,8 +46,10 @@ the body; the editor shows what resolves and what is missing.
 Named here rather than in a roadmap, because a list of what is missing is more
 useful than a list of what is planned.
 
-- **No sync.** `lan-kit` is not wired in. The merge rules are written and tested;
-  there is no transport, so two devices do not talk.
+- **No transport sync.** Two devices reconcile by exporting on one and importing
+  on the other — a file over USB, Syncthing or email. `lan-kit` is vendored in the
+  fleet but not wired here: it needs a host process, which would break the
+  one-file, no-server promise.
 - **No CRDT.** There is no conflict-free merge anywhere in this repository.
 - **No OCR.** A receipt image can be attached; the amount is typed.
 - **No post-quantum cryptography.** No Kyber, no ML-KEM. `crypto-kit` is
@@ -63,12 +69,14 @@ it. Every kit below is vendored in `kits/`, unmodified.
 | [web-kit](https://github.com/drsamonline/web-kit) | storage (IndexedDB + localStorage), theme, English/Hindi/Gujarati |
 | [search-kit](https://github.com/drsamonline/search-kit) | inverted index, prefix and fuzzy matching, tf-idf ranking |
 | [crypto-kit](https://github.com/drsamonline/crypto-kit) | AES-256-GCM, PBKDF2, sealed envelope |
+| [ml-kit](https://github.com/drsamonline/ml-kit) | tf-idf and cosine for the filing suggestions |
 
 ## Checks
 
 ```bash
 ./tools/run-tests.sh        # every check, and writes AUDIT_REPORT.md
 node tests/test-nidhi.js    # the record model alone
+node tests/test-suggest.js  # filing suggestions alone
 python3 tools/build.py      # dist/index.html, everything inlined
 python3 tools/verify.py write && python3 tools/verify.py check
 python3 tools/snapshot.py
@@ -83,6 +91,7 @@ each claim rests on is in [`CLAIMS.md`](CLAIMS.md).
 index.html            the app, loading kits/ and src/ separately (readable)
 dist/index.html       the same app with everything inlined (one file)
 src/nidhi.js          the record model: pure, DOM-free, testable in Node
+src/suggest.js        filing suggestions: pure, DOM-free, testable in Node
 src/app.js            the views and the wiring
 src/app.css           layout, on web-kit's design tokens
 kits/                 vendored kits, unmodified, with their licences

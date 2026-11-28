@@ -107,3 +107,22 @@ footer.foot {
   .brand { font-size: .95rem; }
   #q { flex-basis: 100%; }
 }
+
+/* filing suggestions */
+#e-suggest { margin: 0 0 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--bg1); font-size: .82rem; }
+#e-suggest .line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+#e-suggest .lead { color: var(--ink-soft); }
+button.sugg { font-size: .78rem; padding: 3px 9px; border-radius: 999px; background: var(--surface); }
+button.sugg:hover { border-color: var(--accent); color: var(--accent); }
+#e-suggest .why { color: var(--faint); }
+
+/* conflict review */
+#review { border: 1px solid var(--gold); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 16px; background: color-mix(in srgb, var(--gold) 8%, var(--surface)); }
+#review h2 { font-size: var(--step-1); margin: 0 0 4px; }
+#review-note { font-size: .82rem; margin: 0 0 10px; }
+.conflict { border-top: 1px solid var(--line); padding: 10px 0; }
+.conflict:first-child { border-top: 0; }
+.conflict h3 { font-size: .95rem; margin: 0 0 3px; }
+.conflict .fields { font-size: .78rem; color: var(--ink-soft); margin-bottom: 7px; }
+.conflict .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.conflict button { font-size: .78rem; padding: 5px 10px; }

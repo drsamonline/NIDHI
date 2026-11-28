@@ -165,6 +165,45 @@ const FIXED = () => new Date("2026-11-28T06:00:00.000Z");
   eq("T13 stats ignore it", N.stats([a, gone]).count, 1);
 }
 
+/* T14 — reconcile sorts an import into new, identical, conflicting and broken */
+{
+  const local = [
+    N.newRecord({ title: "Same", body: "unchanged" }, { id: "r-1", clock: FIXED }),
+    N.newRecord({ title: "Edited", body: "v1" }, { id: "r-2", clock: FIXED })
+  ];
+  const incoming = [
+    { ...local[0] },
+    { ...local[1], body: "v2", updated: "2026-11-29T00:00:00.000Z" },
+    N.newRecord({ title: "Brand new" }, { id: "r-3", clock: FIXED }),
+    { id: "r-4", title: "", folder: "inbox", tags: [] }
+  ];
+  const r = N.reconcile(incoming, local);
+  eq("T14 identical spotted", r.identical, ["r-1"]);
+  eq("T14 fresh spotted", r.fresh.map(x => x.id), ["r-3"]);
+  eq("T14 conflict spotted", r.conflicts.map(c => c.local.id), ["r-2"]);
+  eq("T14 conflicting field named", r.conflicts[0].fields, ["body"]);
+  eq("T14 merged takes the newer body", r.conflicts[0].merged.body, "v2");
+  eq("T14 invalid rejected", r.invalid.map(x => x.id), ["r-4"]);
+}
+
+/* T15 — reconcile never applies anything by itself */
+{
+  const local = [N.newRecord({ title: "Keep", body: "mine" }, { id: "r-1", clock: FIXED })];
+  const incoming = [{ ...local[0], body: "theirs", updated: "2026-11-30T00:00:00.000Z" }];
+  const before = JSON.stringify(local);
+  N.reconcile(incoming, local);
+  eq("T15 the input is untouched", JSON.stringify(local), before);
+}
+
+/* T16 — a deletion travels as a conflict, not as a silent removal */
+{
+  const local = [N.newRecord({ title: "Doomed", body: "x" }, { id: "r-1", clock: FIXED })];
+  const remote = { ...N.remove(local[0], () => new Date("2026-11-29T00:00:00.000Z")) };
+  const r = N.reconcile([remote], local);
+  eq("T16 one conflict", r.conflicts.length, 1);
+  ok("T16 deletion named as a field", r.conflicts[0].fields.indexOf("deleted") !== -1, JSON.stringify(r.conflicts[0].fields));
+}
+
 /* report */
 console.log("nidhi record model — " + (pass + fail) + " checks");
 if (fail) {

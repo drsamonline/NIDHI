@@ -7,7 +7,7 @@
 <meta name="description" content="A private record vault. Offline, no account, no telemetry. Your records stay on this device.">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="kits/design.css">
-<link rel="stylesheet" href="src/app.css?v=0.1.0">
+<link rel="stylesheet" href="src/app.css?v=0.2.0">
 </head>
 <body>
 <div class="wrap">
@@ -32,6 +32,12 @@
   </header>
 
   <nav id="folders" aria-label="Folders"></nav>
+
+  <section id="review" hidden aria-label="Conflicts to resolve">
+    <h2 id="review-title">Conflicts</h2>
+    <p class="mut" id="review-note"></p>
+    <div id="review-body"></div>
+  </section>
 
   <main id="list" aria-live="polite"></main>
 
@@ -62,9 +68,11 @@
       <textarea id="e-body" placeholder="Write. Link another record with [[Its title]]."></textarea>
     </div>
     <div id="e-links"></div>
+    <div id="e-suggest" hidden></div>
     <div class="actions">
       <button id="e-save" class="primary">Save</button>
       <button id="e-cancel">Close</button>
+      <button id="e-suggest-btn">Suggest</button>
       <button id="e-seal">Seal</button>
       <button id="e-del" class="danger" hidden>Delete</button>
       <span class="spacer"></span>
@@ -80,8 +88,10 @@
 <script src="kits/web-kit.js?v=1.1.0"></script>
 <script src="kits/search-kit.js?v=1.0.0"></script>
 <script src="kits/crypto-kit.js?v=1.0.0"></script>
-<script src="src/nidhi.js?v=0.1.0"></script>
-<script src="src/app.js?v=0.1.0"></script>
+<script src="kits/ml-kit.js?v=0.1.0"></script>
+<script src="src/nidhi.js?v=0.2.0"></script>
+<script src="src/suggest.js?v=0.2.0"></script>
+<script src="src/app.js?v=0.2.0"></script>
 <script>
   /* the Import button opens the hidden file input; kept out of app.js so the
      button and the input can never drift apart */

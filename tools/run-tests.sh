@@ -41,11 +41,12 @@ echo "nidhi — checks"
 echo
 
 # 1. syntax
-run "js syntax (src)"        bash -c 'node --check src/nidhi.js && node --check src/app.js'
+run "js syntax (src)"        bash -c 'node --check src/nidhi.js && node --check src/app.js && node --check src/suggest.js'
 run "python syntax (tools)"  bash -c 'python3 -m py_compile tools/verify.py tools/snapshot.py tools/build.py && echo compiled'
 
-# 2. the model
+# 2. the model and the suggester
 run "record model tests"     node tests/test-nidhi.js
+run "filing suggestion tests" node tests/test-suggest.js
 
 # 3. the single-file build
 run "single-file build"      python3 tools/build.py --out dist/index.html
@@ -92,6 +93,7 @@ if [ -f CLAIMS.md ]; then
   UNKNOWN="$(grep -oE '`[A-Z][0-9]{2}`' CLAIMS.md | tr -d '`' | sort -u | while read -r id; do
       case "$id" in
         M*) ;;                                   # model checks, run above
+        G*) ;;                                   # filing suggestions, run above
         I*) ;;                                   # integrity, run above
         B*) ;;                                   # build, run above
         S*) ;;                                   # snapshot, run above

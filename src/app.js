@@ -9,12 +9,12 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.1.0";
-  var BUILT = "2026-11-28T06:15:00Z";
+  var BUILD = "0.2.0";
+  var BUILT = "2026-11-28T06:35:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
-  var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit;
+  var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -24,7 +24,7 @@
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }
 
-  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en" };
+  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [] };
 
   var $ = function (id) { return document.getElementById(id); };
   function say(msg, kind) {
@@ -162,6 +162,8 @@
     $("e-body").disabled = !!state.editing.sealed;
     $("e-seal").textContent = state.editing.sealed ? "Unseal" : "Seal";
     $("e-del").hidden = !state.records.some(function (r) { return r.id === state.editing.id; });
+    $("e-suggest").hidden = true;
+    $("e-suggest").innerHTML = "";
     $("editor").hidden = false;
     $("list").hidden = true;
     $("e-title").focus();
@@ -198,6 +200,50 @@
       out += (out ? "<br>" : "") + "<b>Linked from</b> " + names.join(" ");
     }
     host.innerHTML = out || '<span class="mut">Type [[Another record]] to link.</span>';
+  }
+
+  /* ---------- filing suggestions ---------- */
+  function runSuggest() {
+    var rec = state.editing;
+    if (!rec) return;
+    var host = $("e-suggest");
+    if (!Sg) { host.hidden = false; host.innerHTML = '<span class="why">The suggester did not load.</span>'; return; }
+    var res;
+    try {
+      res = Sg.suggest({ title: $("e-title").value, body: $("e-body").value, tags: $("e-tags").value }, state.records);
+    } catch (e) {
+      host.hidden = false; host.innerHTML = '<span class="why">Could not suggest: ' + esc(e.message) + "</span>"; return;
+    }
+    host.hidden = false;
+    if (!res.canSuggest) {
+      host.innerHTML = '<b>No suggestion.</b> <span class="why">' + esc(res.reason) + "</span>";
+      return;
+    }
+    var html = "<b>Suggested</b>";
+    html += '<div class="line"><span class="lead">folder</span><button class="sugg" data-folder="' + esc(res.folder) + '">' +
+      esc(res.folder) + (res.folderConfidence ? " \u00b7 " + Math.round(res.folderConfidence * 100) + "%" : "") + "</button></div>";
+    if (res.tags.length) {
+      html += '<div class="line"><span class="lead">tags</span>' + res.tags.map(function (g) {
+        return '<button class="sugg" data-tag="' + esc(g) + '">#' + esc(g) + "</button>";
+      }).join("") + "</div>";
+    }
+    if (res.basis.length) {
+      html += '<div class="line"><span class="why">because of ' + res.basis.map(function (b) {
+        return esc(b.title) + " (" + esc(b.folder) + ")";
+      }).join(", ") + "</span></div>";
+    }
+    if (res.reason && res.folder === "inbox") html += '<div class="line"><span class="why">' + esc(res.reason) + "</span></div>";
+    host.innerHTML = html;
+  }
+
+  function applySuggestionFolder(f) {
+    $("e-folder").value = f;
+    say("Folder set to " + f + ". Save to keep it.", "good");
+  }
+  function applySuggestionTag(g) {
+    var cur = N.cleanTags($("e-tags").value);
+    if (cur.indexOf(g) === -1) cur.push(g);
+    $("e-tags").value = cur.join(", ");
   }
 
   function saveEditor() {
@@ -268,19 +314,68 @@
   function doImport(file) {
     var fr = new FileReader();
     fr.onload = function () {
-      var res;
-      try { res = N.importJSON(String(fr.result), state.records); }
+      var read;
+      try { read = N.parseExport(String(fr.result)); }
       catch (e) { say("Could not read that file: " + e.message, "bad"); return; }
-      if (!res.ok) { say("Import refused: " + res.error, "bad"); return; }
-      var all = res.added.concat(res.replaced);
-      Promise.all(all.map(put)).then(function () {
+      if (!read.ok) { say("Import refused: " + read.error, "bad"); return; }
+
+      var res = N.reconcile(read.records, state.records);
+      state.conflicts = res.conflicts.slice();
+
+      var work = res.fresh.map(put);
+      Promise.all(work).then(function () {
         render();
-        say("Imported: " + res.added.length + " added, " + res.replaced.length + " replaced, " +
-          res.kept.length + " skipped.", res.kept.length ? "" : "good");
+        if (res.conflicts.length) {
+          drawConflicts();
+          say("Imported " + res.fresh.length + " new. " + res.conflicts.length +
+            " record" + (res.conflicts.length === 1 ? "" : "s") + " differ \u2014 review below.", "");
+        } else {
+          say("Imported " + res.fresh.length + " new, " + res.identical.length + " already here" +
+            (res.invalid.length ? ", " + res.invalid.length + " unreadable" : "") + ".", "good");
+        }
       });
     };
     fr.onerror = function () { say("Could not open that file.", "bad"); };
     fr.readAsText(file);
+  }
+
+  /* ---------- conflict review ---------- */
+  function drawConflicts() {
+    var host = $("review");
+    var list = state.conflicts;
+    if (!list.length) { host.hidden = true; $("review-body").innerHTML = ""; return; }
+    host.hidden = false;
+    $("review-title").textContent = list.length + " record" + (list.length === 1 ? "" : "s") + " differ";
+    $("review-note").textContent = "The same record was edited in both places. Nothing has been overwritten \u2014 choose per record. Merge keeps the newer text field by field and unions the tags.";
+    $("review-body").innerHTML = list.map(function (c, i) {
+      var fields = c.fields.map(function (f) {
+        return f === "deleted" ? "deleted" : f;
+      }).join(", ");
+      return '<div class="conflict" data-i="' + i + '">' +
+        "<h3>" + esc(c.local.title || c.remote.title || "(untitled)") + "</h3>" +
+        '<div class="fields">differs in: ' + esc(fields) + " \u00b7 yours " + esc(String(c.local.updated).slice(0, 16).replace("T", " ")) +
+        " \u00b7 theirs " + esc(String(c.remote.updated).slice(0, 16).replace("T", " ")) + "</div>" +
+        '<div class="actions">' +
+        '<button data-act="merge" class="primary">Merge</button>' +
+        '<button data-act="mine">Keep mine</button>' +
+        '<button data-act="theirs">Take theirs</button>' +
+        "</div></div>";
+    }).join("");
+  }
+
+  function resolveConflict(index, how) {
+    var c = state.conflicts[index];
+    if (!c) return;
+    var next;
+    if (how === "merge") next = c.merged;
+    else if (how === "theirs") next = c.remote;
+    else next = c.local;
+    state.conflicts.splice(index, 1);
+    put(next).then(function () {
+      drawConflicts();
+      render();
+      say(how === "mine" ? "Kept your copy." : how === "theirs" ? "Took theirs." : "Merged.", "good");
+    });
   }
 
   /* ---------- events ---------- */
@@ -310,6 +405,19 @@
     $("e-cancel").addEventListener("click", function () { closeEditor(); render(); });
     $("e-del").addEventListener("click", deleteEditor);
     $("e-seal").addEventListener("click", toggleSeal);
+    $("e-suggest-btn").addEventListener("click", runSuggest);
+    $("e-suggest").addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) return;
+      if (b.hasAttribute("data-folder")) applySuggestionFolder(b.getAttribute("data-folder"));
+      if (b.hasAttribute("data-tag")) applySuggestionTag(b.getAttribute("data-tag"));
+    });
+    $("review-body").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-act]");
+      if (!b) return;
+      var wrap = e.target.closest("[data-i]");
+      resolveConflict(Number(wrap.getAttribute("data-i")), b.getAttribute("data-act"));
+    });
     $("e-body").addEventListener("input", drawBacklinks);
     $("theme").addEventListener("click", function () {
       var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";

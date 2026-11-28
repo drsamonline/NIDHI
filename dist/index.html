@@ -187,6 +187,25 @@ footer.foot {
   #q { flex-basis: 100%; }
 }
 
+/* filing suggestions */
+#e-suggest { margin: 0 0 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: var(--bg1); font-size: .82rem; }
+#e-suggest .line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+#e-suggest .lead { color: var(--ink-soft); }
+button.sugg { font-size: .78rem; padding: 3px 9px; border-radius: 999px; background: var(--surface); }
+button.sugg:hover { border-color: var(--accent); color: var(--accent); }
+#e-suggest .why { color: var(--faint); }
+
+/* conflict review */
+#review { border: 1px solid var(--gold); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 16px; background: color-mix(in srgb, var(--gold) 8%, var(--surface)); }
+#review h2 { font-size: var(--step-1); margin: 0 0 4px; }
+#review-note { font-size: .82rem; margin: 0 0 10px; }
+.conflict { border-top: 1px solid var(--line); padding: 10px 0; }
+.conflict:first-child { border-top: 0; }
+.conflict h3 { font-size: .95rem; margin: 0 0 3px; }
+.conflict .fields { font-size: .78rem; color: var(--ink-soft); margin-bottom: 7px; }
+.conflict .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.conflict button { font-size: .78rem; padding: 5px 10px; }
+
 </style>
 </head>
 <body>
@@ -212,6 +231,12 @@ footer.foot {
   </header>
 
   <nav id="folders" aria-label="Folders"></nav>
+
+  <section id="review" hidden aria-label="Conflicts to resolve">
+    <h2 id="review-title">Conflicts</h2>
+    <p class="mut" id="review-note"></p>
+    <div id="review-body"></div>
+  </section>
 
   <main id="list" aria-live="polite"></main>
 
@@ -242,9 +267,11 @@ footer.foot {
       <textarea id="e-body" placeholder="Write. Link another record with [[Its title]]."></textarea>
     </div>
     <div id="e-links"></div>
+    <div id="e-suggest" hidden></div>
     <div class="actions">
       <button id="e-save" class="primary">Save</button>
       <button id="e-cancel">Close</button>
+      <button id="e-suggest-btn">Suggest</button>
       <button id="e-seal">Seal</button>
       <button id="e-del" class="danger" hidden>Delete</button>
       <span class="spacer"></span>
@@ -1238,6 +1265,310 @@ function palette(opts) {
 
 </script>
 <script>
+/* kits/ml-kit.js */
+/* ml-kit — the classic algorithms, from scratch, for offline features. Zero dependencies.
+ *
+ * tf-idf + cosine, Naive Bayes, k-NN, k-means, PCA, ID3, linear regression, Markov
+ * chains and a grammar expander — each reimplemented in tens of lines. No model, no
+ * API key, no network, no WASM. UMD: `module.exports` in Node, `MLKit` in a browser.
+ *
+ * THE BOUNDARY: this kit is for RANKING, SIMILARITY, CLUSTERING and simple TREND.
+ * It is NOT a diagnostic or predictive engine, and nothing in it may be used to
+ * claim a clinical or medical capability. Several apps that use it are clinical;
+ * the algorithms here are generic and make no clinical claim.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.MLKit = factory();
+}(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  var ML = { version: "0.1.0" };
+
+  /* ------------------------------------------------------------------ utils */
+
+  // A seedable RNG (mulberry32): the same seed gives the same sequence, so a
+  // generated sentence or a sampled start is reproducible.
+  ML.rng = function (seed) {
+    var a = (seed >>> 0) || 0x9e3779b9;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  function words(text) { return String(text).toLowerCase().match(/[a-z0-9']+/g) || []; }
+  function euclid(a, b) {
+    var s = 0;
+    for (var i = 0; i < a.length; i++) { var d = a[i] - b[i]; s += d * d; }
+    return Math.sqrt(s);
+  }
+
+  /* ------------------------------------------------------- tf-idf + cosine */
+  // Ranked text search. search-kit uses this as its ranking.
+
+  ML.tfidf = function (docs) {
+    var n = docs.length;
+    var tfs = docs.map(function (d) {
+      var toks = words(d), m = {};
+      toks.forEach(function (t) { m[t] = (m[t] || 0) + 1; });
+      return { m: m, len: toks.length || 1 };
+    });
+    var df = {};
+    tfs.forEach(function (tf) { Object.keys(tf.m).forEach(function (t) { df[t] = (df[t] || 0) + 1; }); });
+    var idf = {};
+    Object.keys(df).forEach(function (t) { idf[t] = Math.log((1 + n) / (1 + df[t])) + 1; });
+    var vecs = tfs.map(function (tf) {
+      var v = {};
+      Object.keys(tf.m).forEach(function (t) { v[t] = (tf.m[t] / tf.len) * idf[t]; });
+      return v;
+    });
+    return { idf: idf, docs: vecs, n: n };
+  };
+
+  function cosine(a, b) {
+    var dot = 0, na = 0, nb = 0, k;
+    for (k in a) { na += a[k] * a[k]; if (b[k] !== undefined) dot += a[k] * b[k]; }
+    for (k in b) { nb += b[k] * b[k]; }
+    return (na && nb) ? dot / Math.sqrt(na * nb) : 0;
+  }
+
+  // Query the index; returns [{i, score}] best first, dropping zero-score docs.
+  ML.search = function (index, query, k) {
+    var qt = words(query), qm = {}, len = qt.length || 1;
+    qt.forEach(function (t) { qm[t] = (qm[t] || 0) + 1; });
+    var qv = {};
+    Object.keys(qm).forEach(function (t) { if (index.idf[t] !== undefined) qv[t] = (qm[t] / len) * index.idf[t]; });
+    var scored = index.docs.map(function (v, i) { return { i: i, score: cosine(qv, v) }; });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    return scored.slice(0, k || index.docs.length).filter(function (s) { return s.score > 0; });
+  };
+
+  /* ----------------------------------------------------------- Naive Bayes */
+  // A tiny bag-of-words classifier: tag a note, categorise an entry.
+
+  ML.NaiveBayes = function () {
+    var counts = {}, totals = {}, classCounts = {}, vocab = {}, docs = 0;
+    function train(items) {
+      items.forEach(function (it) {
+        var label = it.label;
+        classCounts[label] = (classCounts[label] || 0) + 1; docs++;
+        counts[label] = counts[label] || {}; totals[label] = totals[label] || 0;
+        words(it.text).forEach(function (t) { counts[label][t] = (counts[label][t] || 0) + 1; totals[label]++; vocab[t] = 1; });
+      });
+      return api;
+    }
+    function classify(text) {
+      var toks = words(text), V = Object.keys(vocab).length, best = null, bestScore = -Infinity;
+      Object.keys(classCounts).forEach(function (label) {
+        var score = Math.log(classCounts[label] / docs);
+        toks.forEach(function (t) { score += Math.log(((counts[label][t] || 0) + 1) / (totals[label] + V)); });
+        if (score > bestScore) { bestScore = score; best = label; }
+      });
+      return best;
+    }
+    var api = { train: train, classify: classify, classes: function () { return Object.keys(classCounts); } };
+    return api;
+  };
+
+  /* ------------------------------------------------- k-nearest neighbours */
+  // "items like this one": returns a classifier fn.
+
+  ML.knn = function (points, k) {
+    return function (query) {
+      var s = points.map(function (p) { return { label: p.label, d: euclid(query, p.x) }; });
+      s.sort(function (a, b) { return a.d - b.d; });
+      var tally = {};
+      s.slice(0, k).forEach(function (p) { tally[p.label] = (tally[p.label] || 0) + 1; });
+      var best = null, bc = -1;
+      Object.keys(tally).forEach(function (l) { if (tally[l] > bc) { bc = tally[l]; best = l; } });
+      return best;
+    };
+  };
+
+  /* ------------------------------------------------------------- k-means */
+  // Deterministic init (the first k points) so a run is reproducible.
+
+  ML.kmeans = function (points, k, opts) {
+    opts = opts || {};
+    var maxIter = opts.maxIter || 100, dim = points[0].length, tol = opts.tol || 1e-9;
+    var centroids = points.slice(0, k).map(function (p) { return p.slice(); });
+    var labels = [], iter = 0, changed = true;
+    while (changed && iter < maxIter) {
+      changed = false; iter++;
+      labels = points.map(function (p) {
+        var bi = 0, bd = Infinity;
+        centroids.forEach(function (c, i) { var d = euclid(p, c); if (d < bd) { bd = d; bi = i; } });
+        return bi;
+      });
+      var sums = centroids.map(function () { return new Array(dim).fill(0); });
+      var cnts = centroids.map(function () { return 0; });
+      points.forEach(function (p, i) { var l = labels[i]; cnts[l]++; for (var j = 0; j < dim; j++) sums[l][j] += p[j]; });
+      centroids = centroids.map(function (c, i) {
+        if (cnts[i] === 0) return c;
+        var nc = sums[i].map(function (s) { return s / cnts[i]; });
+        if (euclid(nc, c) > tol) changed = true;
+        return nc;
+      });
+    }
+    return { centroids: centroids, labels: labels, iterations: iter };
+  };
+
+  /* ------------------------------------------------------------------ PCA */
+  // Project to 2 dimensions for plotting (power iteration + deflation).
+
+  ML.pca2 = function (points) {
+    var n = points.length, dim = points[0].length;
+    var mean = new Array(dim).fill(0);
+    points.forEach(function (p) { for (var j = 0; j < dim; j++) mean[j] += p[j] / n; });
+    var X = points.map(function (p) { return p.map(function (v, j) { return v - mean[j]; }); });
+    var cov = [];
+    for (var a = 0; a < dim; a++) cov[a] = new Array(dim).fill(0);
+    X.forEach(function (x) { for (var i = 0; i < dim; i++) for (var j = 0; j < dim; j++) cov[i][j] += x[i] * x[j] / (n - 1); });
+    function mv(M, v) { return M.map(function (row) { return row.reduce(function (s, val, j) { return s + val * v[j]; }, 0); }); }
+    function norm(v) { return Math.sqrt(v.reduce(function (s, x) { return s + x * x; }, 0)); }
+    function power(M) {
+      var v = new Array(dim).fill(0).map(function (_, i) { return i === 0 ? 1 : 0.5; });
+      for (var it = 0; it < 200; it++) { var nv = mv(M, v), nn = norm(nv) || 1; v = nv.map(function (x) { return x / nn; }); }
+      return v;
+    }
+    var v1 = power(cov);
+    var t1 = mv(cov, v1), l1 = v1.reduce(function (s, x, i) { return s + x * t1[i]; }, 0);
+    var cov2 = cov.map(function (row, i) { return row.map(function (val, j) { return val - l1 * v1[i] * v1[j]; }); });
+    var v2 = power(cov2);
+    var comps = [v1, v2];
+    var coords = X.map(function (x) { return comps.map(function (v) { return x.reduce(function (s, val, j) { return s + val * v[j]; }, 0); }); });
+    return { points: coords, components: comps, mean: mean };
+  };
+
+  /* --------------------------------------------------- linear regression */
+  // Ordinary least squares: a trend line.
+
+  ML.linearRegression = function (xs, ys) {
+    var n = xs.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (var i = 0; i < n; i++) { sx += xs[i]; sy += ys[i]; sxx += xs[i] * xs[i]; sxy += xs[i] * ys[i]; }
+    var denom = n * sxx - sx * sx;
+    var slope = denom ? (n * sxy - sx * sy) / denom : 0;
+    var intercept = (sy - slope * sx) / n;
+    return { slope: slope, intercept: intercept, predict: function (x) { return slope * x + intercept; } };
+  };
+
+  /* ------------------------------------------------------- ID3 (tree) */
+
+  function entropy(rows, target) {
+    var counts = {}, n = rows.length || 1;
+    rows.forEach(function (r) { counts[r[target]] = (counts[r[target]] || 0) + 1; });
+    return -Object.keys(counts).reduce(function (s, k) { var p = counts[k] / n; return s + p * Math.log2(p); }, 0);
+  }
+  function majority(rows, target) {
+    var counts = {}, best = null, bc = -1;
+    rows.forEach(function (r) { counts[r[target]] = (counts[r[target]] || 0) + 1; });
+    Object.keys(counts).forEach(function (k) { if (counts[k] > bc) { bc = counts[k]; best = k; } });
+    return best;
+  }
+
+  ML.id3 = function (rows, attrs, target) {
+    function build(rows, attrs) {
+      var labels = {};
+      rows.forEach(function (r) { labels[r[target]] = 1; });
+      if (Object.keys(labels).length === 1) return { leaf: Object.keys(labels)[0] };
+      if (attrs.length === 0 || rows.length === 0) return { leaf: majority(rows, target) };
+      var base = entropy(rows, target), bestAttr = null, bestGain = -1;
+      attrs.forEach(function (a) {
+        var vals = {}, gain = base;
+        rows.forEach(function (r) { vals[r[a]] = 1; });
+        Object.keys(vals).forEach(function (v) {
+          var sub = rows.filter(function (r) { return r[a] === v; });
+          gain -= (sub.length / rows.length) * entropy(sub, target);
+        });
+        if (gain > bestGain) { bestGain = gain; bestAttr = a; }
+      });
+      var vset = {};
+      rows.forEach(function (r) { vset[r[bestAttr]] = 1; });
+      var children = {};
+      Object.keys(vset).forEach(function (v) {
+        var sub = rows.filter(function (r) { return r[bestAttr] === v; });
+        children[v] = build(sub, attrs.filter(function (a) { return a !== bestAttr; }));
+      });
+      return { attr: bestAttr, children: children };
+    }
+    return build(rows, attrs.slice());
+  };
+
+  ML.predict = function (tree, row) {
+    while (tree && tree.attr !== undefined) tree = tree.children[row[tree.attr]];
+    return tree ? tree.leaf : undefined;
+  };
+
+  /* -------------------------------------------------------------- Markov */
+  // Statistical generation from a corpus. char-level or word-level, n-gram order,
+  // seedable so a generation is reproducible.
+
+  ML.markov = function (text, opts) {
+    opts = opts || {};
+    var order = opts.order || 2;
+    var word = !!opts.word;
+    var tokens = word ? words(text) : String(text).split("");
+    var table = {};
+    for (var i = 0; i + order < tokens.length; i++) {
+      var key = tokens.slice(i, i + order).join(word ? " " : "");
+      (table[key] = table[key] || []).push(tokens[i + order]);
+    }
+    return { order: order, word: word, table: table };
+  };
+
+  ML.generate = function (model, opts) {
+    opts = opts || {};
+    var rng = ML.rng(opts.seed || 1), len = opts.length || 60;
+    var keys = Object.keys(model.table);
+    if (!keys.length) return "";
+    var join = model.word ? " " : "";
+    var key = (opts.start && model.table[opts.start]) ? opts.start : keys[Math.floor(rng() * keys.length)];
+    var out = model.word ? key.split(" ") : key.split("");
+    var cur = key;
+    for (var i = 0; i < len; i++) {
+      var nexts = model.table[cur];
+      if (!nexts || !nexts.length) break;
+      var nx = nexts[Math.floor(rng() * nexts.length)];
+      out.push(nx);
+      cur = (model.word ? cur.split(" ") : cur.split("")).concat(nx).slice(-model.order).join(join);
+    }
+    return out.join(join);
+  };
+
+  /* ------------------------------------------------------------- Grammar */
+  // Rule-based generation: rules, alternatives, #slot# references, nested expansion,
+  // weighted alternatives, seedable.
+
+  ML.grammar = function (rules) {
+    function pick(alts, rng) {
+      var total = 0, list = alts.map(function (a) {
+        var w = (typeof a === "string") ? 1 : (a.weight || 1);
+        total += w; return { t: (typeof a === "string") ? a : a.text, w: w };
+      });
+      var r = rng() * total, acc = 0;
+      for (var i = 0; i < list.length; i++) { acc += list[i].w; if (r < acc) return list[i].t; }
+      return list[list.length - 1].t;
+    }
+    function expand(sym, rng, depth) {
+      if (depth > 24) return "";
+      var alts = rules[sym];
+      if (!alts) return sym; // a literal, not a rule
+      var chosen = pick(alts, rng);
+      return chosen.replace(/#([a-zA-Z0-9_]+)#/g, function (_, s) { return expand(s, rng, depth + 1); });
+    }
+    return { expand: function (sym, seed) { return expand(sym, ML.rng(seed || 1), 0); } };
+  };
+
+  return ML;
+}));
+
+</script>
+<script>
 /* src/nidhi.js */
 /* nidhi — the record model.
  *
@@ -1252,7 +1583,7 @@ function palette(opts) {
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  var VERSION = "0.1.0";
+  var VERSION = "0.2.0";
   var FOLDERS = ["inbox", "notes", "learning", "finance", "health", "relationships"];
   var MAX_TITLE = 200;
   var MAX_BODY = 200000;
@@ -1411,12 +1742,20 @@ function palette(opts) {
   /* Import never deletes and never silently overwrites. A record with the same
      id and a newer `updated` replaces; an older one is kept as a separate copy
      so nothing is lost. */
-  function importJSON(text, existing) {
+  /* Read an export file. Accepts a Nidhi export or a bare array of records. */
+  function parseExport(text) {
     var parsed;
     try { parsed = JSON.parse(text); }
-    catch (e) { return { ok: false, error: "not valid JSON", added: [], replaced: [], kept: [] }; }
+    catch (e) { return { ok: false, error: "not valid JSON", records: [] }; }
     var incoming = Array.isArray(parsed) ? parsed : (parsed && parsed.records);
-    if (!Array.isArray(incoming)) return { ok: false, error: "no records array", added: [], replaced: [], kept: [] };
+    if (!Array.isArray(incoming)) return { ok: false, error: "no records array", records: [] };
+    return { ok: true, error: null, records: incoming, format: parsed && parsed.format || "bare array" };
+  }
+
+  function importJSON(text, existing) {
+    var read = parseExport(text);
+    if (!read.ok) return { ok: false, error: read.error, added: [], replaced: [], kept: [] };
+    var incoming = read.records;
 
     var byId = {};
     (existing || []).forEach(function (r) { byId[r.id] = r; });
@@ -1466,6 +1805,49 @@ function palette(opts) {
     out.sealed = !!(newer.sealed || older.sealed);
     if (out.sealed) out.body = newer.sealed ? newer.body : "";
     return { record: out, conflicts: conflicts };
+  }
+
+  /* ---------- reconcile two copies of a vault ----------
+     The merge-on-import path. Nothing is applied here: it sorts the incoming
+     records into what is new, what is identical, what cannot be read, and what
+     genuinely differs — and for the last group it offers a merged record plus
+     the list of fields that disagreed, so the app can ask rather than decide. */
+  function reconcile(incoming, existing) {
+    var byId = {};
+    (existing || []).forEach(function (r) { byId[r.id] = r; });
+    var fresh = [], identical = [], conflicts = [], invalid = [];
+
+    (incoming || []).forEach(function (raw) {
+      var rec = newRecord(raw, { id: raw && raw.id });
+      if (raw && raw.created) rec.created = raw.created;
+      if (raw && raw.updated) rec.updated = raw.updated;
+      if (raw && raw.deleted) { rec.deleted = true; rec.deletedAt = raw.deletedAt; rec.body = ""; rec.tags = []; }
+      if (raw && raw.sealed && raw.cipher) { rec.sealed = true; rec.cipher = raw.cipher; rec.body = ""; }
+
+      var v = validate(rec);
+      if (!v.ok) { invalid.push({ id: rec.id, reason: v.errors.join("; ") }); return; }
+
+      var have = byId[rec.id];
+      if (!have) { fresh.push(rec); return; }
+      if (sameRecord(have, rec)) { identical.push(rec.id); return; }
+
+      var m = merge(have, rec);
+      var fields = [];
+      ["title", "body", "folder", "tags"].forEach(function (k) {
+        var a = JSON.stringify(have[k]), b = JSON.stringify(rec[k]);
+        if (a !== b) fields.push(k);
+      });
+      if (!!have.deleted !== !!rec.deleted) fields.push("deleted");
+      conflicts.push({ local: have, remote: rec, merged: m.record, fields: fields });
+    });
+
+    return { fresh: fresh, identical: identical, conflicts: conflicts, invalid: invalid };
+  }
+
+  function sameRecord(a, b) {
+    return a.title === b.title && a.body === b.body && a.folder === b.folder &&
+      JSON.stringify(a.tags) === JSON.stringify(b.tags) &&
+      !!a.deleted === !!b.deleted && String(a.updated) === String(b.updated);
   }
 
   /* ---------- deletion is a tombstone ----------
@@ -1519,13 +1901,183 @@ function palette(opts) {
     backlinks: backlinks,
     filter: filter,
     exportJSON: exportJSON,
+    parseExport: parseExport,
     importJSON: importJSON,
     merge: merge,
+    reconcile: reconcile,
     remove: remove,
     alive: alive,
     stats: stats,
     cleanTags: cleanTags,
     rid: rid
+  };
+});
+
+</script>
+<script>
+/* src/suggest.js */
+/* nidhi — filing suggestions.
+ *
+ * Given a draft and the records already in the vault, propose a folder and a few
+ * tags. It never files anything: the app shows the suggestion and the person
+ * decides. Everything here is pure and testable in Node.
+ *
+ * The maths is ml-kit's (tf-idf and cosine), not a model, not a network call.
+ *
+ * One honest limit: ml-kit tokenises [a-z0-9'] only, so text written entirely in
+ * Devanagari or Gujarati produces no tokens and therefore no suggestions. The app
+ * says so rather than silently suggesting nothing.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiSuggest = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.2.0";
+  var FOLDERS = ["inbox", "notes", "learning", "finance", "health", "relationships"];
+  var MIN_SCORE = 0.06;        /* below this the neighbours are noise */
+  var NEIGHBOURS = 5;
+  var MAX_TAGS = 5;
+
+  var STOP = {};
+  ("the a an and or but if then than that this these those of in on at to for from with without by as is are was were be been being it its " +
+   "i me my we our you your he she they them his her their not no yes do does did done have has had will would can could should may might " +
+   "just also very really about into over under out up down more most less least some any all each other another there here when where which who whom what " +
+   "after before during between through against above below again once always never often sometimes soon later early still back well better best worse worst " +
+   "log note notes entry list today tomorrow yesterday new old get got make made see saw say said use used using one two three first last next " +
+   "read reading write writing keep kept want need need way thing things time times day days week month year").split(" ")
+    .forEach(function (w) { STOP[w] = 1; });
+
+  function ML() {
+    if (typeof window !== "undefined" && window.MLKit) return window.MLKit;
+    try { return require("../kits/ml-kit.js"); } catch (e) { return null; }
+  }
+
+  function text(rec) {
+    return [rec.title || "", rec.sealed ? "" : (rec.body || ""), (rec.tags || []).join(" ")].join(" ").trim();
+  }
+
+  function tokens(s) {
+    return String(s || "").toLowerCase().match(/[a-z0-9']+/g) || [];
+  }
+
+  function useful(term) {
+    return term.length >= 3 && !STOP[term] && !/^\d+$/.test(term);
+  }
+
+  /* How many tokens does this text have at all? Zero means "cannot suggest". */
+  function tokenCount(s) { return tokens(s).length; }
+
+  function suggest(draft, records, opts) {
+    opts = opts || {};
+    var ml = opts.ml || ML();
+    var draftText = typeof draft === "string" ? draft : text(draft || {});
+    var live = (records || []).filter(function (r) { return !r.deleted && !r.sealed; });
+
+    var out = {
+      folder: "inbox",
+      folderConfidence: 0,
+      tags: [],
+      basis: [],
+      reason: "",
+      canSuggest: tokenCount(draftText) >= 2
+    };
+
+    if (!out.canSuggest) {
+      out.reason = "not enough Latin-script words to compare";
+      return out;
+    }
+    if (!ml || !ml.tfidf || !ml.search) {
+      out.reason = "ml-kit is not loaded";
+      return out;
+    }
+    if (!live.length) {
+      out.reason = "no other records to compare against yet";
+      out.tags = lexicalTags(draftText, [], ml);
+      return out;
+    }
+
+    /* corpus: index 0 is the draft, so the draft is scored with the same idf */
+    var corpus = [draftText].concat(live.map(text));
+    var index = ml.tfidf(corpus);
+    var hits = ml.search(index, draftText, NEIGHBOURS + 1)
+      .filter(function (h) { return h.i !== 0; })
+      .slice(0, NEIGHBOURS);
+
+    /* folder: the neighbours' folders, weighted by similarity */
+    var tally = {}, total = 0;
+    hits.forEach(function (h) {
+      var rec = live[h.i - 1];
+      if (!rec) return;
+      tally[rec.folder] = (tally[rec.folder] || 0) + h.score;
+      total += h.score;
+      if (h.score > 0.02) out.basis.push({ title: rec.title || "(untitled)", folder: rec.folder, score: round(h.score) });
+    });
+    var best = null, bestScore = 0;
+    Object.keys(tally).forEach(function (f) {
+      if (FOLDERS.indexOf(f) === -1) return;
+      if (tally[f] > bestScore) { bestScore = tally[f]; best = f; }
+    });
+    if (best && bestScore >= MIN_SCORE) {
+      out.folder = best;
+      out.folderConfidence = round(Math.min(1, bestScore / (total || 1)));
+    } else {
+      out.reason = "nothing similar enough yet";
+    }
+
+    out.tags = lexicalTags(draftText, live, ml);
+    out.basis = out.basis.slice(0, 3);
+    return out;
+  }
+
+  /* Tags in two passes: words the vault already uses as tags win, then the
+     draft's own most distinctive words. Reusing a tag matters more than
+     inventing a good one — a tag used once is a tag that never joins anything. */
+  function lexicalTags(draftText, live, ml) {
+    var toks = tokens(draftText);
+    var present = {};
+    toks.forEach(function (t) { present[t] = 1; });
+
+    var existing = {};
+    live.forEach(function (r) { (r.tags || []).forEach(function (g) { existing[g] = (existing[g] || 0) + 1; }); });
+
+    var out = [];
+    Object.keys(existing)
+      .filter(function (g) { return present[g] || (g.indexOf(" ") === -1 && present[g.replace(/s$/, "")]); })
+      .sort(function (a, b) { return existing[b] - existing[a] || a.localeCompare(b); })
+      .forEach(function (g) { if (out.length < MAX_TAGS && out.indexOf(g) === -1) out.push(g); });
+
+    /* distinctiveness: a word scores by how rare it is across the vault */
+    var df = {};
+    live.forEach(function (r) {
+      var seen = {};
+      tokens(text(r)).forEach(function (t) { if (!seen[t]) { seen[t] = 1; df[t] = (df[t] || 0) + 1; } });
+    });
+    var scored = {};
+    toks.forEach(function (t) {
+      if (!useful(t) || existing[t] || out.indexOf(t) !== -1) return;
+      var idf = Math.log((1 + live.length) / (1 + (df[t] || 0))) + 1;
+      scored[t] = (scored[t] || 0) + idf;
+    });
+    Object.keys(scored)
+      .sort(function (a, b) { return scored[b] - scored[a] || a.localeCompare(b); })
+      .forEach(function (t) { if (out.length < MAX_TAGS) out.push(t); });
+
+    return out;
+  }
+
+  function round(n) { return Math.round(n * 1000) / 1000; }
+
+  return {
+    VERSION: VERSION,
+    FOLDERS: FOLDERS,
+    suggest: suggest,
+    lexicalTags: lexicalTags,
+    tokenCount: tokenCount,
+    _text: text
   };
 });
 
@@ -1543,12 +2095,12 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.1.0";
-  var BUILT = "2026-11-28T06:15:00Z";
+  var BUILD = "0.2.0";
+  var BUILT = "2026-11-28T06:35:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
-  var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit;
+  var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -1558,7 +2110,7 @@ function palette(opts) {
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }
 
-  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en" };
+  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [] };
 
   var $ = function (id) { return document.getElementById(id); };
   function say(msg, kind) {
@@ -1696,6 +2248,8 @@ function palette(opts) {
     $("e-body").disabled = !!state.editing.sealed;
     $("e-seal").textContent = state.editing.sealed ? "Unseal" : "Seal";
     $("e-del").hidden = !state.records.some(function (r) { return r.id === state.editing.id; });
+    $("e-suggest").hidden = true;
+    $("e-suggest").innerHTML = "";
     $("editor").hidden = false;
     $("list").hidden = true;
     $("e-title").focus();
@@ -1732,6 +2286,50 @@ function palette(opts) {
       out += (out ? "<br>" : "") + "<b>Linked from</b> " + names.join(" ");
     }
     host.innerHTML = out || '<span class="mut">Type [[Another record]] to link.</span>';
+  }
+
+  /* ---------- filing suggestions ---------- */
+  function runSuggest() {
+    var rec = state.editing;
+    if (!rec) return;
+    var host = $("e-suggest");
+    if (!Sg) { host.hidden = false; host.innerHTML = '<span class="why">The suggester did not load.</span>'; return; }
+    var res;
+    try {
+      res = Sg.suggest({ title: $("e-title").value, body: $("e-body").value, tags: $("e-tags").value }, state.records);
+    } catch (e) {
+      host.hidden = false; host.innerHTML = '<span class="why">Could not suggest: ' + esc(e.message) + "</span>"; return;
+    }
+    host.hidden = false;
+    if (!res.canSuggest) {
+      host.innerHTML = '<b>No suggestion.</b> <span class="why">' + esc(res.reason) + "</span>";
+      return;
+    }
+    var html = "<b>Suggested</b>";
+    html += '<div class="line"><span class="lead">folder</span><button class="sugg" data-folder="' + esc(res.folder) + '">' +
+      esc(res.folder) + (res.folderConfidence ? " \u00b7 " + Math.round(res.folderConfidence * 100) + "%" : "") + "</button></div>";
+    if (res.tags.length) {
+      html += '<div class="line"><span class="lead">tags</span>' + res.tags.map(function (g) {
+        return '<button class="sugg" data-tag="' + esc(g) + '">#' + esc(g) + "</button>";
+      }).join("") + "</div>";
+    }
+    if (res.basis.length) {
+      html += '<div class="line"><span class="why">because of ' + res.basis.map(function (b) {
+        return esc(b.title) + " (" + esc(b.folder) + ")";
+      }).join(", ") + "</span></div>";
+    }
+    if (res.reason && res.folder === "inbox") html += '<div class="line"><span class="why">' + esc(res.reason) + "</span></div>";
+    host.innerHTML = html;
+  }
+
+  function applySuggestionFolder(f) {
+    $("e-folder").value = f;
+    say("Folder set to " + f + ". Save to keep it.", "good");
+  }
+  function applySuggestionTag(g) {
+    var cur = N.cleanTags($("e-tags").value);
+    if (cur.indexOf(g) === -1) cur.push(g);
+    $("e-tags").value = cur.join(", ");
   }
 
   function saveEditor() {
@@ -1802,19 +2400,68 @@ function palette(opts) {
   function doImport(file) {
     var fr = new FileReader();
     fr.onload = function () {
-      var res;
-      try { res = N.importJSON(String(fr.result), state.records); }
+      var read;
+      try { read = N.parseExport(String(fr.result)); }
       catch (e) { say("Could not read that file: " + e.message, "bad"); return; }
-      if (!res.ok) { say("Import refused: " + res.error, "bad"); return; }
-      var all = res.added.concat(res.replaced);
-      Promise.all(all.map(put)).then(function () {
+      if (!read.ok) { say("Import refused: " + read.error, "bad"); return; }
+
+      var res = N.reconcile(read.records, state.records);
+      state.conflicts = res.conflicts.slice();
+
+      var work = res.fresh.map(put);
+      Promise.all(work).then(function () {
         render();
-        say("Imported: " + res.added.length + " added, " + res.replaced.length + " replaced, " +
-          res.kept.length + " skipped.", res.kept.length ? "" : "good");
+        if (res.conflicts.length) {
+          drawConflicts();
+          say("Imported " + res.fresh.length + " new. " + res.conflicts.length +
+            " record" + (res.conflicts.length === 1 ? "" : "s") + " differ \u2014 review below.", "");
+        } else {
+          say("Imported " + res.fresh.length + " new, " + res.identical.length + " already here" +
+            (res.invalid.length ? ", " + res.invalid.length + " unreadable" : "") + ".", "good");
+        }
       });
     };
     fr.onerror = function () { say("Could not open that file.", "bad"); };
     fr.readAsText(file);
+  }
+
+  /* ---------- conflict review ---------- */
+  function drawConflicts() {
+    var host = $("review");
+    var list = state.conflicts;
+    if (!list.length) { host.hidden = true; $("review-body").innerHTML = ""; return; }
+    host.hidden = false;
+    $("review-title").textContent = list.length + " record" + (list.length === 1 ? "" : "s") + " differ";
+    $("review-note").textContent = "The same record was edited in both places. Nothing has been overwritten \u2014 choose per record. Merge keeps the newer text field by field and unions the tags.";
+    $("review-body").innerHTML = list.map(function (c, i) {
+      var fields = c.fields.map(function (f) {
+        return f === "deleted" ? "deleted" : f;
+      }).join(", ");
+      return '<div class="conflict" data-i="' + i + '">' +
+        "<h3>" + esc(c.local.title || c.remote.title || "(untitled)") + "</h3>" +
+        '<div class="fields">differs in: ' + esc(fields) + " \u00b7 yours " + esc(String(c.local.updated).slice(0, 16).replace("T", " ")) +
+        " \u00b7 theirs " + esc(String(c.remote.updated).slice(0, 16).replace("T", " ")) + "</div>" +
+        '<div class="actions">' +
+        '<button data-act="merge" class="primary">Merge</button>' +
+        '<button data-act="mine">Keep mine</button>' +
+        '<button data-act="theirs">Take theirs</button>' +
+        "</div></div>";
+    }).join("");
+  }
+
+  function resolveConflict(index, how) {
+    var c = state.conflicts[index];
+    if (!c) return;
+    var next;
+    if (how === "merge") next = c.merged;
+    else if (how === "theirs") next = c.remote;
+    else next = c.local;
+    state.conflicts.splice(index, 1);
+    put(next).then(function () {
+      drawConflicts();
+      render();
+      say(how === "mine" ? "Kept your copy." : how === "theirs" ? "Took theirs." : "Merged.", "good");
+    });
   }
 
   /* ---------- events ---------- */
@@ -1844,6 +2491,19 @@ function palette(opts) {
     $("e-cancel").addEventListener("click", function () { closeEditor(); render(); });
     $("e-del").addEventListener("click", deleteEditor);
     $("e-seal").addEventListener("click", toggleSeal);
+    $("e-suggest-btn").addEventListener("click", runSuggest);
+    $("e-suggest").addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) return;
+      if (b.hasAttribute("data-folder")) applySuggestionFolder(b.getAttribute("data-folder"));
+      if (b.hasAttribute("data-tag")) applySuggestionTag(b.getAttribute("data-tag"));
+    });
+    $("review-body").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-act]");
+      if (!b) return;
+      var wrap = e.target.closest("[data-i]");
+      resolveConflict(Number(wrap.getAttribute("data-i")), b.getAttribute("data-act"));
+    });
     $("e-body").addEventListener("input", drawBacklinks);
     $("theme").addEventListener("click", function () {
       var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";

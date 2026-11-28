@@ -11,7 +11,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  var VERSION = "0.1.0";
+  var VERSION = "0.2.0";
   var FOLDERS = ["inbox", "notes", "learning", "finance", "health", "relationships"];
   var MAX_TITLE = 200;
   var MAX_BODY = 200000;
@@ -170,12 +170,20 @@
   /* Import never deletes and never silently overwrites. A record with the same
      id and a newer `updated` replaces; an older one is kept as a separate copy
      so nothing is lost. */
-  function importJSON(text, existing) {
+  /* Read an export file. Accepts a Nidhi export or a bare array of records. */
+  function parseExport(text) {
     var parsed;
     try { parsed = JSON.parse(text); }
-    catch (e) { return { ok: false, error: "not valid JSON", added: [], replaced: [], kept: [] }; }
+    catch (e) { return { ok: false, error: "not valid JSON", records: [] }; }
     var incoming = Array.isArray(parsed) ? parsed : (parsed && parsed.records);
-    if (!Array.isArray(incoming)) return { ok: false, error: "no records array", added: [], replaced: [], kept: [] };
+    if (!Array.isArray(incoming)) return { ok: false, error: "no records array", records: [] };
+    return { ok: true, error: null, records: incoming, format: parsed && parsed.format || "bare array" };
+  }
+
+  function importJSON(text, existing) {
+    var read = parseExport(text);
+    if (!read.ok) return { ok: false, error: read.error, added: [], replaced: [], kept: [] };
+    var incoming = read.records;
 
     var byId = {};
     (existing || []).forEach(function (r) { byId[r.id] = r; });
@@ -225,6 +233,49 @@
     out.sealed = !!(newer.sealed || older.sealed);
     if (out.sealed) out.body = newer.sealed ? newer.body : "";
     return { record: out, conflicts: conflicts };
+  }
+
+  /* ---------- reconcile two copies of a vault ----------
+     The merge-on-import path. Nothing is applied here: it sorts the incoming
+     records into what is new, what is identical, what cannot be read, and what
+     genuinely differs — and for the last group it offers a merged record plus
+     the list of fields that disagreed, so the app can ask rather than decide. */
+  function reconcile(incoming, existing) {
+    var byId = {};
+    (existing || []).forEach(function (r) { byId[r.id] = r; });
+    var fresh = [], identical = [], conflicts = [], invalid = [];
+
+    (incoming || []).forEach(function (raw) {
+      var rec = newRecord(raw, { id: raw && raw.id });
+      if (raw && raw.created) rec.created = raw.created;
+      if (raw && raw.updated) rec.updated = raw.updated;
+      if (raw && raw.deleted) { rec.deleted = true; rec.deletedAt = raw.deletedAt; rec.body = ""; rec.tags = []; }
+      if (raw && raw.sealed && raw.cipher) { rec.sealed = true; rec.cipher = raw.cipher; rec.body = ""; }
+
+      var v = validate(rec);
+      if (!v.ok) { invalid.push({ id: rec.id, reason: v.errors.join("; ") }); return; }
+
+      var have = byId[rec.id];
+      if (!have) { fresh.push(rec); return; }
+      if (sameRecord(have, rec)) { identical.push(rec.id); return; }
+
+      var m = merge(have, rec);
+      var fields = [];
+      ["title", "body", "folder", "tags"].forEach(function (k) {
+        var a = JSON.stringify(have[k]), b = JSON.stringify(rec[k]);
+        if (a !== b) fields.push(k);
+      });
+      if (!!have.deleted !== !!rec.deleted) fields.push("deleted");
+      conflicts.push({ local: have, remote: rec, merged: m.record, fields: fields });
+    });
+
+    return { fresh: fresh, identical: identical, conflicts: conflicts, invalid: invalid };
+  }
+
+  function sameRecord(a, b) {
+    return a.title === b.title && a.body === b.body && a.folder === b.folder &&
+      JSON.stringify(a.tags) === JSON.stringify(b.tags) &&
+      !!a.deleted === !!b.deleted && String(a.updated) === String(b.updated);
   }
 
   /* ---------- deletion is a tombstone ----------
@@ -278,8 +329,10 @@
     backlinks: backlinks,
     filter: filter,
     exportJSON: exportJSON,
+    parseExport: parseExport,
     importJSON: importJSON,
     merge: merge,
+    reconcile: reconcile,
     remove: remove,
     alive: alive,
     stats: stats,

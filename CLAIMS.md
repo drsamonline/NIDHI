@@ -5,8 +5,8 @@ here has no check, the claim comes out — that is the rule, and `tools/run-test
 fails the build when a claim names an id that no suite produces.
 
 The ids below are the ones the suites print. `M` is the record model
-(`tests/test-nidhi.js`), `I` is integrity (`tools/verify.py`), `B` is the build,
-`S` is snapshots.
+(`tests/test-nidhi.js`), `G` is filing suggestions (`tests/test-suggest.js`),
+`I` is integrity (`tools/verify.py`), `B` is the build, `S` is snapshots.
 
 ## What is claimed
 
@@ -27,6 +27,15 @@ The ids below are the ones the suites print. `M` is the record model
 | The integrity check detects an edit, a deletion and an addition | `I01`, `I02`, `I03`, `I04` |
 | The manifest is written outside the vault it measures | `I01` |
 | A snapshot is verified before it counts, and the oldest is rotated out past the cap | `S01` |
+| Filing suggestions propose a folder from the records already in the vault | `G01`, `G02` |
+| A suggestion is never applied without a click, and never returns a folder outside the allowed list | `G05` |
+| Tags reuse the vocabulary already in use before inventing new ones | `G04` |
+| Suggestions are deterministic for the same input | `G06` |
+| Deleted and sealed records are never used as evidence for a suggestion | `G08`, `G09` |
+| Text in Devanagari or Gujarati produces no suggestion, and says so | `G10` |
+| Importing a vault sorts records into new, identical, conflicting and unreadable | `M14` |
+| An import never applies a change to a conflicting record by itself | `M15` |
+| A deletion from another device arrives as a conflict, not a silent removal | `M16` |
 | The shipped app is one file with no external local references | `B02`, `B03` |
 | The source parses | `B01` |
 
@@ -34,8 +43,9 @@ The ids below are the ones the suites print. `M` is the record model
 
 - **Quantum-resistant encryption.** Not implemented. There is no Kyber or ML-KEM
   anywhere in this repository. See SPEC §5.1 in the build specification.
-- **Conflict-free sync.** Not implemented. No CRDT, no merge across devices, no
-  `lan-kit` wiring yet. The merge rules exist and are tested; the transport does not.
+- **Conflict-free sync.** Not implemented. No CRDT. Two devices reconcile by
+  exporting and importing a file; the app then asks about each record that
+  differs. That is conflict-*aware*, and it is not the same thing.
 - **OCR.** Not implemented. Receipts are typed, and the image is attached.
 - **A neural interface.** Not implemented, and not planned.
 - **Any percentage of uptime, integrity or recovery.** No such figure is measured
