@@ -7,7 +7,7 @@ fails the build when a claim names an id that no suite produces.
 The ids below are the ones the suites print. `M` is the record model
 (`tests/test-nidhi.js`), `G` is filing suggestions (`tests/test-suggest.js`),
 `C` is learning cards, `H` is the health timeline and `L` is the ledger
-(`tests/test-modules.js`), `I` here is translation coverage (`tests/test-i18n.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
+(`tests/test-modules.js`), `D` is date handling (`tests/test-dates.js`), `I` is translation coverage (`tests/test-i18n.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
 `B` is the build, `S` is snapshots.
 
 ## What is claimed
@@ -63,8 +63,24 @@ The ids below are the ones the suites print. `M` is the record model
 | No dictionary key is dead | `I06` |
 | The language switcher lists every language the dictionary has | `I07` |
 | Folder names are translated, not just the folder keys | `I08` |
+| A date renders in the reader's locale, never as a bare ISO slice | `D05`, `D06` |
+| "Today" and "yesterday" are calendar days, not 24-hour blocks | `D01`, `D02` |
+| A future or invalid timestamp is handled, not thrown at the view | `D03`, `D04` |
 | The shipped app is one file with no external local references | `B02`, `B03` |
 | The source parses | `B01` |
+
+## Covered by the browser suite, not by the gate
+
+These behaviours are real and tested, but the checks live in `tools/e2e.js` and
+`tools/e2e-sync.js`, which need a browser and are not part of `run-tests.sh`. They
+are listed here so the distinction is visible rather than implied:
+
+- deleting a record, finding it in Recently deleted, and restoring it
+- purging erases the text and keeps the marker
+- an unsaved draft is offered back after a reload, and discarded on purpose
+- an unresolved conflict survives a reload, and a resolved one does not come back
+- the sync log survives a reload
+- switching to Hindi or Gujarati repaints the whole interface, not just the list
 
 ## What is not claimed
 

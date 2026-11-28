@@ -9,13 +9,14 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.6.0";
-  var BUILT = "2026-11-28T08:45:00Z";
+  var BUILD = "0.7.0";
+  var BUILT = "2026-11-28T09:25:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
+  var Dt = window.NidhiDates;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -123,6 +124,21 @@
       return '<option value="' + esc(f) + '">' + esc(folderLabel(f)) + "</option>";
     }).join("");
     if (keep) sel.value = keep;
+  }
+
+  /* One place that turns a stored timestamp into words. Dates used to be a raw
+     ISO slice in five different views. */
+  function dateLabel(iso, opts) {
+    opts = opts || {};
+    if (!Dt) return String(iso || "").slice(0, 10);
+    if (opts.full) return Dt.formatDateTime(iso, state.lang) || String(iso || "").slice(0, 10);
+    var d = Dt.describe(iso, opts.now);
+    if (d.kind === "invalid") return "";
+    if (d.kind === "today") return t("date.today", "today");
+    if (d.kind === "yesterday") return t("date.yesterday", "yesterday");
+    if (d.kind === "days") return tf("date.daysAgo", { n: d.days });
+    if (d.kind === "future") return tf("date.inDays", { n: Math.abs(d.days) });
+    return Dt.formatShort(iso, state.lang, opts.now);
   }
 
   function folderLabel(name) {
@@ -256,7 +272,7 @@
           (r.purged ? ' <span class="tag">' + esc(t("list.purged", "purged")) + "</span>" : "") + "</h3>" +
           "<p>" + esc(r.purged ? t("list.purgedBody", "text was purged") : snippet(r)) + "</p>" +
           '<div class="meta"><span class="when">' +
-          esc(tf("list.deletedOn", { date: String(r.deletedAt || "").slice(0, 10) })) + "</span></div>" +
+          esc(tf("list.deletedOn", { date: dateLabel(r.deletedAt) })) + "</span></div>" +
           '<div class="actions">' +
           '<button data-act="restore" data-id="' + esc(r.id) + '">' + esc(t("action.restore", "Restore")) + "</button>" +
           (r.purged ? "" : '<button data-act="purge" data-id="' + esc(r.id) + '" class="danger">' +
@@ -272,7 +288,7 @@
         "<p>" + esc(snippet(r)) + "</p>" +
         '<div class="meta"><span class="tag">' + esc(folderLabel(r.folder)) + "</span>" +
         (r.tags || []).slice(0, 4).map(function (g) { return '<span class="tag">#' + esc(g) + "</span>"; }).join("") +
-        '<span class="when">' + esc(String(r.updated).slice(0, 10)) + "</span></div></article>";
+        '<span class="when">' + esc(dateLabel(r.updated)) + "</span></div></article>";
     }).join("");
   }
 
@@ -388,7 +404,7 @@
 
     var ev = TL.timeline(state.records);
     $("health-timeline").innerHTML = '<div class="tl">' + ev.map(function (e) {
-      return '<div class="ev"><div class="when">' + esc(e.when) + "</div>" +
+      return '<div class="ev"><div class="when">' + esc(dateLabel(e.date)) + "</div>" +
         '<div class="what">' + esc(e.text || "") +
         (e.severity > 1 ? '<span class="sev">' + esc(tf("health.severity", { n: e.severity })) + "</span>" : "") +
         ((e.tags || []).length ? " " + e.tags.map(function (g) { return '<span class="tag">#' + esc(g) + "</span>"; }).join(" ") : "") +
@@ -508,6 +524,7 @@
   function syncNote(text) {
     state.syncLog.unshift({ when: new Date().toISOString().slice(11, 19), text: text });
     state.syncLog = state.syncLog.slice(0, 50);
+    try { Loom.storage.set("sync-log", state.syncLog); } catch (e) {}
   }
 
   function connectSync(e) {
@@ -882,6 +899,7 @@
 
       var res = N.reconcile(read.records, state.records);
       state.conflicts = res.conflicts.slice();
+      savePendingConflicts();
 
       var work = res.fresh.map(put);
       Promise.all(work).then(function () {
@@ -900,6 +918,28 @@
     fr.readAsText(file);
   }
 
+  /* The unresolved conflicts are kept, not held in memory: navigating away or
+     reloading used to lose them, which meant an import could leave two copies of
+     a record and no way to notice. Only the incoming copies are stored — on boot
+     they are reconciled against whatever the vault holds then, so a conflict that
+     was resolved on another device simply does not come back. */
+  function savePendingConflicts() {
+    try {
+      if (!state.conflicts.length) { Loom.storage.remove("pending-conflicts"); return; }
+      Loom.storage.set("pending-conflicts", state.conflicts.map(function (c) { return c.remote; }));
+    } catch (e) { /* a full store must not break the import */ }
+  }
+
+  function loadPendingConflicts() {
+    var remote = Loom.storage.get("pending-conflicts", null);
+    if (!Array.isArray(remote) || !remote.length) return;
+    var res = N.reconcile(remote, state.records);
+    state.conflicts = res.conflicts.slice();
+    if (!state.conflicts.length) { Loom.storage.remove("pending-conflicts"); return; }
+    drawConflicts();
+    say(tf("toast.conflictsWaiting", { n: state.conflicts.length }), "");
+  }
+
   /* ---------- conflict review ---------- */
   function drawConflicts() {
     var host = $("review");
@@ -915,8 +955,8 @@
       return '<div class="conflict" data-i="' + i + '">' +
         "<h3>" + esc(c.local.title || c.remote.title || t("list.untitled", "Untitled")) + "</h3>" +
         '<div class="fields">' + esc(tf("conflict.differs", { fields: fields })) + " \u00b7 " +
-        esc(tf("conflict.yours", { time: String(c.local.updated).slice(0, 16).replace("T", " ") })) + " \u00b7 " +
-        esc(tf("conflict.theirs", { time: String(c.remote.updated).slice(0, 16).replace("T", " ") })) + "</div>" +
+        esc(tf("conflict.yours", { time: dateLabel(c.local.updated, { full: true }) })) + " \u00b7 " +
+        esc(tf("conflict.theirs", { time: dateLabel(c.remote.updated, { full: true }) })) + "</div>" +
         '<div class="actions">' +
         '<button data-act="merge" class="primary">' + esc(t("action.merge", "Merge")) + "</button>" +
         '<button data-act="mine">' + esc(t("action.keepMine", "Keep mine")) + "</button>" +
@@ -933,6 +973,7 @@
     else if (how === "theirs") next = c.remote;
     else next = c.local;
     state.conflicts.splice(index, 1);
+    savePendingConflicts();
     put(next).then(function () {
       drawConflicts();
       render();
@@ -1058,6 +1099,8 @@
       $("new").textContent = t("nidhi_new", "New record");
       wire();
       loadAll().then(function () {
+        state.syncLog = Loom.storage.get("sync-log", []) || [];
+        loadPendingConflicts();
         switchView("records");
         if (!CK || !CK.available()) {
           say(t("toast.sealNoCrypto", "Sealing is unavailable here."), "");

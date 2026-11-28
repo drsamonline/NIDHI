@@ -229,6 +229,11 @@
     "foot.sealed": "{n} sealed",
     "review.noScheduler": "The scheduler did not load.",
     "health.noModule": "The timeline module did not load.",
+    "date.today": "today",
+    "date.yesterday": "yesterday",
+    "date.daysAgo": "{n} days ago",
+    "date.inDays": "in {n} days",
+    "toast.conflictsWaiting": "{n} unresolved conflict(s) are waiting below.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -431,6 +436,11 @@
     "foot.sealed": "{n} सील",
     "review.noScheduler": "दोहराव अनुसूचक लोड नहीं हुआ।",
     "health.noModule": "समयरेखा भाग लोड नहीं हुआ।",
+    "date.today": "आज",
+    "date.yesterday": "कल",
+    "date.daysAgo": "{n} दिन पहले",
+    "date.inDays": "{n} दिन में",
+    "toast.conflictsWaiting": "{n} अनसुलझे टकराव नीचे प्रतीक्षा में हैं।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -633,6 +643,11 @@
     "foot.sealed": "{n} સીલ",
     "review.noScheduler": "પુનરાવર્તન સૂચક લોડ થયું નથી.",
     "health.noModule": "સમયરેખા ભાગ લોડ થયો નથી.",
+    "date.today": "આજે",
+    "date.yesterday": "ગઈકાલે",
+    "date.daysAgo": "{n} દિવસ પહેલાં",
+    "date.inDays": "{n} દિવસમાં",
+    "toast.conflictsWaiting": "{n} ન સુલઝેલા અથડામણ નીચે રાહ જુએ છે.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

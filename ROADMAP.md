@@ -72,18 +72,25 @@ drift apart.
       through `t()` and fails above zero.
       *Done when:* adding an untranslated string fails `run-tests.sh`.
 
-- [ ] **R06 · Dates.** Every date in the UI is a raw ISO slice: `2026-11-28`. No
+- [x] **R06 · Dates.** *(done in v0.7.0 — `src/dates.js` with `Intl`, calendar-day
+      arithmetic so 23:00 yesterday is "yesterday" and not "0 days ago", a future
+      and an invalid branch, and 30 checks. Every view now goes through
+      `dateLabel()`.)* Every date in the UI is a raw ISO slice: `2026-11-28`. No
       local format, no relative time, no timezone.
       *Done when:* dates render in the device's locale and a record from today says
       "today" rather than a date.
 
-- [ ] **R07 · Pending conflicts are lost on navigation.** `state.conflicts` lives in
+- [x] **R07 · Pending conflicts are lost on navigation.** *(done in v0.7.0 — the
+      incoming copies are written to storage on import and reconciled again at
+      boot, so a conflict that was resolved on another device simply does not
+      come back.)* `state.conflicts` lives in
       memory. Switch view, reload, or import a second file and the unresolved
       conflicts from the first are gone.
       *Done when:* unresolved conflicts persist across a reload and the review panel
       reappears until they are resolved.
 
-- [ ] **R08 · The sync log is lost on reload.** `state.syncLog` is an in-memory
+- [x] **R08 · The sync log is lost on reload.** *(done in v0.7.0 — persisted, capped
+      at 50, restored at boot.)* `state.syncLog` is an in-memory
       array of 50. The record of what arrived from the other device vanishes with
       the tab.
       *Done when:* the log survives a reload and can be cleared deliberately.
