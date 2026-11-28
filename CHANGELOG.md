@@ -5,6 +5,19 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.21.0] — 2026-11-29
+
+### Added
+- **Bank statement import.** Paste a CSV; the app shows what it understood before it
+  writes anything. Handles date/description/amount, separate debit and credit
+  columns, `Dr`/`Cr`, parentheses for negatives, lakh grouping and quoted commas.
+  Rows it cannot read are counted and named, never guessed at.
+- **Duplicates are skipped.** Importing the same statement twice adds nothing: the
+  fingerprint is date, amount, direction and the description with case and spacing
+  flattened. A deleted record does not block a re-import.
+- **A direction override**, because a file with no negative amounts gives no signal
+  and a salary would otherwise be read as spending.
+
 ## [0.20.0] — 2026-11-28
 
 ### Added

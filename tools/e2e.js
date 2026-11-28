@@ -722,6 +722,60 @@ srv.listen(0,async()=>{
   await p.click('#e-cancel');
   await new Promise(r=>setTimeout(r,300));
 
+  // ---- R33: a bank statement, read and imported once ----
+  await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
+  await new Promise(r=>setTimeout(r,400));
+  const txBeforeImport = await p.evaluate(()=>window.__nidhi.state.records.filter(r=>r.tx).length);
+  await p.click('#statement-open');
+  await new Promise(r=>setTimeout(r,300));
+  const csv = ['Date,Description,Amount',
+    '01/11/2026,UPI/SWIGGY,450.00',
+    '02/11/2026,ELECTRICITY,"1,200.50"',
+    'xx/11/2026,BROKEN,99'].join('\n');
+  await p.evaluate((text)=>{document.getElementById('statement-text').value=text;}, csv);
+  await p.click('#statement-preview');
+  await new Promise(r=>setTimeout(r,600));
+
+  const preview=await p.evaluate(()=>{
+    const out=document.getElementById('statement-out');
+    return {
+      rows:out.querySelectorAll('tbody tr').length,
+      text:out.textContent,
+      importShown:!document.getElementById('statement-import').hidden
+    };
+  });
+  ok('the statement previews its rows', preview.rows===2, 'rows='+preview.rows);
+  ok('and says how many are already there', /already in the ledger/.test(preview.text), preview.text.slice(0,160));
+  ok('and counts the row it could not read', /1 unreadable/.test(preview.text), preview.text.slice(0,160));
+  ok('the import button appears only after a preview', preview.importShown);
+  ok('nothing was written by previewing',
+     (await p.evaluate(()=>window.__nidhi.state.records.filter(r=>r.tx).length))===txBeforeImport);
+
+  await p.click('#statement-import');
+  await new Promise(r=>setTimeout(r,1200));
+  const txAfterImport = await p.evaluate(()=>window.__nidhi.state.records.filter(r=>r.tx).length);
+  ok('importing writes the rows', txAfterImport===txBeforeImport+2, txBeforeImport+' -> '+txAfterImport);
+  ok('the imported transaction has a date and an amount',
+     (await p.evaluate(()=>{
+       const r=window.__nidhi.state.records.filter(x=>x.tx && x.tx.note==='UPI/SWIGGY')[0];
+       return !!(r && r.tx.date==='2026-11-01' && r.tx.amount===45000);
+     })));
+
+  // the same statement again adds nothing
+  await p.click('#statement-open');
+  await new Promise(r=>setTimeout(r,300));
+  await p.evaluate((text)=>{document.getElementById('statement-text').value=text;}, csv);
+  await p.click('#statement-preview');
+  await new Promise(r=>setTimeout(r,700));
+  const again=await p.evaluate(()=>({
+    text:document.getElementById('statement-out').textContent,
+    importShown:!document.getElementById('statement-import').hidden
+  }));
+  ok('a second import of the same file finds everything already there', /0 to import, 2 already/.test(again.text), again.text.slice(0,160));
+  ok('and offers nothing to import', !again.importShown);
+  await p.click('#statement-close');
+  await new Promise(r=>setTimeout(r,300));
+
   // ---- R32: a budget is a limit on a tag, and it knows what is left ----
   await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
   await new Promise(r=>setTimeout(r,400));

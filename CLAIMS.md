@@ -69,6 +69,10 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| A statement is read in the shapes Indian banks export, and unreadable rows are counted not guessed | `Q05`, `Q06` |
+| Importing the same statement twice adds nothing | `Q07` |
+| A date is never silently swapped between day and month | `Q02` |
+| An amount override wins over the file's own sign | `Q07b` |
 | A budget is a limit on a tag, counted inside the month, ignoring deletions | `L10` |
 | A version that dominates is applied, a branch is held, and no-vector records keep the old rule | `M23` |
 | A record that arrives keeps attachments, transactions, schedules and provenance | `M22` |
@@ -146,6 +150,8 @@ workflow is still a claim worth naming:
 - a genuine branch (one device disconnected while both edited) opening the review
   with the local copy left alone
 - a budget set, shown with what is left, and turning over when spending passes it
+- a statement previewed (writing nothing), imported, and imported again to find
+  every row already there
 
 ## What is not claimed
 

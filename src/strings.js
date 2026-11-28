@@ -354,6 +354,12 @@
     "money.budgetPrompt": "Monthly limit for #{tag} in rupees. Empty removes it.",
     "money.budgetTag": "Which tag?",
     "money.budgetSaved": "Budget saved.",
+    "statement.nothing": "Nothing could be read.",
+    "statement.skipped": "{n} row(s) could not be read and will not be imported.",
+    "statement.summary": "{n} to import, {dup} already in the ledger, {skipped} unreadable.",
+    "statement.readAs": "Amounts were read {how}.",
+    "statement.more": "and {n} more",
+    "statement.imported": "{n} transaction(s) imported, {dup} already there.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -681,6 +687,12 @@
     "money.budgetPrompt": "#{tag} की मासिक सीमा रुपये में। खाली छोड़ने पर हट जाएगी।",
     "money.budgetTag": "कौन सा टैग?",
     "money.budgetSaved": "बजट सहेजा गया।",
+    "statement.nothing": "कुछ भी पढ़ा नहीं जा सका।",
+    "statement.skipped": "{n} पंक्तियाँ पढ़ी नहीं जा सकीं और आयात नहीं होंगी।",
+    "statement.summary": "{n} आयात होंगी, {dup} पहले से बही में हैं, {skipped} अपठनीय।",
+    "statement.readAs": "राशियाँ {how} पढ़ी गईं।",
+    "statement.more": "और {n} अधिक",
+    "statement.imported": "{n} लेन-देन आयात हुए, {dup} पहले से थे।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -1008,6 +1020,12 @@
     "money.budgetPrompt": "#{tag} ની માસિક મર્યાદા રૂપિયામાં. ખાલી છોડવાથી દૂર થશે.",
     "money.budgetTag": "કયો ટૅગ?",
     "money.budgetSaved": "બજેટ સાચવ્યું.",
+    "statement.nothing": "કંઈ વાંચી શકાયું નહીં.",
+    "statement.skipped": "{n} લીટીઓ વાંચી શકાઈ નહીં અને આયાત થશે નહીં.",
+    "statement.summary": "{n} આયાત થશે, {dup} પહેલેથી ચોપડામાં છે, {skipped} અવાંચ્ય.",
+    "statement.readAs": "રકમો {how} વાંચવામાં આવી.",
+    "statement.more": "અને {n} વધુ",
+    "statement.imported": "{n} વ્યવહાર આયાત થયા, {dup} પહેલેથી હતા.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

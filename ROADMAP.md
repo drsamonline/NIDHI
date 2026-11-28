@@ -286,7 +286,11 @@ drift apart.
       per account are the two things a household ledger is for.
       *Done when:* a repeat rule generates entries on demand, and a budget shows
       spent-of-cap for the current month.
-- [ ] **R33 · Statement import.** Every bank exports CSV; nothing here reads one.
+- [x] **R33 · Statement import.** *(done in v0.21.0 — a CSV reader for the shapes
+      Indian banks export, a preview that writes nothing, duplicate detection by
+      fingerprint, and a direction override for files that carry no negatives.
+      Unreadable rows are counted and named. **No PDF or Excel reader**: a statement
+      saved as PDF is not read, and saying so is better than a half-parser.)* Every bank exports CSV; nothing here reads one.
       *Done when:* a CSV can be mapped to `amount`, `date`, `description` and
       imported as postings, with duplicates flagged rather than silently added.
 - [ ] **R34 · Currency.** Rupees only, implicitly. State it, or support more.

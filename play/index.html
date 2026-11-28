@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="../docs/apple-touch-icon.png">
 <meta name="theme-color" content="#7a2e2e">
 <link rel="stylesheet" href="../kits/design.css">
-<link rel="stylesheet" href="../src/app.css?v=0.20.0">
+<link rel="stylesheet" href="../src/app.css?v=0.21.0">
 </head>
 <body>
 <a class="skip" href="#list" id="skip-link">Skip to the records</a>
@@ -100,6 +100,36 @@
 
   <section id="money-view" hidden aria-label="Money">
     <div id="money-stats" class="statline"></div>
+    <div id="statement-panel" class="note" hidden>
+      <h3 style="margin:0 0 8px;font-size:1rem">Read a statement</h3>
+      <p class="mut" style="font-size:.8rem;margin:0 0 8px">
+        Paste a CSV exported by your bank. Nothing is written until you confirm, and rows already in the ledger are skipped.
+      </p>
+      <textarea id="statement-text" rows="6" placeholder="Date,Description,Amount&#10;01/11/2026,UPI/SWIGGY,450.00" style="font-family:var(--mono);font-size:.78rem"></textarea>
+      <div class="row two" style="margin-top:8px">
+        <div><label for="statement-from">Account the statement belongs to</label>
+          <select id="statement-from"></select></div>
+        <div><label for="statement-tags">Tag every row</label>
+          <input id="statement-tags" type="text" placeholder="e.g. imported, hdfc" spellcheck="false"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div><label for="statement-read">Read amounts as</label>
+          <select id="statement-read">
+            <option value="">as the file writes them</option>
+            <option value="out">every amount is money out</option>
+            <option value="in">every amount is money in</option>
+          </select></div>
+      </div>
+      <div class="row" style="margin-top:8px;gap:8px">
+        <button id="statement-preview" class="primary">Preview</button>
+        <button id="statement-import" hidden>Import</button>
+        <button id="statement-close">Close</button>
+        <span class="mut" style="font-size:.75rem;align-self:center" id="statement-status"></span>
+      </div>
+      <div id="statement-out" style="margin-top:10px"></div>
+    </div>
+    <p><button class="linkish" id="statement-open">Read a statement</button></p>
+
     <form id="tx-form" autocomplete="off">
       <div class="row two">
         <input id="tx-amount" type="text" inputmode="decimal" placeholder="Amount, e.g. 450.50">
@@ -242,11 +272,12 @@
 <script src="../kits/search-kit.js?v=1.0.0"></script>
 <script src="../kits/crypto-kit.js?v=1.0.0"></script>
 <script src="../kits/ml-kit.js?v=0.1.0"></script>
-<script src="../src/strings.js?v=0.20.0"></script>
-<script src="../src/dates.js?v=0.20.0"></script>
-<script src="../src/exporters.js?v=0.20.0"></script>
-<script src="../src/markdown.js?v=0.20.0"></script>
-<script src="../src/lm.js?v=0.20.0"></script>
+<script src="../src/strings.js?v=0.21.0"></script>
+<script src="../src/dates.js?v=0.21.0"></script>
+<script src="../src/exporters.js?v=0.21.0"></script>
+<script src="../src/markdown.js?v=0.21.0"></script>
+<script src="../src/lm.js?v=0.21.0"></script>
+<script src="../src/statement.js?v=0.21.0"></script>
 <script src="../src/nidhi.js?v=0.2.0"></script>
 <script src="../src/suggest.js?v=0.2.0"></script>
 <script src="../kits/srs-kit.js?v=0.2.0"></script>
@@ -255,8 +286,8 @@
 <script src="../src/timeline.js?v=0.3.0"></script>
 <script src="../src/ledger.js?v=0.3.0"></script>
 <script src="../kits/lan-kit.js?v=1.1.0"></script>
-<script src="../src/sync.js?v=0.20.0"></script>
-<script src="../src/app.js?v=0.20.0"></script>
+<script src="../src/sync.js?v=0.21.0"></script>
+<script src="../src/app.js?v=0.21.0"></script>
 <script>
   /* the Import button opens the hidden file input; kept out of app.js so the
      button and the input can never drift apart */

@@ -9,14 +9,15 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.20.0";
-  var BUILT = "2026-11-28T18:05:00Z";
+  var BUILD = "0.21.0";
+  var BUILT = "2026-11-29T05:30:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
-  var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM;
+  var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM,
+      St = window.NidhiStatement;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -1616,6 +1617,89 @@
     }).catch(function () { return 0; });
   }
 
+  /* ---------- reading a statement ----------
+     Parse, show what was understood, then write only on a second press. The rows
+     it could not read are counted and named; the ones already in the ledger are
+     named too, because "imported 42" and "imported 42, skipped 8" are different
+     statements of the same event. */
+  function openStatement() {
+    var names = Object.keys(Lg.DEFAULT_ACCOUNTS || {}).filter(function (a) {
+      return Lg.typeOf(a, Lg.DEFAULT_ACCOUNTS) === "asset" || a === "card";
+    });
+    $("statement-from").innerHTML = names.map(function (a) {
+      return '<option value="' + esc(a) + '"' + (a === "bank" ? " selected" : "") + ">" + esc(a) + "</option>";
+    }).join("");
+    $("statement-panel").hidden = false;
+    $("statement-open").hidden = true;
+    $("statement-out").innerHTML = "";
+    $("statement-import").hidden = true;
+    $("statement-status").textContent = "";
+    $("statement-text").focus();
+  }
+
+  function previewStatement() {
+    if (!St) { say(t("toast.exportFailed", ""), "bad"); return; }
+    var parsed = St.parse($("statement-text").value);
+    state.statement = parsed;
+    var out = $("statement-out");
+    $("statement-import").hidden = true;
+
+    if (!parsed.ok) {
+      $("statement-status").textContent = t("statement.nothing", "Nothing could be read.");
+      out.innerHTML = '<p class="mut" style="font-size:.8rem">' +
+        esc(tf("statement.skipped", { n: parsed.skipped.length })) + "</p>" +
+        (parsed.skipped.length ? '<ul style="font-size:.76rem;margin:6px 0 0 18px">' +
+          parsed.skipped.slice(0, 8).map(function (x) { return "<li>" + esc(x.line + ": " + x.why) + "</li>"; }).join("") +
+          "</ul>" : "");
+      return;
+    }
+
+    var made = St.toRecords(parsed.rows, {
+      from: $("statement-from").value || "bank",
+      tags: N.cleanTags($("statement-tags").value),
+      force: $("statement-read").value || ""
+    }, state.records);
+    state.statementRows = made;
+
+    var inflow = made.records.filter(function (r) { return r.tx.to === "bank"; }).length;
+    out.innerHTML = '<table><thead><tr><th>' + esc(t("money.date", "Date")) + "</th><th>" +
+      esc(t("money.note", "What for")) + "</th><th class='num'>" + esc(t("money.total", "Total")) + "</th></tr></thead><tbody>" +
+      parsed.rows.slice(0, 12).map(function (r) {
+        return "<tr><td>" + esc(r.date) + "</td><td>" + esc(r.note) + '</td><td class="num">' +
+          (r.direction === "in" ? "+" : "−") + "₹" + Lg.rupees(r.amount) + "</td></tr>";
+      }).join("") + "</tbody></table>" +
+      (parsed.rows.length > 12 ? '<p class="mut" style="font-size:.75rem">' +
+        esc(tf("statement.more", { n: parsed.rows.length - 12 })) + "</p>" : "") +
+      '<p style="font-size:.82rem;margin:8px 0 0">' + esc(tf("statement.summary", {
+        n: made.records.length, dup: made.duplicates.length, skipped: parsed.skipped.length
+      })) + "</p>" +
+      '<p class="mut" style="font-size:.76rem">' + esc(tf("statement.readAs", { how: parsed.readAs })) + "</p>";
+
+    $("statement-status").textContent = "";
+    $("statement-import").hidden = made.records.length === 0;
+  }
+
+  function commitStatement() {
+    var made = state.statementRows;
+    if (!made || !made.records.length) return;
+    var now = new Date().toISOString();
+    var records = made.records.map(function (r, i) {
+      var rec = N.newRecord(r, { id: "imp-" + now.replace(/\D/g, "") + "-" + i });
+      rec.tx = r.tx;
+      return rec;
+    });
+    Promise.all(records.map(put)).then(function () {
+      say(tf("statement.imported", { n: records.length, dup: made.duplicates.length }), "good");
+      offerUndo("statement", function () {
+        return Promise.all(records.map(function (r) { return put(N.remove(r)); }));
+      });
+      $("statement-panel").hidden = true;
+      $("statement-open").hidden = false;
+      state.statementRows = null;
+      render();
+    });
+  }
+
   /* ---------- the model (optional) ----------
      Off unless someone turns it on, and the draft button does not exist until
      they do. Every provider states what leaves the device, in the sheet, before
@@ -2066,6 +2150,16 @@
     $("e-suggest-btn").addEventListener("click", runSuggest);
     $("e-preview-btn").addEventListener("click", togglePreview);
     $("e-draft-btn").addEventListener("click", draftFromText);
+    $("statement-open").addEventListener("click", openStatement);
+    $("statement-close").addEventListener("click", function () {
+      $("statement-panel").hidden = true;
+      $("statement-open").hidden = false;
+    });
+    $("statement-preview").addEventListener("click", previewStatement);
+    $("statement-read").addEventListener("change", function () {
+      if (state.statement && state.statement.ok) previewStatement();
+    });
+    $("statement-import").addEventListener("click", commitStatement);
     $("e-attach-btn").addEventListener("click", function () { $("e-file-input").click(); });
     /* The input is cleared only once the bytes are read. Clearing it first
        invalidates the File handles, and `arrayBuffer()` on one of those never
