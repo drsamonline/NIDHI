@@ -1,0 +1,48 @@
+name: browser
+
+# The view layer, checked where nobody can forget it. Everything in CLAIMS.md
+# under "covered by the browser suite" is gated here rather than by promise.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # puppeteer-core drives whatever browser it is pointed at; the full package
+      # is installed only to fetch and locate a Chrome for it.
+      - name: Install a browser
+        run: |
+          npm init -y >/dev/null 2>&1 || true
+          npm i --no-audit --no-fund puppeteer@23 >/dev/null
+          echo "PUPPETEER_EXECUTABLE_PATH=$(node -p "require('puppeteer').executablePath()")" >> "$GITHUB_ENV"
+
+      - name: The app
+        run: node tools/e2e.js
+
+      - name: Two devices over a real host
+        run: node tools/e2e-sync.js
+
+      - name: First run, manifest, offline
+        run: node tools/e2e-pwa.js
+
+      - name: The optional model
+        run: node tools/e2e-lm.js
+
+      - name: The single file
+        run: python3 tools/build.py --src play/index.html --out dist/index.html

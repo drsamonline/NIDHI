@@ -91,6 +91,25 @@ run "integrity: detects add" bash -c "! python3 tools/verify.py check '$TMP/vaul
 run "snapshot writes and rotates" bash -c "python3 tools/snapshot.py '$TMP/vault' --to '$TMP/snaps' --keep 2 && python3 tools/snapshot.py '$TMP/vault' --to '$TMP/snaps' --keep 2 && python3 tools/snapshot.py '$TMP/vault' --to '$TMP/snaps' --keep 2 && [ \$(ls '$TMP/snaps' | wc -l) -eq 2 ]"
 rm -rf "$TMP"
 
+# 5b. the version, and the changelog entry that goes with it
+APP_VERSION="$(sed -n 's/.*var BUILD = "\([0-9.]*\)".*/\1/p' src/app.js | head -1)"
+FILE_VERSION="$(tr -d ' \n' < VERSION)"
+if [ -n "$APP_VERSION" ] && [ "$APP_VERSION" = "$FILE_VERSION" ]; then
+  PASS=$((PASS+1)); ROWS+=("| VERSION matches the build stamp | pass | \`$FILE_VERSION\` |")
+  echo "  PASS  VERSION matches the build stamp ($FILE_VERSION)"
+else
+  FAIL=$((FAIL+1)); ROWS+=("| VERSION matches the build stamp | **FAIL** | VERSION says \`$FILE_VERSION\`, app.js says \`$APP_VERSION\` |")
+  echo "  FAIL  VERSION matches the build stamp (VERSION=$FILE_VERSION app.js=$APP_VERSION)"
+fi
+
+if grep -q "^## \[$FILE_VERSION\]" CHANGELOG.md; then
+  PASS=$((PASS+1)); ROWS+=("| CHANGELOG has an entry for this version | pass | \`$FILE_VERSION\` |")
+  echo "  PASS  CHANGELOG has an entry for $FILE_VERSION"
+else
+  FAIL=$((FAIL+1)); ROWS+=("| CHANGELOG has an entry for this version | **FAIL** | no section for \`$FILE_VERSION\` |")
+  echo "  FAIL  CHANGELOG has no entry for $FILE_VERSION"
+fi
+
 # 6. claims
 # Every id in CLAIMS.md must be an id some suite actually printed, or one this
 # runner provides itself (integrity, build, snapshot). A prefix whitelist was not

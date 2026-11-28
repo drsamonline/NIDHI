@@ -101,7 +101,10 @@ drift apart.
       the tab.
       *Done when:* the log survives a reload and can be cleared deliberately.
 
-- [ ] **R09 · A claim check for the app, not only the model.** Every check in
+- [x] **R09 · A claim check for the app, not only the model.** *(done in v0.17.0 —
+      `.github/workflows/browser.yml` runs all four browser suites on every push, so
+      the claims in CLAIMS.md under "checked by the browser suite" are gated rather
+      than promised.)* Every check in
       `CLAIMS.md` today is either a Node test or a Python tool. The view layer is
       only covered by `tools/e2e.js`, which is not in the gate.
       *Done when:* the browser suite can run in CI and its result appears in

@@ -1,0 +1,151 @@
+# Changelog
+
+Every release, what changed, and why. Versions are build numbers, not promises —
+this is a personal vault, not a product with a support contract.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
+
+## [0.17.0] — 2026-11-28
+
+### Added
+- **Attachments.** Attach files to a record. Metadata travels with the record; the
+  bytes live in a separate IndexedDB database beside it, so exports and sync
+  payloads stay small. Ten files per record, 8 MB each, 24 MB total, all refused
+  before anything is written. Attachments ride along in the Markdown zip.
+
+### Fixed
+- web-kit's storage helper opens the database at version 1 and creates only the
+  store it is asked for, so a second object store in the same database can never
+  exist. Attachments open their own database instead.
+- A `File` handle from an `<input>` is invalidated when the input is cleared, and
+  `arrayBuffer()` on one never settles — the file silently never landed. The input
+  is now cleared only after the bytes are read.
+
+## [0.16.0] — 2026-11-28
+
+### Added
+- **An optional model**, off by default: Ollama on localhost, your own
+  OpenAI-compatible key, or the fleet's `lm-kit` demo checkpoint running in the tab
+  with no key and no network. When a drafting provider is on, the editor gains a
+  *Draft from text* button whose answer is validated against the editor's rules.
+- `lm-kit` vendored: 44 KB of WebAssembly, a 1.1 MB checkpoint, a mini-WASI shim.
+
+### Fixed
+- Choosing *Off* hid the Save button, because Save lived inside the provider
+  fields — the model could be turned on and never off.
+
+## [0.15.0] — 2026-11-28
+
+### Added
+- **Edit a posted transaction**, with the transaction list the money view never
+  had. An edit is revalidated, so one that would unbalance the books is refused.
+- **Closing balances** per month, and the last one equals net worth by construction.
+
+### Fixed
+- Net worth subtracted a liability's balance although balances are credit-negative,
+  counting a debt twice and treating a card in credit as debt.
+
+## [0.14.0] — 2026-11-28
+
+### Added
+- The filing suggester reads **Hindi and Gujarati**: words are found with
+  `[\p{L}\p{M}\p{N}']+` and ml-kit is handed a surrogate, so its tf-idf and cosine
+  run unchanged. `\p{M}` matters — without it every Devanagari word is cut at its
+  first matra.
+
+## [0.13.0] — 2026-11-28
+
+### Added
+- The list renders **one page of 60** and appends on request.
+- A **storage quota** warning at 80%, with the remedy named.
+- The health timeline renders 40 entries with a control for the rest.
+
+### Changed
+- The search index is built on the first query rather than on every save.
+
+## [0.12.0] — 2026-11-28
+
+### Added
+- **Rename a tag** across the vault, folding into an existing tag.
+- **Markdown preview** in the editor, escaping everything before adding anything.
+- Word and character count, and a saved/unsaved marker.
+- **Search highlighting**, from data the model returns rather than a regex over HTML.
+
+## [0.11.0] — 2026-11-28
+
+### Added
+- **First-run guidance**: three ordinary records that link to each other.
+- **Installable**: a manifest with icons drawn in code, and a service worker that is
+  network-first with a cache fallback, same-origin only.
+
+## [0.10.0] — 2026-11-28
+
+### Added
+- **Import preview**: the counts before the write, and nothing written until confirmed.
+- **Export formats**: JSON as the backup, a Markdown bundle as a zip written by hand,
+  and CSV through web-kit's escaping and formula guard.
+
+## [0.9.0] — 2026-11-28
+
+### Added
+- A **help sheet** on `?`, a focus trap, a skip link, and focus returning to the
+  record the editor came from.
+- **Keyboard**: 1–5 switch views with `aria-current`, `N` opens a record.
+
+## [0.8.0] — 2026-11-28
+
+### Added
+- **Tag row** ranked by count, combining with folder and search.
+- **Bulk operations**: select, move, tag, delete.
+- **Undo** for a move, a tag and a delete — not for a purge, which cannot be reversed.
+
+### Fixed
+- The toast's Undo button could never be clicked: the toast is `pointer-events:none`.
+- Toggling a checkbox re-rendered the list and destroyed the node just clicked.
+
+## [0.7.0] — 2026-11-28
+
+### Added
+- Dates in the reader's locale, counted in calendar days.
+- Pending conflicts and the sync log survive a reload.
+
+## [0.6.0] — 2026-11-28
+
+### Added
+- **188 strings in English, Hindi and Gujarati**, and `tests/test-i18n.js` to stop a
+  literal creeping back into a display sink.
+
+## [0.5.0] — 2026-11-28
+
+### Added
+- **Undelete**: deletion keeps the text, `purge()` is the real erase.
+- **Draft autosave** and a draft offered back after a reload.
+- Continuous integration, and a claims gate that checks the check exists.
+
+## [0.4.0] — 2026-11-28
+
+### Added
+- **Sync** between two devices over the local network, with an optional host that
+  stores nothing. Merge on arrival, field by field.
+
+### Fixed
+- The `/` shortcut stole focus from any field, turning a host address into `http:`.
+
+## [0.3.0] — 2026-11-28
+
+### Added
+- **Review**, **Health** and **Money** views over the same records.
+
+## [0.2.0] — 2026-11-28
+
+### Added
+- **Filing suggestions** from the vault's own records, via ml-kit.
+- **Conflict-aware import**: a review panel naming the fields that differ.
+
+## [0.1.0] — 2026-11-28
+
+### Added
+- The record model, the editor, ranked search, backlinks, sealing, export and
+  import; integrity and snapshot tools; `CLAIMS.md` and the generated report.
+
+[0.17.0]: https://github.com/drsamonline/NIDHI/compare/v0.16.0...v0.17.0

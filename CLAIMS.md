@@ -94,11 +94,12 @@ The ids below are the ones the suites print. `M` is the record model
 | The shipped app is one file with no external local references | `B02`, `B03` |
 | The source parses | `B01` |
 
-## Covered by the browser suite, not by the gate
+## Checked by the browser suite
 
-These behaviours are real and tested, but the checks live in `tools/e2e.js` and
-`tools/e2e-sync.js`, which need a browser and are not part of `run-tests.sh`. They
-are listed here so the distinction is visible rather than implied:
+These behaviours are tested in `tools/e2e*.js`, which need a browser. They run on
+every push in the `browser` workflow, so they are gated — just by a different job
+from `run-tests.sh`. Listed here because a claim whose check lives in another
+workflow is still a claim worth naming:
 
 - deleting a record, finding it in Recently deleted, and restoring it
 - purging erases the text and keeps the marker
