@@ -345,6 +345,7 @@
     "sync.found": "Found on this network",
     "sync.picked": "Address filled in. Add the PIN and connect.",
     "sync.noScan": "Discovery is not available here.",
+    "sync.asked": "{n} record(s) changed on both devices — review below.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -663,6 +664,7 @@
     "sync.found": "इस नेटवर्क पर मिले",
     "sync.picked": "पता भर गया। पिन डालकर जोड़ें।",
     "sync.noScan": "यहाँ खोज उपलब्ध नहीं है।",
+    "sync.asked": "{n} अभिलेख दोनों ओर बदले — नीचे देखें।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -981,6 +983,7 @@
     "sync.found": "આ નેટવર્ક પર મળ્યું",
     "sync.picked": "સરનામું ભરાયું. પિન નાખીને જોડો.",
     "sync.noScan": "અહીં શોધ ઉપલબ્ધ નથી.",
+    "sync.asked": "{n} રેકોર્ડ બંને બાજુ બદલાયા — નીચે જુઓ.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

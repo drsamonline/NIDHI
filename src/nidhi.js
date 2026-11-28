@@ -261,7 +261,7 @@
   function reconcile(incoming, existing) {
     var byId = {};
     (existing || []).forEach(function (r) { byId[r.id] = r; });
-    var fresh = [], identical = [], conflicts = [], invalid = [];
+    var fresh = [], identical = [], conflicts = [], invalid = [], updated = [];
 
     (incoming || []).forEach(function (raw) {
       var rec = carryExtra(raw, newRecord(raw, { id: raw && raw.id }));
@@ -277,6 +277,16 @@
       if (!have) { fresh.push(rec); return; }
       if (sameRecord(have, rec)) { identical.push(rec.id); return; }
 
+      /* With vectors on both copies, "we both edited this" and "they edited it
+         after me" stop looking the same. Only a genuine branch is a conflict;
+         a newer version is simply newer, and is applied without asking. */
+      if (hasVV(have) && hasVV(rec)) {
+        var cmp = compareVV(rec.vv, have.vv);
+        if (cmp === "dominates") { updated.push(rec); return; }
+        if (cmp === "dominated" || cmp === "equal") { identical.push(rec.id); return; }
+        /* concurrent: fall through to the conflict below */
+      }
+
       var m = merge(have, rec);
       var fields = [];
       ["title", "body", "folder", "tags"].forEach(function (k) {
@@ -287,7 +297,44 @@
       conflicts.push({ local: have, remote: rec, merged: m.record, fields: fields });
     });
 
-    return { fresh: fresh, identical: identical, conflicts: conflicts, invalid: invalid };
+    return { fresh: fresh, identical: identical, conflicts: conflicts, invalid: invalid, updated: updated };
+  }
+
+  /* ---------- version vectors ----------
+     A timestamp cannot tell "the other device edited this after me" from "we both
+     edited it". A vector can: each device keeps a counter, every write increments
+     its own, and two copies are concurrent only when neither one's vector
+     dominates the other's. That is the difference between a conflict worth asking
+     about and an ordinary edit worth applying. */
+
+  function stamp(rec, deviceId, clock) {
+    if (!deviceId) return rec;
+    var vv = {};
+    Object.keys(rec.vv || {}).forEach(function (k) { vv[k] = Number(rec.vv[k]) || 0; });
+    vv[deviceId] = (vv[deviceId] || 0) + 1;
+    return touch(rec, { vv: vv }, clock);
+  }
+
+  /* "equal" | "dominates" (a is newer) | "dominated" (b is newer) | "concurrent" */
+  function compareVV(a, b) {
+    a = a || {}; b = b || {};
+    var keys = {};
+    Object.keys(a).forEach(function (k) { keys[k] = 1; });
+    Object.keys(b).forEach(function (k) { keys[k] = 1; });
+    var aAhead = false, bAhead = false;
+    Object.keys(keys).forEach(function (k) {
+      var x = Number(a[k]) || 0, y = Number(b[k]) || 0;
+      if (x > y) aAhead = true;
+      else if (y > x) bAhead = true;
+    });
+    if (aAhead && bAhead) return "concurrent";
+    if (aAhead) return "dominates";
+    if (bAhead) return "dominated";
+    return "equal";
+  }
+
+  function hasVV(rec) {
+    return !!(rec && rec.vv && Object.keys(rec.vv).length);
   }
 
   function sameRecord(a, b) {
@@ -538,6 +585,9 @@
     alive: alive,
     stats: stats,
     tagCounts: tagCounts,
+    stamp: stamp,
+    compareVV: compareVV,
+    hasVV: hasVV,
     attach: attach,
     detach: detach,
     fileIds: fileIds,

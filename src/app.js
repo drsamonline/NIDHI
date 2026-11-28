@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.18.0";
-  var BUILT = "2026-11-28T16:40:00Z";
+  var BUILD = "0.19.0";
+  var BUILT = "2026-11-28T17:25:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -248,7 +248,12 @@
   function put(rec) {
     var at = -1;
     for (var i = 0; i < state.records.length; i++) if (state.records[i].id === rec.id) { at = i; break; }
-    if (!state.applyingRemote) rec = Object.assign({}, rec, { by: deviceId() });
+    if (!state.applyingRemote) {
+      /* a local write records who made it and bumps this device's counter, so a
+         later exchange can tell a branch from an edit */
+      rec = Object.assign({}, rec, { by: deviceId() });
+      rec = N.stamp(rec, rec.by);
+    }
     if (at === -1) state.records.push(rec); else state.records[at] = rec;
     scheduleIndex();
     scheduleCache();
@@ -995,17 +1000,34 @@
         renderSync();
       },
       onRecords: function (env) {
-        var res = Sy.mergeIncoming(state.records, env.records, { Nidhi: N });
+        var res = Sy.mergeIncoming(state.records, env.records, { Nidhi: N, ask: true });
         if (!res.ok) { syncNote(tf("sync.ignored", { error: res.error })); renderSync(); return; }
-        var touched = res.log.added.length + res.log.merged.length;
-        if (!touched) { syncNote(tf("sync.receivedNothing", { n: env.count })); renderSync(); return; }
+        var asked = (res.log.asked || []).length;
+        if (asked) {
+          var known = {};
+          state.conflicts.forEach(function (c) { known[c.local.id] = true; });
+          res.log.asked.forEach(function (c) { if (!known[c.local.id]) state.conflicts.push(c); });
+          savePendingConflicts();
+          drawConflicts();
+          syncNote(tf("sync.asked", { n: asked }));
+        }
+
+        var touched = res.log.added.length + res.log.merged.length + res.log.updated.length;
+        if (!touched) {
+          if (!asked) syncNote(tf("sync.receivedNothing", { n: env.count }));
+          renderSync();
+          return;
+        }
         state.applyingRemote = true;
         Promise.all(res.records.filter(function (r) {
-          return res.log.added.indexOf(r.id) !== -1 || res.log.merged.some(function (m) { return m.id === r.id; });
+          return res.log.added.indexOf(r.id) !== -1 ||
+            res.log.updated.indexOf(r.id) !== -1 ||
+            res.log.merged.some(function (m) { return m.id === r.id; });
         }).map(put)).then(function () {
           state.applyingRemote = false;
           syncNote(tf("sync.received", {
-            device: env.device || "?", added: res.log.added.length, merged: res.log.merged.length
+            device: env.device || "?", added: res.log.added.length + res.log.updated.length,
+            merged: res.log.merged.length
           }) + (res.log.rejected.length ? tf("sync.receivedRejected", { n: res.log.rejected.length }) : ""));
           render();
         });

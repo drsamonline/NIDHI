@@ -40,7 +40,7 @@
     opts = opts || {};
     var N = opts.Nidhi || Model();
     var now = opts.now == null ? Date.now() : opts.now;
-    var log = { added: [], merged: [], identical: [], rejected: [], asked: [] };
+    var log = { added: [], merged: [], updated: [], identical: [], rejected: [], asked: [] };
 
     if (!N) return { records: records || [], log: log, ok: false, error: "the record model is not loaded" };
     if (!Array.isArray(incoming)) return { records: records || [], log: log, ok: false, error: "no records in the message" };
@@ -49,6 +49,12 @@
     var out = (records || []).slice();
 
     res.fresh.forEach(function (r) { out.push(r); log.added.push(r.id); });
+
+    /* a version that dominates the local copy is simply newer: apply it */
+    (res.updated || []).forEach(function (r) {
+      for (var i = 0; i < out.length; i++) { if (out[i].id === r.id) { out[i] = r; break; } }
+      log.updated.push(r.id);
+    });
     res.identical.forEach(function (id) { log.identical.push(id); });
     res.invalid.forEach(function (x) { log.rejected.push(x); });
 

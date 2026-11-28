@@ -90,6 +90,57 @@ const results=[]; const ok=(n,c,d)=>results.push({n,ok:!!c,d});
   ok('a wrong PIN does not join', /^not connected/.test(stC), stC);
   ok('and receives nothing', cCards===0, 'cards='+cCards);
 
+  // ---- R49: vectors tell an ordinary edit from a real branch ----
+  // an edit on one device propagates without a review
+  await B.evaluate(()=>{const c=document.querySelector('#list .card'); c.focus(); c.click();});
+  await B.waitForSelector('#editor:not([hidden])');
+  await new Promise(r=>setTimeout(r,300));
+  await B.evaluate(()=>{document.getElementById('e-body').value='edited on B'; window.__nidhi.state.draftTouched=true;});
+  await B.click('#e-save');
+  await new Promise(r=>setTimeout(r,1500));
+  const syncedBody=await A.evaluate(()=>{
+    const r=window.__nidhi.state.records.filter(x=>x.body&&x.body.indexOf('edited on B')!==-1)[0];
+    return r ? r.body : '';
+  });
+  ok('an ordinary edit propagates', syncedBody==='edited on B', syncedBody);
+  ok('and asks nothing', (await A.evaluate(()=>window.__nidhi.state.conflicts.length))===0,
+     'conflicts='+(await A.evaluate(()=>window.__nidhi.state.conflicts.length)));
+
+  // two devices editing the same record without seeing each other is a branch
+  await B.evaluate(()=>document.getElementById('sync-stop').click());
+  await new Promise(r=>setTimeout(r,600));
+  await A.evaluate(()=>{const c=document.querySelector('#list .card'); c.focus(); c.click();});
+  await A.waitForSelector('#editor:not([hidden])');
+  await new Promise(r=>setTimeout(r,300));
+  await A.evaluate(()=>{document.getElementById('e-body').value='edited on A'; window.__nidhi.state.draftTouched=true;});
+  await A.click('#e-save');
+  await new Promise(r=>setTimeout(r,700));
+  await B.evaluate(()=>{const c=document.querySelector('#list .card'); c.focus(); c.click();});
+  await B.waitForSelector('#editor:not([hidden])');
+  await new Promise(r=>setTimeout(r,300));
+  await B.evaluate(()=>{document.getElementById('e-body').value='edited on B twice'; window.__nidhi.state.draftTouched=true;});
+  await B.click('#e-save');
+  await new Promise(r=>setTimeout(r,700));
+
+  // B comes back and offers its vault
+  await B.evaluate(()=>document.querySelector('[data-view="sync"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  await B.evaluate((h)=>{
+    document.getElementById('sync-url').value=h;
+    document.getElementById('sync-pin').value='4821';
+    document.getElementById('sync-form').dispatchEvent(new Event('submit',{cancelable:true}));
+  }, hostUrl);
+  await new Promise(r=>setTimeout(r,2500));
+
+  const branch=await A.evaluate(()=>({
+    conflicts: window.__nidhi.state.conflicts.length,
+    review: !document.getElementById('review').hidden,
+    body: (window.__nidhi.state.records[0]||{}).body
+  }));
+  ok('a genuine branch is held for review', branch.conflicts>0, JSON.stringify(branch));
+  ok('and the review is open', branch.review, JSON.stringify(branch));
+  ok('with the local copy left alone', branch.body==='edited on A', branch.body);
+
   // ---- R48: a pair line fills all three fields ----
   await A.evaluate(()=>document.querySelector('[data-view="sync"]').click());
   await new Promise(r=>setTimeout(r,300));

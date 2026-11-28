@@ -5,6 +5,18 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.19.0] — 2026-11-28
+
+### Added
+- **Version vectors.** Each record carries a counter per device, bumped on every
+  local write. Two copies conflict only when neither one's vector dominates the
+  other's — so an ordinary edit on the other device is applied, and only a genuine
+  branch is held for review. Records written before this fall back to timestamps.
+
+### Changed
+- A live conflict now opens the review and leaves the local copy untouched, instead
+  of merging newest-wins in the background.
+
 ## [0.18.0] — 2026-11-28
 
 ### Added

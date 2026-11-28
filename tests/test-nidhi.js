@@ -358,6 +358,49 @@ const FIXED = () => new Date("2026-11-28T06:00:00.000Z");
   eq("M22 a deletion still clears the body", dead.body, "");
 }
 
+/* M23 — version vectors tell a branch from a later edit */
+{
+  const F = () => new Date("2026-11-28T06:00:00Z");
+  const base = () => N.newRecord({ title: "x", body: "v0" }, { id: "r-1", clock: F });
+
+  eq("M23 equal vectors", N.compareVV({ a: 1 }, { a: 1 }), "equal");
+  eq("M23 one side ahead", N.compareVV({ a: 2 }, { a: 1 }), "dominates");
+  eq("M23 and the other way", N.compareVV({ a: 1 }, { a: 2 }), "dominated");
+  eq("M23 a genuine branch", N.compareVV({ a: 2, b: 1 }, { a: 1, b: 2 }), "concurrent");
+  eq("M23 a device the other has never seen", N.compareVV({ a: 1, b: 1 }, { a: 1 }), "dominates");
+  eq("M23 empty against empty", N.compareVV({}, {}), "equal");
+
+  const once = N.stamp(base(), "devA", F);
+  eq("M23 a write increments its own counter", once.vv, { devA: 1 });
+  eq("M23 and again", N.stamp(once, "devA", F).vv, { devA: 2 });
+  eq("M23 another device adds its own", N.stamp(once, "devB", F).vv, { devA: 1, devB: 1 });
+  eq("M23 the original is untouched", base().vv, undefined);
+
+  /* a later edit on the other device is not a conflict */
+  const mine = N.stamp(base(), "devA", F);
+  const later = N.stamp(N.stamp(N.newRecord({ title: "x", body: "edited" }, { id: "r-1", clock: F }), "devA", F), "devB", F);
+  const r1 = N.reconcile([later], [mine]);
+  eq("M23 a version that dominates is applied, not asked about", r1.updated.length, 1);
+  eq("M23 with no conflict raised", r1.conflicts.length, 0);
+
+  const r2 = N.reconcile([mine], [later]);
+  eq("M23 a version already known is ignored", r2.identical.length, 1);
+  eq("M23 with no conflict either", r2.conflicts.length, 0);
+
+  /* two devices editing independently is a conflict */
+  const aEdit = N.stamp(N.newRecord({ title: "x", body: "A" }, { id: "r-1", clock: F }), "devA", F);
+  const bEdit = N.stamp(N.newRecord({ title: "x", body: "B" }, { id: "r-1", clock: F }), "devB", F);
+  const r3 = N.reconcile([bEdit], [aEdit]);
+  eq("M23 a branch is a conflict", r3.conflicts.length, 1);
+  eq("M23 with both copies kept", [r3.conflicts[0].local.body, r3.conflicts[0].remote.body], ["A", "B"]);
+
+  /* records written before vectors existed still work, the old way */
+  const oldLocal = N.newRecord({ title: "x", body: "old local" }, { id: "r-2", clock: F });
+  const oldRemote = N.newRecord({ title: "x", body: "old remote" }, { id: "r-2", clock: F });
+  oldRemote.updated = "2026-11-29T00:00:00.000Z";
+  eq("M23 without vectors the old rule still applies", N.reconcile([oldRemote], [oldLocal]).conflicts.length, 1);
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi record model — " + (pass + fail) + " checks");

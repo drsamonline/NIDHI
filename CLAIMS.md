@@ -69,6 +69,7 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| A version that dominates is applied, a branch is held, and no-vector records keep the old rule | `M23` |
 | A record that arrives keeps attachments, transactions, schedules and provenance | `M22` |
 | A pairing line carries the address, room and PIN, and refuses anything else | `N10` |
 | A merge can be asked instead of decided, and hands both copies back | `N11` |
@@ -140,6 +141,9 @@ workflow is still a claim worth naming:
 - removing an attachment clearing both the list and the reference
 - a pair line filling the address, room and PIN
 - discovery explaining that localhost has no subnet to scan
+- an ordinary edit propagating with nothing asked
+- a genuine branch (one device disconnected while both edited) opening the review
+  with the local copy left alone
 
 ## What is not claimed
 
