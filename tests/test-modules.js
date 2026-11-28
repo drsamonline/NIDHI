@@ -1,0 +1,215 @@
+#!/usr/bin/env node
+/* Tests for the three module views: learning cards, health timeline, ledger.
+ * Run: node tests/test-modules.js
+ */
+"use strict";
+const N = require("../src/nidhi.js");
+const Cards = require("../src/cards.js");
+const TL = require("../src/timeline.js");
+const L = require("../src/ledger.js");
+
+let pass = 0, fail = 0;
+const failures = [];
+function ok(name, cond, detail) { if (cond) { pass++; return; } fail++; failures.push(name + (detail ? " — " + detail : "")); }
+function eq(name, a, b) { ok(name, JSON.stringify(a) === JSON.stringify(b), "got " + JSON.stringify(a) + ", want " + JSON.stringify(b)); }
+
+const FIXED = () => new Date("2026-11-28T06:00:00.000Z");
+const NOW = Date.parse("2026-11-28T06:00:00.000Z");
+const DAY = 86400000;
+
+/* ---------------- learning cards ---------------- */
+
+/* C01 — only learning-folder records are cards */
+{
+  const recs = [
+    N.newRecord({ title: "Card A", body: "back a", folder: "learning" }, { id: "r-1", clock: FIXED }),
+    N.newRecord({ title: "Note B", body: "not a card", folder: "notes" }, { id: "r-2", clock: FIXED }),
+    N.newRecord({ title: "Sealed C", folder: "learning" }, { id: "r-3", clock: FIXED })
+  ];
+  recs[2].sealed = true; recs[2].cipher = "QUJD";
+  eq("C01 one card", Cards.due(recs, NOW).map(r => r.id), ["r-1"]);
+}
+
+/* C02 — a new card is due now */
+{
+  const r = N.newRecord({ title: "New card", body: "b", folder: "learning" }, { id: "r-1", clock: FIXED });
+  ok("C02 unseen card is due", Cards.isDue(r, NOW));
+  eq("C02 due list has it", Cards.due([r], NOW).length, 1);
+}
+
+/* C03 — grading schedules forward and stores the schedule on the record */
+{
+  const r = N.newRecord({ title: "Card", body: "b", folder: "learning" }, { id: "r-1", clock: FIXED });
+  const good = Cards.grade(r, 4, NOW);
+  ok("C03 reps recorded", good.srs.reps === 1, JSON.stringify(good.srs));
+  ok("C03 due tomorrow", good.srs.due === NOW + 1 * DAY, "due in " + ((good.srs.due - NOW) / DAY) + " days");
+  ok("C03 original untouched", r.srs === undefined);
+  ok("C03 not due immediately after", !Cards.isDue(good, NOW));
+  ok("C03 due once the day passes", Cards.isDue(good, NOW + 2 * DAY));
+}
+
+/* C04 — a lapse resets the interval and counts */
+{
+  const r = N.newRecord({ title: "Card", body: "b", folder: "learning" }, { id: "r-1", clock: FIXED });
+  const twice = Cards.grade(Cards.grade(r, 5, NOW), 5, NOW + DAY);
+  const lapsed = Cards.grade(twice, 2, NOW + 2 * DAY);
+  ok("C04 lapse counted", lapsed.srs.lapses === 1, JSON.stringify(lapsed.srs));
+  ok("C04 reps reset", lapsed.srs.reps === 0);
+  ok("C04 interval back to a day", lapsed.srs.interval === 1);
+}
+
+/* C05 — the three buttons map to real SM-2 qualities */
+{
+  eq("C05 three grades", Cards.GRADES.map(g => g.key), ["again", "good", "easy"]);
+  ok("C05 again is a lapse", Cards.GRADES[0].quality < 3);
+  ok("C05 easy beats good", Cards.GRADES[2].quality > Cards.GRADES[1].quality);
+}
+
+/* C06 — stats */
+{
+  const recs = [
+    N.newRecord({ title: "A", folder: "learning" }, { id: "r-1", clock: FIXED }),
+    Cards.grade(N.newRecord({ title: "B", folder: "learning" }, { id: "r-2", clock: FIXED }), 4, NOW)
+  ];
+  const s = Cards.stats(recs, NOW);
+  eq("C06 total", s.total, 2);
+  eq("C06 one due", s.due, 1);
+  eq("C06 one learned", s.learned, 1);
+  eq("C06 one unseen", s.unseen, 1);
+}
+
+/* ---------------- health timeline ---------------- */
+
+/* H01 — health records become a dated timeline, oldest first */
+{
+  const recs = [
+    N.newRecord({ title: "Itch", body: "worse at night", folder: "health", tags: "skin" }, { id: "r-2", clock: () => new Date("2026-11-20T00:00:00Z") }),
+    N.newRecord({ title: "Started remedy", body: "sulphur 30", folder: "health" }, { id: "r-1", clock: () => new Date("2026-11-10T00:00:00Z") }),
+    N.newRecord({ title: "Budget", folder: "finance" }, { id: "r-3", clock: FIXED })
+  ];
+  const tl = TL.timeline(recs);
+  eq("H01 two events", tl.length, 2);
+  eq("H01 oldest first", tl.map(e => e.when), ["2026-11-10", "2026-11-20"]);
+  ok("H01 text carries the title", /Started remedy/.test(tl[0].text));
+}
+
+/* H02 — severity is clamped to 1..5 and reaches the summary */
+{
+  const recs = [
+    { ...N.newRecord({ title: "A", folder: "health" }, { id: "r-1", clock: FIXED }), severity: 9 },
+    { ...N.newRecord({ title: "B", folder: "health" }, { id: "r-2", clock: FIXED }), severity: 0 }
+  ];
+  const s = TL.summary(recs);
+  eq("H02 count", s.count, 2);
+  eq("H02 max clamped to 5", s.maxSeverity, 5);
+  ok("H02 average between the two clamped values", s.avgSeverity >= 1 && s.avgSeverity <= 5, "avg " + s.avgSeverity);
+}
+
+/* H03 — a sealed health record contributes its title but never its text */
+{
+  const sealed = { ...N.newRecord({ title: "Private", folder: "health" }, { id: "r-1", clock: FIXED }), sealed: true, cipher: "QUJD", body: "" };
+  const tl = TL.timeline([sealed]);
+  eq("H03 one event", tl.length, 1);
+  ok("H03 sealed marked", /sealed/.test(tl[0].text), tl[0].text);
+  ok("H03 no cipher leaked", !/QUJD/.test(JSON.stringify(tl)));
+}
+
+/* H04 — severity series skips records with no severity */
+{
+  const recs = [
+    { ...N.newRecord({ title: "A", folder: "health" }, { id: "r-1", clock: FIXED }), severity: 3 },
+    N.newRecord({ title: "B", folder: "health" }, { id: "r-2", clock: FIXED })
+  ];
+  eq("H04 one point", TL.severitySeries(recs).length, 1);
+}
+
+/* ---------------- ledger ---------------- */
+
+/* L01 — a transaction must balance and must name two different accounts */
+{
+  ok("L01 valid post", L.post({ amount: 45000, from: "bank", to: "expense" }).ok);
+  ok("L01 refuses zero", !L.post({ amount: 0, from: "bank", to: "expense" }).ok);
+  ok("L01 refuses a fraction of a paisa", !L.post({ amount: 10.5, from: "bank", to: "expense" }).ok);
+  ok("L01 refuses the same account twice", !L.post({ amount: 100, from: "bank", to: "bank" }).ok);
+  ok("L01 refuses an unknown account", !L.post({ amount: 100, from: "mattress", to: "expense" }).ok);
+  ok("L01 names the reason", /unknown account/.test(L.post({ amount: 100, from: "mattress", to: "expense" }).errors.join(" ")));
+}
+
+/* L02 — both postings are written and they are equal */
+{
+  const p = L.post({ amount: 45000, from: "bank", to: "expense" });
+  eq("L02 two postings", p.postings.length, 2);
+  const debit = p.postings.reduce((a, x) => a + x.debit, 0);
+  const credit = p.postings.reduce((a, x) => a + x.credit, 0);
+  eq("L02 debits equal credits", debit, credit);
+  eq("L02 debits equal the amount", debit, 45000);
+}
+
+/* L03 — balances and net worth */
+{
+  const recs = [
+    { ...N.newRecord({ title: "Salary", folder: "finance" }, { id: "r-1", clock: FIXED }), tx: { amount: 500000, from: "income", to: "bank", date: "2026-11-01" } },
+    { ...N.newRecord({ title: "Groceries", folder: "finance" }, { id: "r-2", clock: FIXED }), tx: { amount: 45000, from: "bank", to: "expense", date: "2026-11-05" } },
+    { ...N.newRecord({ title: "Card bill", folder: "finance" }, { id: "r-3", clock: FIXED }), tx: { amount: 20000, from: "bank", to: "card", date: "2026-11-06" } }
+  ];
+  const b = L.balances(recs);
+  eq("L03 bank balance", b.bank, 500000 - 45000 - 20000);
+  eq("L03 expense balance", b.expense, 45000);
+  eq("L03 card is a liability", b.card, 20000);
+  eq("L03 net worth is assets minus liabilities", L.netWorth(recs), (500000 - 45000 - 20000) - 20000);
+}
+
+/* L04 — deleted transactions do not count */
+{
+  const recs = [
+    { ...N.newRecord({ title: "Gone", folder: "finance" }, { id: "r-1", clock: FIXED }), tx: { amount: 999900, from: "bank", to: "expense", date: "2026-11-01" } }
+  ];
+  const tomb = N.remove(recs[0], FIXED);
+  eq("L04 tombstone ignored", L.balances([tomb]), {});
+  eq("L04 net worth unaffected", L.netWorth([tomb]), 0);
+}
+
+/* L05 — by month */
+{
+  const recs = [
+    { ...N.newRecord({ title: "Salary", folder: "finance" }, { id: "r-1", clock: FIXED }), tx: { amount: 500000, from: "income", to: "bank", date: "2026-11-01" } },
+    { ...N.newRecord({ title: "Food", folder: "finance" }, { id: "r-2", clock: FIXED }), tx: { amount: 30000, from: "bank", to: "expense", date: "2026-11-05" } },
+    { ...N.newRecord({ title: "Food", folder: "finance" }, { id: "r-3", clock: FIXED }), tx: { amount: 20000, from: "bank", to: "expense", date: "2026-10-20" } }
+  ];
+  const m = L.byMonth(recs);
+  eq("L05 two months, oldest first", m.map(x => x.month), ["2026-10", "2026-11"]);
+  eq("L05 november in", m[1].in, 500000);
+  eq("L05 november out", m[1].out, 30000);
+}
+
+/* L06 — money is integer paise and rupees() formats for India */
+{
+  eq("L06 450 -> 45000 paise", L.toPaise("450"), 45000);
+  eq("L06 450.5 -> 45050 paise", L.toPaise("450.50"), 45050);
+  eq("L06 commas stripped", L.toPaise("1,20,000"), 12000000);
+  eq("L06 rupee sign stripped", L.toPaise("\u20b9450"), 45000);
+  eq("L06 refuses text", L.toPaise("four hundred"), null);
+  eq("L06 refuses three decimals", L.toPaise("1.234"), null);
+  eq("L06 formats lakh", L.rupees(12000000), "1,20,000.00");
+  eq("L06 formats negative", L.rupees(-45050), "-450.50");
+}
+
+/* L07 — spend by account, biggest first */
+{
+  const recs = [
+    { ...N.newRecord({ title: "a", folder: "finance" }, { id: "r-1", clock: FIXED }), tx: { amount: 10000, from: "bank", to: "expense", date: "2026-11-01" } },
+    { ...N.newRecord({ title: "b", folder: "finance" }, { id: "r-2", clock: FIXED }), tx: { amount: 90000, from: "bank", to: "expense", date: "2026-11-02" } }
+  ];
+  const s = L.spendByAccount(recs);
+  eq("L07 one expense account", s.length, 1);
+  eq("L07 totals", s[0].paise, 100000);
+}
+
+/* report */
+console.log("nidhi modules — " + (pass + fail) + " checks");
+if (fail) {
+  failures.forEach(f => console.log("  FAIL " + f));
+  console.log(pass + " passed, " + fail + " failed");
+  process.exit(1);
+}
+console.log(pass + " passed, 0 failed");

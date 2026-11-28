@@ -131,6 +131,79 @@ srv.listen(0,async()=>{
   ok('merge took the newer body', /FROM THE OTHER DEVICE/.test(after.rec.body||''), (after.rec.body||'').slice(0,60));
   ok('merge unioned the tags', (after.rec.tags||[]).includes('walk') && (after.rec.tags||[]).includes('sugar'), JSON.stringify(after.rec.tags));
 
+  // ---- M5: the three views ----
+  // review
+  await p.evaluate(()=>document.querySelector('[data-view="review"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  const rv=await p.evaluate(()=>({
+    visible:!document.getElementById('review-view').hidden,
+    stats:document.getElementById('review-stats').textContent,
+    hasCard:!!document.querySelector('#review-card .front'),
+    due:document.getElementById('due-count').textContent
+  }));
+  ok('review view opens', rv.visible);
+  ok('review shows a card', rv.hasCard, JSON.stringify(rv).slice(0,160));
+  ok('due count matches the card list', Number(rv.due)>=1, 'due='+rv.due);
+  await p.evaluate(()=>document.getElementById('r-show').click());
+  await new Promise(r=>setTimeout(r,200));
+  const back=await p.evaluate(()=>!!document.querySelector('#review-card .back'));
+  ok('show answer reveals the back', back);
+  ok('three grade buttons', (await p.$$('#review-card [data-grade]')).length===3);
+  await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-review.png'});
+  const dueBefore=Number(await p.$eval('#due-count',e=>e.textContent));
+  await p.evaluate(()=>document.querySelector('#review-card [data-grade="4"]').click());
+  await new Promise(r=>setTimeout(r,400));
+  const dueAfter=Number(await p.$eval('#due-count',e=>e.textContent));
+  ok('grading takes the card out of the queue', dueAfter===dueBefore-1, dueBefore+' -> '+dueAfter);
+
+  // health: add a record with a severity, then read the timeline
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  await new Promise(r=>setTimeout(r,200));
+  await p.click('#new');
+  await p.waitForSelector('#editor:not([hidden])');
+  await p.type('#e-title','Itch worse at night');
+  await p.select('#e-folder','health');
+  await p.type('#e-body','itching on the forearm, worse after 9pm');
+  await p.click('#e-save');
+  await new Promise(r=>setTimeout(r,400));
+  await p.evaluate(()=>document.querySelector('[data-view="health"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  const hv=await p.evaluate(()=>({
+    visible:!document.getElementById('health-view').hidden,
+    events:document.querySelectorAll('#health-timeline .ev').length,
+    stats:document.getElementById('health-stats').textContent
+  }));
+  ok('health view opens', hv.visible);
+  ok('health timeline lists the health records', hv.events>=1, 'events='+hv.events);
+  ok('health stats show a count', /entries/.test(hv.stats), hv.stats);
+  await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-health.png'});
+
+  // money: reject a bad amount, then post one
+  await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  await p.type('#tx-amount','four hundred');
+  await p.type('#tx-note','groceries');
+  await p.evaluate(()=>document.getElementById('tx-form').dispatchEvent(new Event('submit',{cancelable:true})));
+  await new Promise(r=>setTimeout(r,300));
+  const badToast=await p.$eval('#toast',e=>e.textContent);
+  ok('a non-amount is refused', /not an amount/.test(badToast), badToast);
+  await p.evaluate(()=>{document.getElementById('tx-amount').value='';document.getElementById('tx-note').value='';});
+  await p.type('#tx-amount','450.50');
+  await p.type('#tx-note','groceries');
+  await p.evaluate(()=>document.getElementById('tx-form').dispatchEvent(new Event('submit',{cancelable:true})));
+  await new Promise(r=>setTimeout(r,500));
+  const mv=await p.evaluate(()=>({
+    stats:document.getElementById('money-stats').textContent,
+    rows:document.querySelectorAll('#money-body table tbody tr').length,
+    body:document.getElementById('money-body').textContent
+  }));
+  ok('money stats show a net worth', /net worth/.test(mv.stats), mv.stats);
+  ok('a transaction appears in the tables', mv.rows>0, 'rows='+mv.rows);
+  ok('the amount is formatted in rupees', /450\.50/.test(mv.body), mv.body.slice(0,120));
+  ok('the transaction is a finance record', (await p.evaluate(()=>window.__nidhi.state.records.filter(r=>r.tx).length))===1);
+  await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-money.png'});
+
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
   await p.setViewport({width:360,height:800});
   await new Promise(r=>setTimeout(r,400));
   await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-mobile.png'});

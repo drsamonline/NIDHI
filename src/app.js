@@ -9,12 +9,13 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.2.0";
-  var BUILT = "2026-11-28T06:35:00Z";
+  var BUILD = "0.3.0";
+  var BUILT = "2026-11-28T06:55:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
+  var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -24,7 +25,7 @@
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }
 
-  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [] };
+  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false };
 
   var $ = function (id) { return document.getElementById(id); };
   function say(msg, kind) {
@@ -149,7 +150,196 @@
       (s.sealed ? " \u00b7 " + s.sealed + " sealed" : "") + '</span><span class="stamp">' + esc(STAMP) + "</span>";
   }
 
-  function render() { renderNav(); renderList(); renderFooter(); }
+  var VIEWS = ["records", "review", "health", "money"];
+
+  function switchView(v) {
+    if (VIEWS.indexOf(v) === -1) v = "records";
+    state.view = v;
+    state.reviewOpen = false;
+    [].forEach.call($("views").children, function (b) {
+      b.classList.toggle("on", b.getAttribute("data-view") === v);
+    });
+    $("folders").hidden = v !== "records";
+    $("list").hidden = v !== "records" || !!state.editing;
+    $("review-view").hidden = v !== "review";
+    $("health-view").hidden = v !== "health";
+    $("money-view").hidden = v !== "money";
+    render();
+  }
+
+  function render() {
+    var dueCount = Cards ? Cards.stats(state.records).due : 0;
+    $("due-count").textContent = dueCount;
+    $("folders").hidden = state.view !== "records" || !!state.editing;
+    $("list").hidden = state.view !== "records" || !!state.editing;
+    if (state.view === "records") { renderNav(); renderList(); }
+    else if (state.view === "review") renderReview();
+    else if (state.view === "health") renderHealth();
+    else if (state.view === "money") renderMoney();
+    renderFooter();
+  }
+
+  /* ---------- review (srs-kit) ---------- */
+  function renderReview() {
+    var host = $("review-card");
+    if (!Cards) { host.innerHTML = '<div class="done">The scheduler did not load.</div>'; return; }
+    var st = Cards.stats(state.records);
+    $("review-stats").innerHTML = "<span><b>" + st.due + "</b> due now</span><span><b>" + st.learned +
+      "</b> seen</span><span><b>" + st.unseen + "</b> unseen</span><span><b>" + st.total + "</b> card" + (st.total === 1 ? "" : "s") + "</span>";
+    var list = Cards.due(state.records);
+    if (!list.length) {
+      host.innerHTML = '<div class="done"><h2>' + (st.total ? "Nothing due." : "No cards yet.") + "</h2><p>" +
+        (st.total ? "Come back later, or add a record to the learning folder."
+                  : "A record in the learning folder becomes a card: its title is the front, its text is the back.") + "</p></div>";
+      return;
+    }
+    var rec = list[0];
+    if (!state.reviewOpen) {
+      host.innerHTML = '<div class="front">' + esc(rec.title || "(untitled)") + "</div>" +
+        '<div class="actions"><button id="r-show" class="primary">Show answer</button></div>';
+      return;
+    }
+    var c = Cards.cardFor(rec);
+    host.innerHTML = '<div class="front">' + esc(rec.title || "(untitled)") + "</div>" +
+      '<div class="back">' + esc(rec.body || "(no text)") + "</div>" +
+      '<div class="statline" style="margin-top:12px"><span>seen <b>' + c.reps + "</b> times</span><span>lapses <b>" + c.lapses +
+      "</b></span><span>ease <b>" + c.ease + "</b></span></div>" +
+      '<div class="actions">' + Cards.GRADES.map(function (g) {
+        return '<button class="grade-' + g.key + '" data-grade="' + g.quality + '" title="' + esc(g.hint) + '">' + esc(g.label) + "</button>";
+      }).join("") + "</div>";
+  }
+
+  function gradeCurrent(quality) {
+    var list = Cards.due(state.records);
+    if (!list.length) return;
+    var rec = Cards.grade(list[0], quality);
+    state.reviewOpen = false;
+    put(rec).then(function () { render(); });
+  }
+
+  /* ---------- health (case-kit) ---------- */
+  function renderHealth() {
+    if (!TL) { $("health-timeline").innerHTML = '<p class="mut">The timeline module did not load.</p>'; return; }
+    var sum = TL.summary(state.records);
+    if (!sum.available || !sum.count) {
+      $("health-stats").innerHTML = "";
+      $("health-spark").innerHTML = "";
+      $("health-timeline").innerHTML = '<div class="empty"><h2>No health records yet.</h2><p>Anything in the health folder appears here, oldest first. Add a severity from 1 to 5 to see the trend.</p></div>';
+      return;
+    }
+    $("health-stats").innerHTML = "<span><b>" + sum.count + "</b> entries</span><span>worst <b>" + sum.maxSeverity +
+      "</b>/5</span><span>average <b>" + sum.avgSeverity + "</b>/5</span>" +
+      (sum.lastEvent ? "<span>last <b>" + esc(sum.lastEvent) + "</b></span>" : "");
+
+    var series = TL.severitySeries(state.records);
+    $("health-spark").innerHTML = series.length
+      ? series.map(function (p) {
+          return '<i class="s' + p.severity + '" style="height:' + (p.severity / 5 * 100) + '%" title="' +
+            esc(p.date + " · " + p.title + " · severity " + p.severity) + '"></i>';
+        }).join("")
+      : '<span class="mut" style="font-size:.8rem">No severity recorded yet.</span>';
+
+    var ev = TL.timeline(state.records);
+    $("health-timeline").innerHTML = '<div class="tl">' + ev.map(function (e) {
+      return '<div class="ev"><div class="when">' + esc(e.when) + "</div>" +
+        '<div class="what">' + esc(e.text || "") + (e.severity > 1 ? '<span class="sev">severity ' + e.severity + "</span>" : "") +
+        ((e.tags || []).length ? " " + e.tags.map(function (g) { return '<span class="tag">#' + esc(g) + "</span>"; }).join(" ") : "") +
+        "</div></div>";
+    }).join("") + "</div>";
+  }
+
+  /* ---------- money (ledger) ---------- */
+  function renderMoney() {
+    if (!Lg) { $("money-body").innerHTML = '<p class="mut">The ledger did not load.</p>'; return; }
+    var accounts = Lg.accountsOf(state.records);
+    var names = Object.keys(accounts).sort();
+    var sig = names.join(",");
+
+    /* rebuild the account pickers only when the account list actually changed;
+       a select always has a value, so "is it empty?" cannot decide whether the
+       default has been applied — an explicit marker has to */
+    ["tx-from", "tx-to"].forEach(function (id) {
+      var sel = $(id);
+      if (sel.getAttribute("data-sig") === sig) return;
+      var keep = sel.getAttribute("data-pick") || "";
+      sel.innerHTML = names.map(function (n) {
+        return '<option value="' + esc(n) + '">' + esc(n) + " (" + esc(accounts[n]) + ")</option>";
+      }).join("");
+      if (keep && names.indexOf(keep) !== -1) sel.value = keep;
+      sel.setAttribute("data-sig", sig);
+    });
+    if (!$("tx-from").getAttribute("data-pick")) {
+      /* money leaves an asset: bank if there is one, else the first asset */
+      var asset = names.filter(function (n) { return accounts[n] === "asset"; })[0];
+      $("tx-from").value = names.indexOf("bank") !== -1 ? "bank" : (asset || names[0]);
+    }
+    if (!$("tx-to").getAttribute("data-pick")) {
+      $("tx-to").value = names.indexOf("expense") !== -1 ? "expense" : names[names.length - 1];
+    }
+    if ($("tx-from").value === $("tx-to").value) {
+      var other = names.filter(function (n) { return n !== $("tx-from").value; })[0];
+      if (other) $("tx-to").value = other;
+    }
+
+    var nw = Lg.netWorth(state.records);
+    var months = Lg.byMonth(state.records);
+    var spend = Lg.spendByAccount(state.records);
+    var txCount = state.records.filter(Lg.isTxRecord).length;
+    $("money-stats").innerHTML = "<span>net worth <b>₹" + Lg.rupees(nw) + "</b></span><span><b>" + txCount +
+      "</b> transaction" + (txCount === 1 ? "" : "s") + "</span>" + (months.length ? "<span>this month out <b>₹" + Lg.rupees(months[months.length - 1].out) + "</b></span>" : "");
+
+    var html = "";
+    if (!txCount) {
+      html = '<div class="empty"><h2>No transactions yet.</h2><p>Post one above. Every transaction writes both sides, so the books cannot drift.</p></div>';
+    } else {
+      html += "<h3>By month</h3><table><thead><tr><th>Month</th><th class='num'>In</th><th class='num'>Out</th><th class='num'>Net</th></tr></thead><tbody>" +
+        months.map(function (m) {
+          var net = m.in - m.out;
+          return "<tr><td>" + esc(m.month) + '</td><td class="num pos">₹' + Lg.rupees(m.in) + '</td><td class="num neg">₹' +
+            Lg.rupees(m.out) + '</td><td class="num ' + (net < 0 ? "neg" : "") + '">₹' + Lg.rupees(net) + "</td></tr>";
+        }).join("") + "</tbody></table>";
+      if (spend.length) {
+        html += "<h3>Spend by account</h3><table><thead><tr><th>Account</th><th class='num'>Total</th></tr></thead><tbody>" +
+          spend.map(function (x) {
+            return "<tr><td>" + esc(x.account) + '</td><td class="num">₹' + Lg.rupees(x.paise) + "</td></tr>";
+          }).join("") + "</tbody></table>";
+      }
+      var bal = Lg.balances(state.records);
+      html += "<h3>Balances</h3><table><thead><tr><th>Account</th><th>Type</th><th class='num'>Balance</th></tr></thead><tbody>" +
+        Object.keys(bal).sort().map(function (a) {
+          var t = Lg.typeOf(a, accounts);
+          return "<tr><td>" + esc(a) + "</td><td>" + esc(t) + '</td><td class="num ' + (bal[a] < 0 ? "neg" : "") + '">₹' +
+            Lg.rupees(Math.abs(bal[a])) + (bal[a] < 0 ? " cr" : "") + "</td></tr>";
+        }).join("") + "</tbody></table>";
+    }
+    $("money-body").innerHTML = html;
+  }
+
+  function postTransaction(e) {
+    if (e) e.preventDefault();
+    if (!Lg) return;
+    var paise = Lg.toPaise($("tx-amount").value);
+    if (paise == null) { say("That is not an amount. Try 450 or 450.50.", "bad"); return; }
+    var res = Lg.post({
+      amount: paise,
+      from: $("tx-from").value,
+      to: $("tx-to").value,
+      note: $("tx-note").value
+    });
+    if (!res.ok) { say("Cannot post: " + res.errors.join("; "), "bad"); return; }
+    var rec = N.newRecord({
+      title: ($("tx-note").value || "").trim() || (res.tx.from + " \u2192 " + res.tx.to),
+      body: "\u20b9" + Lg.rupees(res.tx.amount) + " from " + res.tx.from + " to " + res.tx.to,
+      folder: "finance",
+      tags: ["transaction"]
+    });
+    rec.tx = res.tx;
+    put(rec).then(function () {
+      $("tx-amount").value = ""; $("tx-note").value = "";
+      render();
+      say("Posted \u20b9" + Lg.rupees(res.tx.amount) + ".", "good");
+    });
+  }
 
   /* ---------- editor ---------- */
   function openEditor(rec) {
@@ -166,6 +356,7 @@
     $("e-suggest").innerHTML = "";
     $("editor").hidden = false;
     $("list").hidden = true;
+    $("folders").hidden = true;
     $("e-title").focus();
     drawBacklinks();
   }
@@ -173,7 +364,8 @@
   function closeEditor() {
     state.editing = null;
     $("editor").hidden = true;
-    $("list").hidden = false;
+    $("list").hidden = state.view !== "records";
+    $("folders").hidden = state.view !== "records";
   }
 
   function drawBacklinks() {
@@ -381,7 +573,20 @@
   /* ---------- events ---------- */
   function wire() {
     $("q").addEventListener("input", function (e) { state.query = e.target.value; renderList(); });
-    $("new").addEventListener("click", function () { openEditor(null); });
+    $("new").addEventListener("click", function () { switchView("records"); openEditor(null); });
+    $("views").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-view]");
+      if (b) switchView(b.getAttribute("data-view"));
+    });
+    $("review-card").addEventListener("click", function (e) {
+      if (e.target.id === "r-show") { state.reviewOpen = true; renderReview(); return; }
+      var g = e.target.closest("[data-grade]");
+      if (g) gradeCurrent(Number(g.getAttribute("data-grade")));
+    });
+    $("tx-form").addEventListener("submit", postTransaction);
+    ["tx-from", "tx-to"].forEach(function (id) {
+      $(id).addEventListener("change", function () { $(id).setAttribute("data-pick", $(id).value); });
+    });
     $("folders").addEventListener("click", function (e) {
       var b = e.target.closest("[data-folder]");
       if (!b) return;
@@ -457,7 +662,7 @@
       $("new").textContent = t("nidhi_new", "New record");
       wire();
       loadAll().then(function () {
-        render();
+        switchView("records");
         if (!CK || !CK.available()) {
           say("Sealing is unavailable here: this page is not a secure context. Everything else works offline.", "");
         }

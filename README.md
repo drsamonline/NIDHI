@@ -35,6 +35,14 @@ the body; the editor shows what resolves and what is missing.
   take theirs. Nothing is overwritten without a click.
 - **Deletion** — a deleted record leaves a tombstone, so a future sync can carry
   the deletion instead of resurrecting the record.
+- **Review** — every record in the learning folder is a flashcard; SM-2
+  scheduling (srs-kit) decides what is due. The schedule lives on the record, so
+  it survives export, import and merge.
+- **Health** — health records as a dated timeline with a severity trend, built on
+  case-kit's timeline and summary.
+- **Money** — double-entry bookkeeping (app-ledger's rule): a transaction that
+  does not balance cannot be posted, money is integer paise, and net worth is
+  assets minus liabilities.
 - **Language** — English, Hindi, Gujarati (web-kit).
 - **Integrity** — `tools/verify.py` writes a hash manifest outside the vault and
   reports added, changed and missing files.
@@ -51,7 +59,8 @@ useful than a list of what is planned.
   fleet but not wired here: it needs a host process, which would break the
   one-file, no-server promise.
 - **No CRDT.** There is no conflict-free merge anywhere in this repository.
-- **No OCR.** A receipt image can be attached; the amount is typed.
+- **No OCR.** A receipt image can be attached; the amount is typed — the ledger
+  form takes the figure by hand, and that is deliberate.
 - **No post-quantum cryptography.** No Kyber, no ML-KEM. `crypto-kit` is
   AES-256-GCM, which is the right tool for a file on a disk; a KEM solves a
   different problem.
@@ -70,6 +79,8 @@ it. Every kit below is vendored in `kits/`, unmodified.
 | [search-kit](https://github.com/drsamonline/search-kit) | inverted index, prefix and fuzzy matching, tf-idf ranking |
 | [crypto-kit](https://github.com/drsamonline/crypto-kit) | AES-256-GCM, PBKDF2, sealed envelope |
 | [ml-kit](https://github.com/drsamonline/ml-kit) | tf-idf and cosine for the filing suggestions |
+| [srs-kit](https://github.com/drsamonline/srs-kit) | SM-2 scheduling for the review view |
+| [case-kit](https://github.com/drsamonline/case-kit) | the timeline and summary behind the health view |
 
 ## Checks
 
@@ -77,6 +88,7 @@ it. Every kit below is vendored in `kits/`, unmodified.
 ./tools/run-tests.sh        # every check, and writes AUDIT_REPORT.md
 node tests/test-nidhi.js    # the record model alone
 node tests/test-suggest.js  # filing suggestions alone
+node tests/test-modules.js  # cards, health timeline and ledger
 python3 tools/build.py      # dist/index.html, everything inlined
 python3 tools/verify.py write && python3 tools/verify.py check
 python3 tools/snapshot.py
@@ -92,6 +104,9 @@ index.html            the app, loading kits/ and src/ separately (readable)
 dist/index.html       the same app with everything inlined (one file)
 src/nidhi.js          the record model: pure, DOM-free, testable in Node
 src/suggest.js        filing suggestions: pure, DOM-free, testable in Node
+src/cards.js          learning cards over srs-kit
+src/timeline.js       the health timeline over case-kit
+src/ledger.js         double-entry bookkeeping, integer paise
 src/app.js            the views and the wiring
 src/app.css           layout, on web-kit's design tokens
 kits/                 vendored kits, unmodified, with their licences

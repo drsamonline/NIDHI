@@ -6,7 +6,9 @@ fails the build when a claim names an id that no suite produces.
 
 The ids below are the ones the suites print. `M` is the record model
 (`tests/test-nidhi.js`), `G` is filing suggestions (`tests/test-suggest.js`),
-`I` is integrity (`tools/verify.py`), `B` is the build, `S` is snapshots.
+`C` is learning cards, `H` is the health timeline and `L` is the ledger
+(`tests/test-modules.js`), `I` is integrity (`tools/verify.py`), `B` is the
+build, `S` is snapshots.
 
 ## What is claimed
 
@@ -36,6 +38,15 @@ The ids below are the ones the suites print. `M` is the record model
 | Importing a vault sorts records into new, identical, conflicting and unreadable | `M14` |
 | An import never applies a change to a conflicting record by itself | `M15` |
 | A deletion from another device arrives as a conflict, not a silent removal | `M16` |
+| A learning-folder record is a card, and a new card is due immediately | `C01`, `C02` |
+| Grading a card schedules it with SM-2 and stores the schedule on the record | `C03` |
+| A lapse resets the interval and is counted | `C04` |
+| Health records become a dated timeline, oldest first | `H01` |
+| Severity is clamped to 1..5 and summarised | `H02` |
+| A sealed health record contributes its title and never its text | `H03` |
+| A transaction that does not balance cannot be posted | `L01`, `L02` |
+| Money is integer paise, and rupees are formatted for India | `L06` |
+| Net worth is assets minus liabilities, and a deleted transaction stops counting | `L03`, `L04` |
 | The shipped app is one file with no external local references | `B02`, `B03` |
 | The source parses | `B01` |
 

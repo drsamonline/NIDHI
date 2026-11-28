@@ -7,7 +7,7 @@
 <meta name="description" content="A private record vault. Offline, no account, no telemetry. Your records stay on this device.">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="kits/design.css">
-<link rel="stylesheet" href="src/app.css?v=0.2.0">
+<link rel="stylesheet" href="src/app.css?v=0.3.0">
 </head>
 <body>
 <div class="wrap">
@@ -31,6 +31,13 @@
     <button id="import-btn" title="Import a Nidhi JSON export">Import</button>
   </header>
 
+  <nav id="views" aria-label="Views">
+    <button data-view="records" class="on">Records</button>
+    <button data-view="review">Review <span id="due-count" class="pill">0</span></button>
+    <button data-view="health">Health</button>
+    <button data-view="money">Money</button>
+  </nav>
+
   <nav id="folders" aria-label="Folders"></nav>
 
   <section id="review" hidden aria-label="Conflicts to resolve">
@@ -40,6 +47,36 @@
   </section>
 
   <main id="list" aria-live="polite"></main>
+
+  <section id="review-view" hidden aria-label="Learning review">
+    <div id="review-stats" class="statline"></div>
+    <div id="review-card"></div>
+  </section>
+
+  <section id="health-view" hidden aria-label="Health timeline">
+    <div id="health-stats" class="statline"></div>
+    <div id="health-spark"></div>
+    <div id="health-timeline"></div>
+  </section>
+
+  <section id="money-view" hidden aria-label="Money">
+    <div id="money-stats" class="statline"></div>
+    <form id="tx-form" autocomplete="off">
+      <div class="row two">
+        <input id="tx-amount" type="text" inputmode="decimal" placeholder="Amount, e.g. 450.50">
+        <input id="tx-note" type="text" placeholder="What for">
+      </div>
+      <div class="row two">
+        <select id="tx-from"></select>
+        <select id="tx-to"></select>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary">Post</button>
+        <span class="mut" style="font-size:.75rem;align-self:center" id="tx-hint">Both sides are written; a transaction that does not balance cannot be posted.</span>
+      </div>
+    </form>
+    <div id="money-body"></div>
+  </section>
 
   <section id="editor" hidden aria-label="Record editor">
     <div class="row">
@@ -91,7 +128,12 @@
 <script src="kits/ml-kit.js?v=0.1.0"></script>
 <script src="src/nidhi.js?v=0.2.0"></script>
 <script src="src/suggest.js?v=0.2.0"></script>
-<script src="src/app.js?v=0.2.0"></script>
+<script src="kits/srs-kit.js?v=0.2.0"></script>
+<script src="kits/case-kit.js?v=0.1.0"></script>
+<script src="src/cards.js?v=0.3.0"></script>
+<script src="src/timeline.js?v=0.3.0"></script>
+<script src="src/ledger.js?v=0.3.0"></script>
+<script src="src/app.js?v=0.3.0"></script>
 <script>
   /* the Import button opens the hidden file input; kept out of app.js so the
      button and the input can never drift apart */

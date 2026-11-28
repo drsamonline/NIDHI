@@ -1,0 +1,192 @@
+/* nidhi — the ledger.
+ *
+ * Double-entry bookkeeping over finance records. A transaction that does not
+ * balance cannot be posted: that is the rule app-ledger is built on, and it is
+ * the rule here.
+ *
+ * Money is integer paise. Never a float — 0.1 + 0.2 is not 0.3, and a ledger
+ * that rounds is a ledger that lies by a paisa a month.
+ *
+ * A transaction is a record in the finance folder carrying `tx`:
+ *   { amount: 45000, from: "bank", to: "expense", date: "2026-11-28", note: "..." }
+ * `from` is credited, `to` is debited. Both sides are written; there is no
+ * single-entry path in or out.
+ *
+ * Pure and DOM-free. PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiLedger = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+  var FOLDER = "finance";
+
+  /* The five kinds. Net worth is assets minus liabilities; income and expense
+     are flows, not balances, and equity is the plug. */
+  var TYPES = ["asset", "liability", "income", "expense", "equity"];
+
+  var DEFAULT_ACCOUNTS = {
+    cash: "asset",
+    bank: "asset",
+    upi: "asset",
+    wallet: "asset",
+    card: "liability",
+    loan: "liability",
+    income: "income",
+    expense: "expense",
+    equity: "equity"
+  };
+
+  function isTxRecord(rec) {
+    return !!(rec && !rec.deleted && rec.tx && typeof rec.tx === "object");
+  }
+
+  function accountsOf(records) {
+    var out = {};
+    Object.keys(DEFAULT_ACCOUNTS).forEach(function (k) { out[k] = DEFAULT_ACCOUNTS[k]; });
+    (records || []).forEach(function (r) {
+      if (r && r.meta && r.meta.accounts) {
+        Object.keys(r.meta.accounts).forEach(function (k) { out[k] = r.meta.accounts[k]; });
+      }
+    });
+    return out;
+  }
+
+  function typeOf(account, accounts) {
+    return (accounts && accounts[account]) || "asset";
+  }
+
+  /* Validate a transaction before it becomes a record. Every failure is named,
+     because "invalid" teaches nobody anything. */
+  function validate(tx, accounts) {
+    accounts = accounts || DEFAULT_ACCOUNTS;
+    var errors = [];
+    if (!tx || typeof tx !== "object") return { ok: false, errors: ["no transaction"] };
+    var amount = tx.amount;
+    if (typeof amount !== "number" || !isFinite(amount)) errors.push("amount must be a number");
+    else if (amount <= 0) errors.push("amount must be greater than zero");
+    else if (Math.round(amount) !== amount) errors.push("amount must be whole paise, not a fraction");
+    if (!tx.from) errors.push("a transaction needs an account to take from");
+    if (!tx.to) errors.push("a transaction needs an account to put to");
+    if (tx.from && tx.to && tx.from === tx.to) errors.push("from and to must be different accounts");
+    [tx.from, tx.to].forEach(function (a) {
+      if (a && !accounts[a]) errors.push("unknown account: " + a);
+    });
+    if (tx.date && isNaN(Date.parse(String(tx.date)))) errors.push("date is not a date");
+    return { ok: errors.length === 0, errors: errors };
+  }
+
+  /* Build the record to save. Refuses rather than fixing. */
+  function post(tx, opts) {
+    opts = opts || {};
+    var accounts = opts.accounts || DEFAULT_ACCOUNTS;
+    var v = validate(tx, accounts);
+    if (!v.ok) return { ok: false, errors: v.errors };
+    var amount = Math.round(tx.amount);
+    return {
+      ok: true,
+      tx: {
+        amount: amount,
+        from: tx.from,
+        to: tx.to,
+        date: tx.date || new Date(opts.now == null ? Date.now() : opts.now).toISOString().slice(0, 10),
+        note: tx.note || ""
+      },
+      /* the two postings, both written, always equal */
+      postings: [
+        { account: tx.from, debit: 0, credit: amount },
+        { account: tx.to, debit: amount, credit: 0 }
+      ]
+    };
+  }
+
+  /* Signed balance per account: debit-positive for assets and expenses,
+     credit-positive for liabilities, income and equity. */
+  function balances(records) {
+    var accounts = accountsOf(records);
+    var out = {};
+    (records || []).filter(isTxRecord).forEach(function (r) {
+      var t = r.tx;
+      var amount = Math.round(Number(t.amount) || 0);
+      if (!t.from || !t.to || !amount) return;
+      out[t.to] = (out[t.to] || 0) + amount;      /* debit */
+      out[t.from] = (out[t.from] || 0) - amount;  /* credit */
+    });
+    return out;
+  }
+
+  function netWorth(records) {
+    var accounts = accountsOf(records);
+    var b = balances(records);
+    var total = 0;
+    Object.keys(b).forEach(function (a) {
+      var t = typeOf(a, accounts);
+      if (t === "asset") total += b[a];
+      else if (t === "liability") total -= b[a];
+    });
+    return total;
+  }
+
+  /* Money in and out per calendar month, from the expense and income accounts. */
+  function byMonth(records) {
+    var accounts = accountsOf(records);
+    var months = {};
+    (records || []).filter(isTxRecord).forEach(function (r) {
+      var t = r.tx;
+      var amount = Math.round(Number(t.amount) || 0);
+      var day = String(t.date || "").slice(0, 7) || "undated";
+      months[day] = months[day] || { month: day, in: 0, out: 0, count: 0 };
+      months[day].count++;
+      if (typeOf(t.from, accounts) === "income") months[day].in += amount;
+      if (typeOf(t.to, accounts) === "expense") months[day].out += amount;
+    });
+    return Object.keys(months).sort().map(function (k) { return months[k]; });
+  }
+
+  /* Spend per account, biggest first — the one number a person actually looks at. */
+  function spendByAccount(records) {
+    var accounts = accountsOf(records);
+    var b = balances(records);
+    return Object.keys(b)
+      .filter(function (a) { return typeOf(a, accounts) === "expense"; })
+      .map(function (a) { return { account: a, paise: b[a] }; })
+      .sort(function (x, y) { return y.paise - x.paise; });
+  }
+
+  function rupees(paise) {
+    var neg = paise < 0;
+    var p = Math.abs(Math.round(paise));
+    var s = Math.floor(p / 100).toLocaleString("en-IN") + "." + String(p % 100).padStart(2, "0");
+    return (neg ? "-" : "") + s;
+  }
+
+  /* "450" or "450.5" typed by a person -> 45000 paise, or null if it is not money. */
+  function toPaise(input) {
+    var s = String(input == null ? "" : input).replace(/[,\s\u20b9]/g, "");
+    if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+    var parts = s.split(".");
+    var rupeesPart = parseInt(parts[0], 10);
+    var paisePart = parts[1] ? parseInt((parts[1] + "00").slice(0, 2), 10) : 0;
+    return rupeesPart * 100 + paisePart;
+  }
+
+  return {
+    VERSION: VERSION,
+    FOLDER: FOLDER,
+    TYPES: TYPES,
+    DEFAULT_ACCOUNTS: DEFAULT_ACCOUNTS,
+    isTxRecord: isTxRecord,
+    accountsOf: accountsOf,
+    typeOf: typeOf,
+    validate: validate,
+    post: post,
+    balances: balances,
+    netWorth: netWorth,
+    byMonth: byMonth,
+    spendByAccount: spendByAccount,
+    rupees: rupees,
+    toPaise: toPaise
+  };
+});

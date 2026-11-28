@@ -206,6 +206,54 @@ button.sugg:hover { border-color: var(--accent); color: var(--accent); }
 .conflict .actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .conflict button { font-size: .78rem; padding: 5px 10px; }
 
+/* view switcher */
+nav#views { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
+nav#views button {
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none;
+  padding: 8px 12px; color: var(--ink-soft); font-size: .88rem;
+}
+nav#views button.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.pill { display: inline-block; min-width: 1.4em; padding: 0 5px; border-radius: 999px; background: var(--bg1); color: var(--faint); font-size: .72rem; }
+nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, var(--bg1)); color: var(--accent); }
+
+.statline { display: flex; flex-wrap: wrap; gap: 14px; font-size: .82rem; color: var(--ink-soft); margin: 0 0 14px; }
+.statline b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* review */
+#review-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px 20px; min-height: 220px; }
+#review-card .front { font-size: var(--step-2); font-weight: 600; margin-bottom: 8px; }
+#review-card .back { font-family: var(--mono); font-size: .9rem; white-space: pre-wrap; color: var(--ink-soft); border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+#review-card .actions { margin-top: 18px; }
+#review-card .done { text-align: center; color: var(--ink-soft); padding: 40px 10px; }
+.grade-again { color: var(--bad); }
+.grade-good { color: var(--accent); }
+.grade-easy { color: var(--ok); }
+
+/* health */
+#health-spark { display: flex; align-items: flex-end; gap: 3px; height: 54px; margin: 0 0 16px; }
+#health-spark i { display: block; width: 10px; background: var(--accent-soft); border-radius: 2px 2px 0 0; }
+#health-spark i.s5 { background: var(--bad); }
+#health-spark i.s4 { background: color-mix(in srgb, var(--bad) 65%, var(--accent-soft)); }
+.tl { border-left: 2px solid var(--line); margin-left: 6px; padding-left: 16px; }
+.tl .ev { position: relative; padding: 0 0 16px; }
+.tl .ev::before { content: ""; position: absolute; left: -21px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-soft); }
+.tl .when { font-size: .74rem; color: var(--faint); font-family: var(--mono); }
+.tl .what { font-size: .9rem; }
+.sev { font-size: .7rem; color: var(--bad); margin-left: 6px; }
+
+/* money */
+#tx-form { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 0 0 16px; }
+#tx-form .row { display: grid; gap: 10px; margin-bottom: 10px; }
+#tx-form .row.two { grid-template-columns: 1fr 1fr; }
+@media (max-width: 560px) { #tx-form .row.two { grid-template-columns: 1fr; } }
+#money-body table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+#money-body th, #money-body td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+#money-body th { color: var(--faint); font-weight: 600; font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; }
+#money-body td.num { text-align: right; font-variant-numeric: tabular-nums; }
+#money-body h3 { font-size: var(--step-1); margin: 18px 0 8px; }
+.neg { color: var(--bad); }
+.pos { color: var(--ok); }
+
 </style>
 </head>
 <body>
@@ -230,6 +278,13 @@ button.sugg:hover { border-color: var(--accent); color: var(--accent); }
     <button id="import-btn" title="Import a Nidhi JSON export">Import</button>
   </header>
 
+  <nav id="views" aria-label="Views">
+    <button data-view="records" class="on">Records</button>
+    <button data-view="review">Review <span id="due-count" class="pill">0</span></button>
+    <button data-view="health">Health</button>
+    <button data-view="money">Money</button>
+  </nav>
+
   <nav id="folders" aria-label="Folders"></nav>
 
   <section id="review" hidden aria-label="Conflicts to resolve">
@@ -239,6 +294,36 @@ button.sugg:hover { border-color: var(--accent); color: var(--accent); }
   </section>
 
   <main id="list" aria-live="polite"></main>
+
+  <section id="review-view" hidden aria-label="Learning review">
+    <div id="review-stats" class="statline"></div>
+    <div id="review-card"></div>
+  </section>
+
+  <section id="health-view" hidden aria-label="Health timeline">
+    <div id="health-stats" class="statline"></div>
+    <div id="health-spark"></div>
+    <div id="health-timeline"></div>
+  </section>
+
+  <section id="money-view" hidden aria-label="Money">
+    <div id="money-stats" class="statline"></div>
+    <form id="tx-form" autocomplete="off">
+      <div class="row two">
+        <input id="tx-amount" type="text" inputmode="decimal" placeholder="Amount, e.g. 450.50">
+        <input id="tx-note" type="text" placeholder="What for">
+      </div>
+      <div class="row two">
+        <select id="tx-from"></select>
+        <select id="tx-to"></select>
+      </div>
+      <div class="actions">
+        <button type="submit" class="primary">Post</button>
+        <span class="mut" style="font-size:.75rem;align-self:center" id="tx-hint">Both sides are written; a transaction that does not balance cannot be posted.</span>
+      </div>
+    </form>
+    <div id="money-body"></div>
+  </section>
 
   <section id="editor" hidden aria-label="Record editor">
     <div class="row">
@@ -2083,6 +2168,678 @@ function palette(opts) {
 
 </script>
 <script>
+/* kits/srs-kit.js */
+/* srs-kit — spaced repetition (SM-2). Zero dependencies.
+ *
+ * The shared scheduling behind every study/companion app: given a card and how
+ * well it was recalled, decide when to show it again.
+ *
+ *   var c = Srs.newCard();
+ *   c = Srs.review(c, 5, Date.now());   // recalled easily
+ *   c = Srs.review(c, 2, Date.now());   // forgot -> resets
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.Srs = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+  var S = { version: "0.2.0" };
+  var DAY = 86400000;
+
+  /* The two numbers SM-2 hardcodes are 1 and 6 - but a scheduler that cannot
+     change them is wrong for anyone whose cadence is not "tomorrow, then in six
+     days". conqueror-os had made all of these configurable; folded back here, and
+     every one is OPT-IN so an existing caller keeps the old behaviour exactly. */
+  S.DEFAULTS = { firstInterval: 1, secondInterval: 6, lapseInterval: 1, dailyCap: 0 };
+
+  function pick(a, b, d) { return a == null ? (b == null ? d : b) : a; }
+
+  S.newCard = function (extra) {
+    var c = { ease: 2.5, interval: 0, reps: 0, lapses: 0, due: 0, last: 0 };
+    if (extra) for (var k in extra) c[k] = extra[k];
+    return c;
+  };
+
+  /* quality 0..5 (SM-2). <3 is a lapse and resets the interval.
+     opts (all optional): firstInterval, secondInterval, lapseInterval. Each may
+     also live on the card, so a deck can carry its own cadence. */
+  S.review = function (card, quality, now, opts) {
+    now = now == null ? Date.now() : now;
+    opts = opts || {};
+    var first = Math.max(1, pick(opts.firstInterval, card.firstInterval, S.DEFAULTS.firstInterval));
+    var second = Math.max(1, pick(opts.secondInterval, card.secondInterval, S.DEFAULTS.secondInterval));
+    var lapseIvl = Math.max(0, pick(opts.lapseInterval, card.lapseInterval, S.DEFAULTS.lapseInterval));
+    var q = Math.max(0, Math.min(5, quality | 0));
+    var ease = card.ease || 2.5;
+    var interval = card.interval || 0;
+    var reps = card.reps || 0;
+    var lapses = card.lapses || 0;
+
+    if (q < 3) {
+      reps = 0;
+      lapses += 1;
+      interval = lapseIvl;                // default 1: see it again tomorrow
+    } else {
+      reps += 1;
+      interval = reps === 1 ? first : reps === 2 ? second : Math.round(interval * ease);
+    }
+    ease = ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
+    if (ease < 1.3) ease = 1.3;
+
+    return { ease: Math.round(ease * 1000) / 1000, interval: interval, reps: reps, lapses: lapses,
+             last: now, due: now + interval * DAY };
+  };
+
+  S.isDue = function (card, now) { now = now == null ? Date.now() : now; return (card.due || 0) <= now; };
+  /* The due queue, optionally CAPPED for the day (opts.cap, 0 = no cap). A cap is
+     what stops a backlog turning a daily review into a wall. (From conqueror-os.) */
+  S.dueCards = function (cards, now, opts) {
+    // Most overdue first. The queue used to be the storage order, so a card due
+    // today came before one thirty days overdue, and a cap took whichever cards
+    // happened to be first in the array rather than the ones most in need of the
+    // session.
+    var due = (cards || []).filter(function (c) { return S.isDue(c, now); })
+      .sort(function (a, b) { return (a.due || 0) - (b.due || 0); });
+    var cap = pick(opts && opts.cap, null, S.DEFAULTS.dailyCap);
+    return cap > 0 ? due.slice(0, cap) : due;
+  };
+
+  S.stats = function (cards, now) {
+    now = now == null ? Date.now() : now;
+    var out = { total: (cards || []).length, due: 0, young: 0, mature: 0, lapses: 0 };
+    (cards || []).forEach(function (c) {
+      if (S.isDue(c, now)) out.due++;
+      if ((c.interval || 0) >= 21) out.mature++; else out.young++;
+      out.lapses += c.lapses || 0;
+    });
+    return out;
+  };
+
+  return S;
+});
+
+</script>
+<script>
+/* kits/case-kit.js */
+/* case-kit — clinical case tracking. Zero dependencies.
+ *
+ * The shared record behind the case-taking apps (skin cases, hospital records,
+ * first-aid logs): a case has sections, dated symptoms, and follow-ups, with a
+ * timeline and a summary.
+ *
+ *   var c = Case.create({ title: "Skin case 12" });
+ *   Case.addSymptom(c, { note: "Itching worse at night", severity: 3 });
+ *   Case.summary(c);
+ *
+ * No patient-identifying data is modelled — the app owns that, and should keep
+ * it local. PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.Case = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+  var C = { version: "0.2.0" };
+  var uid = 0;
+  function id() { uid++; return "c" + Date.now().toString(36) + "-" + uid.toString(36); }
+  // The calendar day the clinician was living in, not the UTC one. toISOString()
+  // is timezone-free, so a case entered at 04:00 in India was filed on the
+  // previous day: 04:00 IST on 9 November is 22:30 UTC on 8 November, and the
+  // summary said "2026-11-08". Every user of this kit is in a positive-offset
+  // timezone, which is why nobody saw it from a UTC machine.
+  function day(ts) {
+    var d = new Date(ts == null ? Date.now() : ts);
+    var p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+
+  C.create = function (opts) {
+    opts = opts || {};
+    return {
+      id: opts.id || id(),
+      title: opts.title || "Untitled case",
+      created: opts.created || Date.now(),
+      sections: opts.sections || {},   // history, habits, mapping, ...
+      symptoms: opts.symptoms || [],   // {id, note, severity, tags, date}
+      followUps: opts.followUps || []  // {id, date, note, remedy, potency, response}
+    };
+  };
+
+  C.section = function (c, name, value) {
+    if (value === undefined) return c.sections[name] || "";
+    c.sections[name] = value; return c;
+  };
+
+  C.addSymptom = function (c, s) {
+    s = s || {};
+    var rec = { id: s.id || id(), note: s.note || "", severity: s.severity == null ? 1 : Math.max(1, Math.min(5, s.severity | 0)),
+                tags: s.tags || [], date: s.date || Date.now() };
+    c.symptoms.push(rec);
+    return rec;
+  };
+
+  C.addFollowUp = function (c, f) {
+    f = f || {};
+    var rec = { id: f.id || id(), date: f.date || Date.now(), note: f.note || "",
+                remedy: f.remedy || "", potency: f.potency || "", response: f.response || "" };
+    c.followUps.push(rec);
+    return rec;
+  };
+
+  C.timeline = function (c) {
+    var ev = [];
+    c.symptoms.forEach(function (s) { ev.push({ kind: "symptom", date: s.date, text: s.note, severity: s.severity, tags: s.tags }); });
+    c.followUps.forEach(function (f) { ev.push({ kind: "follow-up", date: f.date, text: f.note, remedy: f.remedy, potency: f.potency, response: f.response }); });
+    ev.sort(function (a, b) { return a.date - b.date; });
+    return ev;
+  };
+
+  C.summary = function (c) {
+    var sev = c.symptoms.map(function (s) { return s.severity; });
+    var tl = C.timeline(c);
+    return {
+      title: c.title,
+      created: day(c.created),
+      symptoms: c.symptoms.length,
+      maxSeverity: sev.length ? Math.max.apply(null, sev) : 0,
+      avgSeverity: sev.length ? Math.round((sev.reduce(function (a, b) { return a + b; }, 0) / sev.length) * 10) / 10 : 0,
+      followUps: c.followUps.length,
+      sections: Object.keys(c.sections).filter(function (k) { return c.sections[k]; }),
+      lastEvent: tl.length ? day(tl[tl.length - 1].date) : null
+    };
+  };
+
+  C.toJSON = function (c) { return JSON.stringify(c, null, 2); };
+  C.fromJSON = function (text) {
+    var o = typeof text === "string" ? JSON.parse(text) : text;
+    return C.create(o);
+  };
+
+  /* ------------------------------------------------------------------ *
+   * Interchange record — hand a case (or a set of cases) to another app  *
+   * ------------------------------------------------------------------ *
+   * One plain-JSON envelope any app in the family can read and write:
+   *
+   *   { "format": "case-kit/record", "version": 1, "exported": "<ISO>",
+   *     "patient": { "id": "<opaque>", "label": "<initials or code>" },
+   *     "cases": [ <case>, ... ] }
+   *
+   * The patient block carries an OPAQUE id and a SHORT LABEL — never a name.
+   * The envelope is plain JSON, so a human and another tool can both read it,
+   * and it never touches the network. Where a record is encrypted (the
+   * Encrypted Case Log), the whole envelope is what gets encrypted, not the
+   * plaintext. See the README for the shape and the family mapping.
+   */
+  C.RECORD_FORMAT = "case-kit/record";
+  C.RECORD_VERSION = 1;
+
+  // Normalise a patient block: an opaque id plus a short label. Never a name.
+  C.patient = function (p) {
+    p = p || {};
+    return { id: p.id ? String(p.id) : "", label: p.label ? String(p.label) : "" };
+  };
+
+  // Export one case, or a set of cases, as a single interchange record (a JSON string).
+  C.exportRecord = function (cases, patient, opts) {
+    opts = opts || {};
+    var list = Array.isArray(cases) ? cases : (cases ? [cases] : []);
+    var rec = {
+      format: C.RECORD_FORMAT,
+      version: C.RECORD_VERSION,
+      exported: opts.exported || new Date().toISOString(),
+      patient: C.patient(patient),
+      cases: list
+    };
+    return JSON.stringify(rec, null, 2);
+  };
+
+  // Read an interchange record back. Accepts a JSON string or an object.
+  // Older versions are migrated; a NEWER version is refused, never guessed.
+  C.importRecord = function (text) {
+    var o = typeof text === "string" ? JSON.parse(text) : text;
+    if (!o || typeof o !== "object" || Array.isArray(o)) throw new Error("case-kit: record is not an object");
+    if (o.format && o.format !== C.RECORD_FORMAT) throw new Error("case-kit: not a " + C.RECORD_FORMAT + " record");
+    var v = o.version == null ? 0 : (o.version | 0);
+    if (v > C.RECORD_VERSION) {
+      throw new Error("case-kit: record version " + v + " is newer than this kit can read (max " + C.RECORD_VERSION + ")");
+    }
+    // Migration point: as the shape evolves, older versions are upgraded here.
+    // v0 = records written before the version field existed.
+    var list = Array.isArray(o.cases) ? o.cases : [];
+    return {
+      version: v,
+      patient: C.patient(o.patient),
+      cases: list.map(function (cse) { return C.create(cse); })
+    };
+  };
+
+  return C;
+});
+
+</script>
+<script>
+/* src/cards.js */
+/* nidhi — learning cards.
+ *
+ * A record in the learning folder is a card: the title is the front, the text is
+ * the back. Scheduling is srs-kit's SM-2, stored on the record itself, so a card
+ * travels with its history through export, import and merge.
+ *
+ * Pure and DOM-free. PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiCards = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+  var FOLDER = "learning";
+  var DAY = 86400000;
+
+  function Srs() {
+    if (typeof window !== "undefined" && window.Srs) return window.Srs;
+    try { return require("../kits/srs-kit.js"); } catch (e) { return null; }
+  }
+
+  function isCard(rec) {
+    return !!(rec && !rec.deleted && !rec.sealed && rec.folder === FOLDER);
+  }
+
+  /* The card object, or a fresh one. Never mutates the record. */
+  function cardFor(rec, srs) {
+    srs = srs || Srs();
+    var base = (rec && rec.srs) || null;
+    if (!srs) return base || { ease: 2.5, interval: 0, reps: 0, lapses: 0, due: 0, last: 0 };
+    return srs.newCard(base || {});
+  }
+
+  /* A card with no schedule yet is due immediately — a new card is not a
+     card you have already learned. */
+  function isDue(rec, now) {
+    var c = cardFor(rec);
+    if (!c.last) return true;
+    return (c.due || 0) <= now;
+  }
+
+  function due(records, now) {
+    now = now == null ? Date.now() : now;
+    return (records || []).filter(isCard).filter(function (r) { return isDue(r, now); })
+      .sort(function (a, b) {
+        var ca = cardFor(a), cb = cardFor(b);
+        return (ca.due || 0) - (cb.due || 0) || String(a.title).localeCompare(String(b.title));
+      });
+  }
+
+  /* Grade a card. quality is SM-2's 0..5; the app offers three buttons that map
+     to 2 (forgot), 4 (good) and 5 (easy). Returns a NEW record — the caller saves
+     it, this never writes. */
+  function grade(rec, quality, now, srs) {
+    srs = srs || Srs();
+    now = now == null ? Date.now() : now;
+    var card = cardFor(rec, srs);
+    var next = srs ? srs.review(card, quality, now) : card;
+    var out = {};
+    Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
+    out.srs = {
+      ease: next.ease,
+      interval: next.interval,
+      reps: next.reps,
+      lapses: next.lapses,
+      due: next.due,
+      last: next.last
+    };
+    out.reviewed = new Date(now).toISOString();
+    out.updated = new Date(now).toISOString();
+    return out;
+  }
+
+  function stats(records, now) {
+    now = now == null ? Date.now() : now;
+    var cards = (records || []).filter(isCard);
+    var d = 0, learned = 0, next = null;
+    cards.forEach(function (r) {
+      var c = cardFor(r);
+      if (isDue(r, now)) d++;
+      if (c.reps > 0) learned++;
+      if (c.due && (!next || c.due < next)) next = c.due;
+    });
+    return {
+      total: cards.length,
+      due: d,
+      learned: learned,
+      unseen: cards.length - learned,
+      nextDue: next
+    };
+  }
+
+  /* The three buttons the review screen shows, in SM-2 terms. */
+  var GRADES = [
+    { key: "again", label: "Again", quality: 2, hint: "did not recall it" },
+    { key: "good", label: "Good", quality: 4, hint: "recalled it" },
+    { key: "easy", label: "Easy", quality: 5, hint: "recalled it easily" }
+  ];
+
+  return {
+    VERSION: VERSION,
+    FOLDER: FOLDER,
+    GRADES: GRADES,
+    isCard: isCard,
+    cardFor: cardFor,
+    isDue: isDue,
+    due: due,
+    grade: grade,
+    stats: stats
+  };
+});
+
+</script>
+<script>
+/* src/timeline.js */
+/* nidhi — the health timeline.
+ *
+ * Health records become a case-kit case: each record is a dated symptom entry,
+ * its tags become symptom tags, and an optional `severity` (1–5) is carried
+ * through. case-kit then supplies the timeline and the summary, so the maths is
+ * the fleet's, not a second implementation of it.
+ *
+ * Pure and DOM-free. PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiTimeline = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+  var FOLDER = "health";
+
+  function Case() {
+    if (typeof window !== "undefined" && window.Case) return window.Case;
+    try { return require("../kits/case-kit.js"); } catch (e) { return null; }
+  }
+
+  function isHealth(rec) {
+    return !!(rec && !rec.deleted && rec.folder === FOLDER);
+  }
+
+  function ms(dateish) {
+    if (typeof dateish === "number") return dateish;
+    var t = Date.parse(String(dateish || ""));
+    return isNaN(t) ? 0 : t;
+  }
+
+  /* One case from many records. A sealed record contributes its title and date
+     but never its text — the timeline must not leak a sealed body. */
+  function buildCase(records, opts) {
+    opts = opts || {};
+    var C = opts.Case || Case();
+    var live = (records || []).filter(isHealth).slice()
+      .sort(function (a, b) { return ms(a.created) - ms(b.created); });
+
+    if (!C) return { unavailable: true, records: live };
+
+    var c = C.create({ id: opts.id || "health", title: opts.title || "Health", created: live.length ? ms(live[0].created) : Date.now() });
+    live.forEach(function (r) {
+      var sev = Number(r.severity);
+      C.addSymptom(c, {
+        note: r.sealed ? (r.title || "(sealed)") + " — sealed" : (r.title || "(untitled)") + (r.body ? ": " + r.body : ""),
+        severity: isNaN(sev) ? 1 : Math.max(1, Math.min(5, Math.round(sev))),
+        tags: r.tags || [],
+        date: ms(r.created)
+      });
+    });
+    return c;
+  }
+
+  function timeline(records, opts) {
+    var C = (opts && opts.Case) || Case();
+    var c = buildCase(records, opts);
+    if (!C || c.unavailable) return [];
+    return C.timeline(c).map(function (e) {
+      return { kind: e.kind, date: e.date, when: new Date(e.date).toISOString().slice(0, 10), text: e.text, severity: e.severity, tags: e.tags || [] };
+    });
+  }
+
+  function summary(records, opts) {
+    var C = (opts && opts.Case) || Case();
+    var c = buildCase(records, opts);
+    if (!C || c.unavailable) {
+      return { available: false, count: (records || []).filter(isHealth).length };
+    }
+    var s = C.summary(c);
+    return {
+      available: true,
+      count: s.symptoms,
+      maxSeverity: s.maxSeverity,
+      avgSeverity: s.avgSeverity,
+      lastEvent: s.lastEvent,
+      firstDay: s.created
+    };
+  }
+
+  /* Severity over time, for the small sparkline the view draws. One point per
+     record that declares a severity. */
+  function severitySeries(records) {
+    return (records || []).filter(isHealth).slice()
+      .sort(function (a, b) { return ms(a.created) - ms(b.created); })
+      .filter(function (r) { return r.severity != null && !isNaN(Number(r.severity)); })
+      .map(function (r) {
+        return { date: new Date(ms(r.created)).toISOString().slice(0, 10), severity: Math.max(1, Math.min(5, Math.round(Number(r.severity)))), title: r.title };
+      });
+  }
+
+  return {
+    VERSION: VERSION,
+    FOLDER: FOLDER,
+    isHealth: isHealth,
+    buildCase: buildCase,
+    timeline: timeline,
+    summary: summary,
+    severitySeries: severitySeries
+  };
+});
+
+</script>
+<script>
+/* src/ledger.js */
+/* nidhi — the ledger.
+ *
+ * Double-entry bookkeeping over finance records. A transaction that does not
+ * balance cannot be posted: that is the rule app-ledger is built on, and it is
+ * the rule here.
+ *
+ * Money is integer paise. Never a float — 0.1 + 0.2 is not 0.3, and a ledger
+ * that rounds is a ledger that lies by a paisa a month.
+ *
+ * A transaction is a record in the finance folder carrying `tx`:
+ *   { amount: 45000, from: "bank", to: "expense", date: "2026-11-28", note: "..." }
+ * `from` is credited, `to` is debited. Both sides are written; there is no
+ * single-entry path in or out.
+ *
+ * Pure and DOM-free. PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiLedger = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+  var FOLDER = "finance";
+
+  /* The five kinds. Net worth is assets minus liabilities; income and expense
+     are flows, not balances, and equity is the plug. */
+  var TYPES = ["asset", "liability", "income", "expense", "equity"];
+
+  var DEFAULT_ACCOUNTS = {
+    cash: "asset",
+    bank: "asset",
+    upi: "asset",
+    wallet: "asset",
+    card: "liability",
+    loan: "liability",
+    income: "income",
+    expense: "expense",
+    equity: "equity"
+  };
+
+  function isTxRecord(rec) {
+    return !!(rec && !rec.deleted && rec.tx && typeof rec.tx === "object");
+  }
+
+  function accountsOf(records) {
+    var out = {};
+    Object.keys(DEFAULT_ACCOUNTS).forEach(function (k) { out[k] = DEFAULT_ACCOUNTS[k]; });
+    (records || []).forEach(function (r) {
+      if (r && r.meta && r.meta.accounts) {
+        Object.keys(r.meta.accounts).forEach(function (k) { out[k] = r.meta.accounts[k]; });
+      }
+    });
+    return out;
+  }
+
+  function typeOf(account, accounts) {
+    return (accounts && accounts[account]) || "asset";
+  }
+
+  /* Validate a transaction before it becomes a record. Every failure is named,
+     because "invalid" teaches nobody anything. */
+  function validate(tx, accounts) {
+    accounts = accounts || DEFAULT_ACCOUNTS;
+    var errors = [];
+    if (!tx || typeof tx !== "object") return { ok: false, errors: ["no transaction"] };
+    var amount = tx.amount;
+    if (typeof amount !== "number" || !isFinite(amount)) errors.push("amount must be a number");
+    else if (amount <= 0) errors.push("amount must be greater than zero");
+    else if (Math.round(amount) !== amount) errors.push("amount must be whole paise, not a fraction");
+    if (!tx.from) errors.push("a transaction needs an account to take from");
+    if (!tx.to) errors.push("a transaction needs an account to put to");
+    if (tx.from && tx.to && tx.from === tx.to) errors.push("from and to must be different accounts");
+    [tx.from, tx.to].forEach(function (a) {
+      if (a && !accounts[a]) errors.push("unknown account: " + a);
+    });
+    if (tx.date && isNaN(Date.parse(String(tx.date)))) errors.push("date is not a date");
+    return { ok: errors.length === 0, errors: errors };
+  }
+
+  /* Build the record to save. Refuses rather than fixing. */
+  function post(tx, opts) {
+    opts = opts || {};
+    var accounts = opts.accounts || DEFAULT_ACCOUNTS;
+    var v = validate(tx, accounts);
+    if (!v.ok) return { ok: false, errors: v.errors };
+    var amount = Math.round(tx.amount);
+    return {
+      ok: true,
+      tx: {
+        amount: amount,
+        from: tx.from,
+        to: tx.to,
+        date: tx.date || new Date(opts.now == null ? Date.now() : opts.now).toISOString().slice(0, 10),
+        note: tx.note || ""
+      },
+      /* the two postings, both written, always equal */
+      postings: [
+        { account: tx.from, debit: 0, credit: amount },
+        { account: tx.to, debit: amount, credit: 0 }
+      ]
+    };
+  }
+
+  /* Signed balance per account: debit-positive for assets and expenses,
+     credit-positive for liabilities, income and equity. */
+  function balances(records) {
+    var accounts = accountsOf(records);
+    var out = {};
+    (records || []).filter(isTxRecord).forEach(function (r) {
+      var t = r.tx;
+      var amount = Math.round(Number(t.amount) || 0);
+      if (!t.from || !t.to || !amount) return;
+      out[t.to] = (out[t.to] || 0) + amount;      /* debit */
+      out[t.from] = (out[t.from] || 0) - amount;  /* credit */
+    });
+    return out;
+  }
+
+  function netWorth(records) {
+    var accounts = accountsOf(records);
+    var b = balances(records);
+    var total = 0;
+    Object.keys(b).forEach(function (a) {
+      var t = typeOf(a, accounts);
+      if (t === "asset") total += b[a];
+      else if (t === "liability") total -= b[a];
+    });
+    return total;
+  }
+
+  /* Money in and out per calendar month, from the expense and income accounts. */
+  function byMonth(records) {
+    var accounts = accountsOf(records);
+    var months = {};
+    (records || []).filter(isTxRecord).forEach(function (r) {
+      var t = r.tx;
+      var amount = Math.round(Number(t.amount) || 0);
+      var day = String(t.date || "").slice(0, 7) || "undated";
+      months[day] = months[day] || { month: day, in: 0, out: 0, count: 0 };
+      months[day].count++;
+      if (typeOf(t.from, accounts) === "income") months[day].in += amount;
+      if (typeOf(t.to, accounts) === "expense") months[day].out += amount;
+    });
+    return Object.keys(months).sort().map(function (k) { return months[k]; });
+  }
+
+  /* Spend per account, biggest first — the one number a person actually looks at. */
+  function spendByAccount(records) {
+    var accounts = accountsOf(records);
+    var b = balances(records);
+    return Object.keys(b)
+      .filter(function (a) { return typeOf(a, accounts) === "expense"; })
+      .map(function (a) { return { account: a, paise: b[a] }; })
+      .sort(function (x, y) { return y.paise - x.paise; });
+  }
+
+  function rupees(paise) {
+    var neg = paise < 0;
+    var p = Math.abs(Math.round(paise));
+    var s = Math.floor(p / 100).toLocaleString("en-IN") + "." + String(p % 100).padStart(2, "0");
+    return (neg ? "-" : "") + s;
+  }
+
+  /* "450" or "450.5" typed by a person -> 45000 paise, or null if it is not money. */
+  function toPaise(input) {
+    var s = String(input == null ? "" : input).replace(/[,\s\u20b9]/g, "");
+    if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+    var parts = s.split(".");
+    var rupeesPart = parseInt(parts[0], 10);
+    var paisePart = parts[1] ? parseInt((parts[1] + "00").slice(0, 2), 10) : 0;
+    return rupeesPart * 100 + paisePart;
+  }
+
+  return {
+    VERSION: VERSION,
+    FOLDER: FOLDER,
+    TYPES: TYPES,
+    DEFAULT_ACCOUNTS: DEFAULT_ACCOUNTS,
+    isTxRecord: isTxRecord,
+    accountsOf: accountsOf,
+    typeOf: typeOf,
+    validate: validate,
+    post: post,
+    balances: balances,
+    netWorth: netWorth,
+    byMonth: byMonth,
+    spendByAccount: spendByAccount,
+    rupees: rupees,
+    toPaise: toPaise
+  };
+});
+
+</script>
+<script>
 /* src/app.js */
 /* nidhi — the app shell.
  *
@@ -2095,12 +2852,13 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.2.0";
-  var BUILT = "2026-11-28T06:35:00Z";
+  var BUILD = "0.3.0";
+  var BUILT = "2026-11-28T06:55:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
+  var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -2110,7 +2868,7 @@ function palette(opts) {
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }
 
-  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [] };
+  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false };
 
   var $ = function (id) { return document.getElementById(id); };
   function say(msg, kind) {
@@ -2235,7 +2993,196 @@ function palette(opts) {
       (s.sealed ? " \u00b7 " + s.sealed + " sealed" : "") + '</span><span class="stamp">' + esc(STAMP) + "</span>";
   }
 
-  function render() { renderNav(); renderList(); renderFooter(); }
+  var VIEWS = ["records", "review", "health", "money"];
+
+  function switchView(v) {
+    if (VIEWS.indexOf(v) === -1) v = "records";
+    state.view = v;
+    state.reviewOpen = false;
+    [].forEach.call($("views").children, function (b) {
+      b.classList.toggle("on", b.getAttribute("data-view") === v);
+    });
+    $("folders").hidden = v !== "records";
+    $("list").hidden = v !== "records" || !!state.editing;
+    $("review-view").hidden = v !== "review";
+    $("health-view").hidden = v !== "health";
+    $("money-view").hidden = v !== "money";
+    render();
+  }
+
+  function render() {
+    var dueCount = Cards ? Cards.stats(state.records).due : 0;
+    $("due-count").textContent = dueCount;
+    $("folders").hidden = state.view !== "records" || !!state.editing;
+    $("list").hidden = state.view !== "records" || !!state.editing;
+    if (state.view === "records") { renderNav(); renderList(); }
+    else if (state.view === "review") renderReview();
+    else if (state.view === "health") renderHealth();
+    else if (state.view === "money") renderMoney();
+    renderFooter();
+  }
+
+  /* ---------- review (srs-kit) ---------- */
+  function renderReview() {
+    var host = $("review-card");
+    if (!Cards) { host.innerHTML = '<div class="done">The scheduler did not load.</div>'; return; }
+    var st = Cards.stats(state.records);
+    $("review-stats").innerHTML = "<span><b>" + st.due + "</b> due now</span><span><b>" + st.learned +
+      "</b> seen</span><span><b>" + st.unseen + "</b> unseen</span><span><b>" + st.total + "</b> card" + (st.total === 1 ? "" : "s") + "</span>";
+    var list = Cards.due(state.records);
+    if (!list.length) {
+      host.innerHTML = '<div class="done"><h2>' + (st.total ? "Nothing due." : "No cards yet.") + "</h2><p>" +
+        (st.total ? "Come back later, or add a record to the learning folder."
+                  : "A record in the learning folder becomes a card: its title is the front, its text is the back.") + "</p></div>";
+      return;
+    }
+    var rec = list[0];
+    if (!state.reviewOpen) {
+      host.innerHTML = '<div class="front">' + esc(rec.title || "(untitled)") + "</div>" +
+        '<div class="actions"><button id="r-show" class="primary">Show answer</button></div>';
+      return;
+    }
+    var c = Cards.cardFor(rec);
+    host.innerHTML = '<div class="front">' + esc(rec.title || "(untitled)") + "</div>" +
+      '<div class="back">' + esc(rec.body || "(no text)") + "</div>" +
+      '<div class="statline" style="margin-top:12px"><span>seen <b>' + c.reps + "</b> times</span><span>lapses <b>" + c.lapses +
+      "</b></span><span>ease <b>" + c.ease + "</b></span></div>" +
+      '<div class="actions">' + Cards.GRADES.map(function (g) {
+        return '<button class="grade-' + g.key + '" data-grade="' + g.quality + '" title="' + esc(g.hint) + '">' + esc(g.label) + "</button>";
+      }).join("") + "</div>";
+  }
+
+  function gradeCurrent(quality) {
+    var list = Cards.due(state.records);
+    if (!list.length) return;
+    var rec = Cards.grade(list[0], quality);
+    state.reviewOpen = false;
+    put(rec).then(function () { render(); });
+  }
+
+  /* ---------- health (case-kit) ---------- */
+  function renderHealth() {
+    if (!TL) { $("health-timeline").innerHTML = '<p class="mut">The timeline module did not load.</p>'; return; }
+    var sum = TL.summary(state.records);
+    if (!sum.available || !sum.count) {
+      $("health-stats").innerHTML = "";
+      $("health-spark").innerHTML = "";
+      $("health-timeline").innerHTML = '<div class="empty"><h2>No health records yet.</h2><p>Anything in the health folder appears here, oldest first. Add a severity from 1 to 5 to see the trend.</p></div>';
+      return;
+    }
+    $("health-stats").innerHTML = "<span><b>" + sum.count + "</b> entries</span><span>worst <b>" + sum.maxSeverity +
+      "</b>/5</span><span>average <b>" + sum.avgSeverity + "</b>/5</span>" +
+      (sum.lastEvent ? "<span>last <b>" + esc(sum.lastEvent) + "</b></span>" : "");
+
+    var series = TL.severitySeries(state.records);
+    $("health-spark").innerHTML = series.length
+      ? series.map(function (p) {
+          return '<i class="s' + p.severity + '" style="height:' + (p.severity / 5 * 100) + '%" title="' +
+            esc(p.date + " · " + p.title + " · severity " + p.severity) + '"></i>';
+        }).join("")
+      : '<span class="mut" style="font-size:.8rem">No severity recorded yet.</span>';
+
+    var ev = TL.timeline(state.records);
+    $("health-timeline").innerHTML = '<div class="tl">' + ev.map(function (e) {
+      return '<div class="ev"><div class="when">' + esc(e.when) + "</div>" +
+        '<div class="what">' + esc(e.text || "") + (e.severity > 1 ? '<span class="sev">severity ' + e.severity + "</span>" : "") +
+        ((e.tags || []).length ? " " + e.tags.map(function (g) { return '<span class="tag">#' + esc(g) + "</span>"; }).join(" ") : "") +
+        "</div></div>";
+    }).join("") + "</div>";
+  }
+
+  /* ---------- money (ledger) ---------- */
+  function renderMoney() {
+    if (!Lg) { $("money-body").innerHTML = '<p class="mut">The ledger did not load.</p>'; return; }
+    var accounts = Lg.accountsOf(state.records);
+    var names = Object.keys(accounts).sort();
+    var sig = names.join(",");
+
+    /* rebuild the account pickers only when the account list actually changed;
+       a select always has a value, so "is it empty?" cannot decide whether the
+       default has been applied — an explicit marker has to */
+    ["tx-from", "tx-to"].forEach(function (id) {
+      var sel = $(id);
+      if (sel.getAttribute("data-sig") === sig) return;
+      var keep = sel.getAttribute("data-pick") || "";
+      sel.innerHTML = names.map(function (n) {
+        return '<option value="' + esc(n) + '">' + esc(n) + " (" + esc(accounts[n]) + ")</option>";
+      }).join("");
+      if (keep && names.indexOf(keep) !== -1) sel.value = keep;
+      sel.setAttribute("data-sig", sig);
+    });
+    if (!$("tx-from").getAttribute("data-pick")) {
+      /* money leaves an asset: bank if there is one, else the first asset */
+      var asset = names.filter(function (n) { return accounts[n] === "asset"; })[0];
+      $("tx-from").value = names.indexOf("bank") !== -1 ? "bank" : (asset || names[0]);
+    }
+    if (!$("tx-to").getAttribute("data-pick")) {
+      $("tx-to").value = names.indexOf("expense") !== -1 ? "expense" : names[names.length - 1];
+    }
+    if ($("tx-from").value === $("tx-to").value) {
+      var other = names.filter(function (n) { return n !== $("tx-from").value; })[0];
+      if (other) $("tx-to").value = other;
+    }
+
+    var nw = Lg.netWorth(state.records);
+    var months = Lg.byMonth(state.records);
+    var spend = Lg.spendByAccount(state.records);
+    var txCount = state.records.filter(Lg.isTxRecord).length;
+    $("money-stats").innerHTML = "<span>net worth <b>₹" + Lg.rupees(nw) + "</b></span><span><b>" + txCount +
+      "</b> transaction" + (txCount === 1 ? "" : "s") + "</span>" + (months.length ? "<span>this month out <b>₹" + Lg.rupees(months[months.length - 1].out) + "</b></span>" : "");
+
+    var html = "";
+    if (!txCount) {
+      html = '<div class="empty"><h2>No transactions yet.</h2><p>Post one above. Every transaction writes both sides, so the books cannot drift.</p></div>';
+    } else {
+      html += "<h3>By month</h3><table><thead><tr><th>Month</th><th class='num'>In</th><th class='num'>Out</th><th class='num'>Net</th></tr></thead><tbody>" +
+        months.map(function (m) {
+          var net = m.in - m.out;
+          return "<tr><td>" + esc(m.month) + '</td><td class="num pos">₹' + Lg.rupees(m.in) + '</td><td class="num neg">₹' +
+            Lg.rupees(m.out) + '</td><td class="num ' + (net < 0 ? "neg" : "") + '">₹' + Lg.rupees(net) + "</td></tr>";
+        }).join("") + "</tbody></table>";
+      if (spend.length) {
+        html += "<h3>Spend by account</h3><table><thead><tr><th>Account</th><th class='num'>Total</th></tr></thead><tbody>" +
+          spend.map(function (x) {
+            return "<tr><td>" + esc(x.account) + '</td><td class="num">₹' + Lg.rupees(x.paise) + "</td></tr>";
+          }).join("") + "</tbody></table>";
+      }
+      var bal = Lg.balances(state.records);
+      html += "<h3>Balances</h3><table><thead><tr><th>Account</th><th>Type</th><th class='num'>Balance</th></tr></thead><tbody>" +
+        Object.keys(bal).sort().map(function (a) {
+          var t = Lg.typeOf(a, accounts);
+          return "<tr><td>" + esc(a) + "</td><td>" + esc(t) + '</td><td class="num ' + (bal[a] < 0 ? "neg" : "") + '">₹' +
+            Lg.rupees(Math.abs(bal[a])) + (bal[a] < 0 ? " cr" : "") + "</td></tr>";
+        }).join("") + "</tbody></table>";
+    }
+    $("money-body").innerHTML = html;
+  }
+
+  function postTransaction(e) {
+    if (e) e.preventDefault();
+    if (!Lg) return;
+    var paise = Lg.toPaise($("tx-amount").value);
+    if (paise == null) { say("That is not an amount. Try 450 or 450.50.", "bad"); return; }
+    var res = Lg.post({
+      amount: paise,
+      from: $("tx-from").value,
+      to: $("tx-to").value,
+      note: $("tx-note").value
+    });
+    if (!res.ok) { say("Cannot post: " + res.errors.join("; "), "bad"); return; }
+    var rec = N.newRecord({
+      title: ($("tx-note").value || "").trim() || (res.tx.from + " \u2192 " + res.tx.to),
+      body: "\u20b9" + Lg.rupees(res.tx.amount) + " from " + res.tx.from + " to " + res.tx.to,
+      folder: "finance",
+      tags: ["transaction"]
+    });
+    rec.tx = res.tx;
+    put(rec).then(function () {
+      $("tx-amount").value = ""; $("tx-note").value = "";
+      render();
+      say("Posted \u20b9" + Lg.rupees(res.tx.amount) + ".", "good");
+    });
+  }
 
   /* ---------- editor ---------- */
   function openEditor(rec) {
@@ -2252,6 +3199,7 @@ function palette(opts) {
     $("e-suggest").innerHTML = "";
     $("editor").hidden = false;
     $("list").hidden = true;
+    $("folders").hidden = true;
     $("e-title").focus();
     drawBacklinks();
   }
@@ -2259,7 +3207,8 @@ function palette(opts) {
   function closeEditor() {
     state.editing = null;
     $("editor").hidden = true;
-    $("list").hidden = false;
+    $("list").hidden = state.view !== "records";
+    $("folders").hidden = state.view !== "records";
   }
 
   function drawBacklinks() {
@@ -2467,7 +3416,20 @@ function palette(opts) {
   /* ---------- events ---------- */
   function wire() {
     $("q").addEventListener("input", function (e) { state.query = e.target.value; renderList(); });
-    $("new").addEventListener("click", function () { openEditor(null); });
+    $("new").addEventListener("click", function () { switchView("records"); openEditor(null); });
+    $("views").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-view]");
+      if (b) switchView(b.getAttribute("data-view"));
+    });
+    $("review-card").addEventListener("click", function (e) {
+      if (e.target.id === "r-show") { state.reviewOpen = true; renderReview(); return; }
+      var g = e.target.closest("[data-grade]");
+      if (g) gradeCurrent(Number(g.getAttribute("data-grade")));
+    });
+    $("tx-form").addEventListener("submit", postTransaction);
+    ["tx-from", "tx-to"].forEach(function (id) {
+      $(id).addEventListener("change", function () { $(id).setAttribute("data-pick", $(id).value); });
+    });
     $("folders").addEventListener("click", function (e) {
       var b = e.target.closest("[data-folder]");
       if (!b) return;
@@ -2543,7 +3505,7 @@ function palette(opts) {
       $("new").textContent = t("nidhi_new", "New record");
       wire();
       loadAll().then(function () {
-        render();
+        switchView("records");
         if (!CK || !CK.available()) {
           say("Sealing is unavailable here: this page is not a secure context. Everything else works offline.", "");
         }
