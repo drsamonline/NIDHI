@@ -7,7 +7,7 @@
 <meta name="description" content="A private record vault. Offline, no account, no telemetry. Your records stay on this device.">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="../kits/design.css">
-<link rel="stylesheet" href="../src/app.css?v=0.5.0">
+<link rel="stylesheet" href="../src/app.css?v=0.6.0">
 </head>
 <body>
 <div class="wrap">
@@ -32,11 +32,11 @@
   </header>
 
   <nav id="views" aria-label="Views">
-    <button data-view="records" class="on">Records</button>
-    <button data-view="review">Review <span id="due-count" class="pill">0</span></button>
-    <button data-view="health">Health</button>
-    <button data-view="money">Money</button>
-    <button data-view="sync">Sync</button>
+    <button data-view="records" class="on"><span id="v-records">Records</span></button>
+    <button data-view="review"><span id="v-review">Review</span> <span id="due-count" class="pill">0</span></button>
+    <button data-view="health"><span id="v-health">Health</span></button>
+    <button data-view="money"><span id="v-money">Money</span></button>
+    <button data-view="sync"><span id="v-sync">Sync</span></button>
   </nav>
 
   <nav id="folders" aria-label="Folders"></nav>
@@ -70,7 +70,7 @@
       <div class="actions">
         <button type="submit" class="primary" id="sync-connect">Connect</button>
         <button type="button" id="sync-stop" hidden>Disconnect</button>
-        <span class="mut" style="font-size:.75rem;align-self:center" id="sync-status">not connected</span>
+        <span class="mut" style="font-size:.75rem;align-self:center" id="sync-status"></span>
       </div>
     </form>
     <div id="sync-log"></div>
@@ -88,8 +88,8 @@
         <select id="tx-to"></select>
       </div>
       <div class="actions">
-        <button type="submit" class="primary">Post</button>
-        <span class="mut" style="font-size:.75rem;align-self:center" id="tx-hint">Both sides are written; a transaction that does not balance cannot be posted.</span>
+        <button type="submit" class="primary" id="tx-post">Post</button>
+        <span class="mut" style="font-size:.75rem;align-self:center" id="tx-hint"></span>
       </div>
     </form>
     <div id="money-body"></div>
@@ -104,14 +104,7 @@
     <div class="row two">
       <div>
         <label class="visually-hidden" for="e-folder">Folder</label>
-        <select id="e-folder">
-          <option value="inbox">inbox</option>
-          <option value="notes">notes</option>
-          <option value="learning">learning</option>
-          <option value="finance">finance</option>
-          <option value="health">health</option>
-          <option value="relationships">relationships</option>
-        </select>
+        <select id="e-folder"></select>
       </div>
       <div>
         <label class="visually-hidden" for="e-tags">Tags</label>
@@ -131,7 +124,7 @@
       <button id="e-seal">Seal</button>
       <button id="e-del" class="danger" hidden>Delete</button>
       <span class="spacer"></span>
-      <span class="mut" style="font-size:.75rem;align-self:center">Ctrl/Cmd+S saves · Esc closes</span>
+      <span class="mut" style="font-size:.75rem;align-self:center" id="editor-hint"></span>
     </div>
   </section>
 
@@ -144,6 +137,7 @@
 <script src="../kits/search-kit.js?v=1.0.0"></script>
 <script src="../kits/crypto-kit.js?v=1.0.0"></script>
 <script src="../kits/ml-kit.js?v=0.1.0"></script>
+<script src="../src/strings.js?v=0.6.0"></script>
 <script src="../src/nidhi.js?v=0.2.0"></script>
 <script src="../src/suggest.js?v=0.2.0"></script>
 <script src="../kits/srs-kit.js?v=0.2.0"></script>
@@ -152,8 +146,8 @@
 <script src="../src/timeline.js?v=0.3.0"></script>
 <script src="../src/ledger.js?v=0.3.0"></script>
 <script src="../kits/lan-kit.js?v=1.1.0"></script>
-<script src="../src/sync.js?v=0.5.0"></script>
-<script src="../src/app.js?v=0.5.0"></script>
+<script src="../src/sync.js?v=0.6.0"></script>
+<script src="../src/app.js?v=0.6.0"></script>
 <script>
   /* the Import button opens the hidden file input; kept out of app.js so the
      button and the input can never drift apart */

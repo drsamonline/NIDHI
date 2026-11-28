@@ -7,7 +7,7 @@ fails the build when a claim names an id that no suite produces.
 The ids below are the ones the suites print. `M` is the record model
 (`tests/test-nidhi.js`), `G` is filing suggestions (`tests/test-suggest.js`),
 `C` is learning cards, `H` is the health timeline and `L` is the ledger
-(`tests/test-modules.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
+(`tests/test-modules.js`), `I` here is translation coverage (`tests/test-i18n.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
 `B` is the build, `S` is snapshots.
 
 ## What is claimed
@@ -56,6 +56,13 @@ The ids below are the ones the suites print. `M` is the record model
 | The merge never mutates the caller's vault | `N06` |
 | A wrong PIN is refused before the app joins the room | `N08b` |
 | An unreachable host, or a bad address, is reported rather than retried silently | `N08b` |
+| Every user-visible sentence comes from one dictionary, in three languages | `I01`, `I02` |
+| Nothing is left empty, and nothing is left in English in Hindi or Gujarati | `I03` |
+| Placeholders survive translation | `I04` |
+| No hardcoded string reaches a display sink | `I05` |
+| No dictionary key is dead | `I06` |
+| The language switcher lists every language the dictionary has | `I07` |
+| Folder names are translated, not just the folder keys | `I08` |
 | The shipped app is one file with no external local references | `B02`, `B03` |
 | The source parses | `B01` |
 

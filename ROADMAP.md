@@ -53,14 +53,21 @@ drift apart.
       *Done when:* reloading mid-edit restores the unsaved text, and cancelling the
       editor clears the draft.
 
-- [ ] **R04 · Translation coverage.** Ten strings are translated. The view tabs,
+- [x] **R04 · Translation coverage.** *(done in v0.6.0 — 188 keys in
+      `src/strings.js`, full parity across English, Hindi and Gujarati, and every
+      label that lives in the HTML is repainted from the dictionary on a language
+      change. The translations are mine and should be read by a native speaker.)* Ten strings are translated. The view tabs,
       the editor labels, every toast, every empty state and every error are
       English-only, so choosing हिं or ગુ translates the folder names and nothing
       else.
       *Done when:* every user-visible string in `src/app.js` comes from
       `Loom.i18n.t()`, and a missing key falls back visibly rather than silently.
 
-- [ ] **R05 · A check for R04.** The claims gate cannot see a hardcoded string.
+- [x] **R05 · A check for R04.** *(done in v0.6.0 — `tests/test-i18n.js` fails on
+      a hardcoded string in a display sink, on a missing or extra key, on an empty
+      or untranslated value, on a placeholder that changed between languages, and
+      on a dead key. It found three real gaps while being written: the grade
+      buttons, the brand tagline and the folder label.)* The claims gate cannot see a hardcoded string.
       Add a test that greps `src/app.js` for user-facing string literals not passed
       through `t()` and fails above zero.
       *Done when:* adding an untranslated string fails `run-tests.sh`.

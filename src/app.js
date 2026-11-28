@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.5.0";
-  var BUILT = "2026-11-28T08:05:00Z";
+  var BUILD = "0.6.0";
+  var BUILT = "2026-11-28T08:45:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -50,22 +50,85 @@
   /* ---------- i18n ---------- */
   function initLang() {
     if (!Loom || !Loom.i18n) return;
-    Loom.i18n.extend("en", { nidhi_records: "records", nidhi_new: "New record", nidhi_empty: "Nothing here yet.",
-      nidhi_empty_hint: "Press New record to write the first one.", nidhi_saved: "Saved.",
-      nidhi_deleted: "Deleted.", nidhi_search_hint: "Search titles, text and tags",
-      nidhi_offline: "Ready. Everything stays on this device." });
-    Loom.i18n.extend("hi", { nidhi_records: "रिकॉर्ड", nidhi_new: "नया रिकॉर्ड", nidhi_empty: "अभी कुछ नहीं है।",
-      nidhi_empty_hint: "पहला रिकॉर्ड लिखने के लिए नया रिकॉर्ड दबाएँ।", nidhi_saved: "सहेजा गया।",
-      nidhi_deleted: "हटाया गया।", nidhi_search_hint: "शीर्षक, पाठ और टैग खोजें",
-      nidhi_offline: "तैयार। सब कुछ इसी डिवाइस पर रहता है।" });
-    Loom.i18n.extend("gu", { nidhi_records: "રેકોર્ડ", nidhi_new: "નવો રેકોર્ડ", nidhi_empty: "હજી કંઈ નથી.",
-      nidhi_empty_hint: "પહેલો રેકોર્ડ લખવા નવો રેકોર્ડ દબાવો.", nidhi_saved: "સાચવ્યું.",
-      nidhi_deleted: "કાઢી નાખ્યું.", nidhi_search_hint: "શીર્ષક, લખાણ અને ટૅગ શોધો",
-      nidhi_offline: "તૈયાર. બધું આ જ ઉપકરણ પર રહે છે." });
+    var STR = window.NidhiStrings;
+    if (STR) STR.langs.forEach(function (l) { if (STR[l]) Loom.i18n.extend(l, STR[l]); });
     state.lang = Loom.storage.get("lang", "en");
     Loom.i18n.setLang(state.lang);
   }
   function t(k, f) { return (Loom && Loom.i18n) ? Loom.i18n.t(k, f) : (f || k); }
+
+  /* {placeholder} substitution. Every user-visible sentence comes from
+     src/strings.js; this is the only way a variable gets into one. */
+  function tf(k, vars, f) {
+    var out = t(k, f);
+    Object.keys(vars || {}).forEach(function (name) {
+      out = out.split("{" + name + "}").join(String(vars[name] == null ? "" : vars[name]));
+    });
+    return out;
+  }
+
+  /* suggest.js reports why it has nothing to say, in English. Map those to keys
+     rather than showing its sentence to a Hindi reader. */
+  var REASONS = {
+    "not enough Latin-script words to compare": "suggest.reason.noWords",
+    "no other records to compare against yet": "suggest.reason.noCorpus",
+    "nothing similar enough yet": "suggest.reason.notSimilar",
+    "ml-kit is not loaded": "suggest.reason.noKit"
+  };
+  function reasonLabel(reason) {
+    var key = REASONS[String(reason || "").trim()];
+    return key ? t(key, reason) : reason;
+  }
+
+  /* Every label that lives in the HTML is filled from the dictionary here, so
+     switching language repaints the whole shell and not just the record list. */
+  function paintChrome() {
+    var labels = {
+      "v-records": "view.records", "v-review": "view.review", "v-health": "view.health",
+      "v-money": "view.money", "v-sync": "view.sync",
+      "new": "action.new", "export": "action.export", "import-btn": "action.import",
+      "e-save": "action.save", "e-cancel": "action.close", "e-suggest-btn": "action.suggest",
+      "e-del": "action.delete", "tx-post": "action.post", "sync-connect": "action.connect"
+    };
+    Object.keys(labels).forEach(function (id) {
+      var el = $(id);
+      if (el) el.textContent = t(labels[id], el.textContent);
+    });
+    var sealBtn = $("e-seal");
+    if (sealBtn && !state.editing) sealBtn.textContent = t("action.seal", "Seal");
+    var brand = document.querySelector(".brand");
+    if (brand) {
+      brand.setAttribute("title", t("app.title", "Nidhi"));
+      var small = brand.querySelector("small");
+      if (small) small.textContent = t("app.tagline", "private record vault");
+    }
+    var folderLabelEl = document.querySelector('label[for="e-folder"]');
+    if (folderLabelEl) folderLabelEl.textContent = t("editor.folder", "Folder");
+    var langLabelEl = document.querySelector('label[for="lang"]');
+    if (langLabelEl) langLabelEl.textContent = t("lang.label", "Language");
+    $("q").placeholder = t("search.placeholder", "Search");
+    $("q").setAttribute("aria-label", t("search.placeholder", "Search"));
+    $("theme").setAttribute("title", t("theme.toggle", "Toggle light and dark"));
+    $("theme").setAttribute("aria-label", t("theme.toggle", "Toggle light and dark"));
+    $("lang").setAttribute("aria-label", t("lang.label", "Language"));
+    $("editor-hint").textContent = t("editor.hint", "Ctrl/Cmd+S saves");
+    $("e-title").placeholder = t("editor.title", "Title");
+    $("e-tags").placeholder = t("editor.tags", "tags");
+    $("e-body").placeholder = t("editor.body", "Write.");
+    $("tx-amount").placeholder = t("money.amount", "Amount");
+    $("tx-note").placeholder = t("money.whatFor", "What for");
+    $("tx-hint").textContent = t("money.balanceRule", "");
+    var sel = $("e-folder"), keep = sel.value;
+    sel.innerHTML = N.FOLDERS.map(function (f) {
+      return '<option value="' + esc(f) + '">' + esc(folderLabel(f)) + "</option>";
+    }).join("");
+    if (keep) sel.value = keep;
+  }
+
+  function folderLabel(name) {
+    var key = (window.NidhiStrings && window.NidhiStrings.folderKeys || {})[name];
+    return key ? t(key, name) : name;
+  }
 
   /* ---------- persistence ---------- */
   function loadAll() {
@@ -75,7 +138,7 @@
     }).catch(function (e) {
       state.records = Loom.storage.get("records-cache", []) || [];
       rebuildIndex();
-      say("Could not open the local database; running from the last saved copy. " + e.message, "bad");
+      say(tf("toast.cacheOnly", { error: e.message }), "bad");
     });
   }
 
@@ -89,7 +152,7 @@
       state.sync.send([rec]);
     }
     return Loom.storage.put(DB, STORE, rec.id, rec).catch(function (e) {
-      say("Saved on this device only \u2014 the database refused the write: " + e.message, "bad");
+      say(tf("toast.writeRefused", { error: e.message }), "bad");
     });
   }
 
@@ -156,23 +219,23 @@
   }
 
   function snippet(rec) {
-    if (rec.sealed) return "\u25a0 sealed \u2014 passphrase required";
+    if (rec.sealed) return "\u25a0 " + t("list.sealed", "sealed \u2014 passphrase required");
     var body = String(rec.body || "").replace(/[#>*_`]/g, " ").replace(/\s+/g, " ").trim();
-    return body.slice(0, 160) || "no text yet";
+    return body.slice(0, 160) || t("list.noText", "no text yet");
   }
 
   function renderNav() {
     var s = N.stats(state.records);
     var total = s.count;
-    var html = '<button class="chip' + (state.folder === "all" ? " on" : "") + '" data-folder="all">all <b>' + total + "</b></button>";
+    var html = '<button class="chip' + (state.folder === "all" ? " on" : "") + '" data-folder="all">' + esc(t("folder.all", "all")) + " <b>" + total + "</b></button>";
     N.FOLDERS.forEach(function (f) {
-      html += '<button class="chip' + (state.folder === f ? " on" : "") + '" data-folder="' + f + '">' + f +
+      html += '<button class="chip' + (state.folder === f ? " on" : "") + '" data-folder="' + f + '">' + esc(folderLabel(f)) +
         " <b>" + (s.byFolder[f] || 0) + "</b></button>";
     });
     var gone = N.deleted(state.records).length;
     if (gone) {
       html += '<button class="chip gone' + (state.folder === "__deleted" ? " on" : "") + '" data-folder="__deleted">' +
-        "recently deleted <b>" + gone + "</b></button>";
+        esc(t("folder.deleted", "recently deleted")) + " <b>" + gone + "</b></button>";
     }
     $("folders").innerHTML = html;
   }
@@ -181,28 +244,33 @@
     var rows = visible();
     var host = $("list");
     if (!rows.length) {
-      host.innerHTML = '<div class="empty"><h2>' + esc(t("nidhi_empty", "Nothing here yet.")) + "</h2><p>" +
-        esc(state.query ? "No record matches \u201c" + state.query + "\u201d." : t("nidhi_empty_hint", "Press New record to write the first one.")) + "</p></div>";
+      host.innerHTML = '<div class="empty"><h2>' + esc(t("list.empty.title", "Nothing here yet.")) + "</h2><p>" +
+        esc(state.query ? tf("list.empty.search", { query: state.query }, "No record matches")
+                        : t("list.empty.hint", "Press New record to write the first one.")) + "</p></div>";
       return;
     }
     if (state.folder === "__deleted") {
       host.innerHTML = rows.length ? rows.map(function (r) {
         return '<article class="card tomb">' +
-          "<h3>" + esc(r.title || "Untitled") + (r.purged ? ' <span class="tag">purged</span>' : "") + "</h3>" +
-          "<p>" + esc(r.purged ? "text was purged — only the marker is left" : snippet(r)) + "</p>" +
-          '<div class="meta"><span class="when">deleted ' + esc(String(r.deletedAt || "").slice(0, 10)) + "</span></div>" +
+          "<h3>" + esc(r.title || t("list.untitled", "Untitled")) +
+          (r.purged ? ' <span class="tag">' + esc(t("list.purged", "purged")) + "</span>" : "") + "</h3>" +
+          "<p>" + esc(r.purged ? t("list.purgedBody", "text was purged") : snippet(r)) + "</p>" +
+          '<div class="meta"><span class="when">' +
+          esc(tf("list.deletedOn", { date: String(r.deletedAt || "").slice(0, 10) })) + "</span></div>" +
           '<div class="actions">' +
-          '<button data-act="restore" data-id="' + esc(r.id) + '">Restore</button>' +
-          (r.purged ? "" : '<button data-act="purge" data-id="' + esc(r.id) + '" class="danger">Purge</button>') +
+          '<button data-act="restore" data-id="' + esc(r.id) + '">' + esc(t("action.restore", "Restore")) + "</button>" +
+          (r.purged ? "" : '<button data-act="purge" data-id="' + esc(r.id) + '" class="danger">' +
+            esc(t("action.purge", "Purge")) + "</button>") +
           "</div></article>";
-      }).join("") : '<div class="empty"><h2>Nothing deleted.</h2><p>Records you delete wait here until you purge them.</p></div>';
+      }).join("") : '<div class="empty"><h2>' + esc(t("list.deletedEmpty.title", "Nothing deleted.")) +
+        "</h2><p>" + esc(t("list.deletedEmpty.hint", "Records you delete wait here.")) + "</p></div>";
       return;
     }
     host.innerHTML = rows.map(function (r) {
       return '<article class="card" data-id="' + esc(r.id) + '" tabindex="0" role="button">' +
-        '<h3>' + esc(r.title || "Untitled") + (r.sealed ? ' <span class="tag seal">sealed</span>' : "") + "</h3>" +
+        '<h3>' + esc(r.title || t("list.untitled", "Untitled")) + (r.sealed ? ' <span class="tag seal">' + esc(t("list.sealed.short", "sealed")) + "</span>" : "") + "</h3>" +
         "<p>" + esc(snippet(r)) + "</p>" +
-        '<div class="meta"><span class="tag">' + esc(r.folder) + "</span>" +
+        '<div class="meta"><span class="tag">' + esc(folderLabel(r.folder)) + "</span>" +
         (r.tags || []).slice(0, 4).map(function (g) { return '<span class="tag">#' + esc(g) + "</span>"; }).join("") +
         '<span class="when">' + esc(String(r.updated).slice(0, 10)) + "</span></div></article>";
     }).join("");
@@ -210,9 +278,10 @@
 
   function renderFooter() {
     var s = N.stats(state.records);
-    $("foot").innerHTML = "<span>" + s.count + " " + esc(t("nidhi_records", "records")) +
-      " \u00b7 " + s.tagged + " tagged \u00b7 " + s.orphan + " with no working links" +
-      (s.sealed ? " \u00b7 " + s.sealed + " sealed" : "") + '</span><span class="stamp">' + esc(STAMP) + "</span>";
+    $("foot").innerHTML = "<span>" + tf("foot.counts", { n: s.count, tagged: s.tagged, orphan: s.orphan },
+        s.count + " records") +
+      (s.sealed ? " \u00b7 " + tf("foot.sealed", { n: s.sealed }, s.sealed + " sealed") : "") +
+      '</span><span class="stamp">' + esc(STAMP) + "</span>";
   }
 
   var VIEWS = ["records", "review", "health", "money", "sync"];
@@ -253,30 +322,35 @@
   /* ---------- review (srs-kit) ---------- */
   function renderReview() {
     var host = $("review-card");
-    if (!Cards) { host.innerHTML = '<div class="done">The scheduler did not load.</div>'; return; }
+    if (!Cards) { host.innerHTML = '<div class="done">' + esc(t("review.noScheduler", "The scheduler did not load.")) + "</div>"; return; }
     var st = Cards.stats(state.records);
-    $("review-stats").innerHTML = "<span><b>" + st.due + "</b> due now</span><span><b>" + st.learned +
-      "</b> seen</span><span><b>" + st.unseen + "</b> unseen</span><span><b>" + st.total + "</b> card" + (st.total === 1 ? "" : "s") + "</span>";
+    $("review-stats").innerHTML = "<span><b>" + st.due + "</b> " + esc(t("review.due", "due now")) +
+      "</span><span><b>" + st.learned + "</b> " + esc(t("review.seen", "seen")) +
+      "</span><span><b>" + st.unseen + "</b> " + esc(t("review.unseen", "unseen")) +
+      "</span><span><b>" + st.total + "</b> " + esc(t("review.cards", "cards")) + "</span>";
     var list = Cards.due(state.records);
     if (!list.length) {
-      host.innerHTML = '<div class="done"><h2>' + (st.total ? "Nothing due." : "No cards yet.") + "</h2><p>" +
-        (st.total ? "Come back later, or add a record to the learning folder."
-                  : "A record in the learning folder becomes a card: its title is the front, its text is the back.") + "</p></div>";
+      host.innerHTML = '<div class="done"><h2>' +
+        esc(st.total ? t("review.nothingDue", "Nothing due.") : t("review.noCards", "No cards yet.")) + "</h2><p>" +
+        esc(st.total ? t("review.nothingDueHint", "Come back later.")
+                     : t("review.noCardsHint", "A learning record becomes a card.")) + "</p></div>";
       return;
     }
     var rec = list[0];
     if (!state.reviewOpen) {
-      host.innerHTML = '<div class="front">' + esc(rec.title || "(untitled)") + "</div>" +
-        '<div class="actions"><button id="r-show" class="primary">Show answer</button></div>';
+      host.innerHTML = '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
+        '<div class="actions"><button id="r-show" class="primary">' + esc(t("action.showAnswer", "Show answer")) + "</button></div>";
       return;
     }
     var c = Cards.cardFor(rec);
-    host.innerHTML = '<div class="front">' + esc(rec.title || "(untitled)") + "</div>" +
-      '<div class="back">' + esc(rec.body || "(no text)") + "</div>" +
-      '<div class="statline" style="margin-top:12px"><span>seen <b>' + c.reps + "</b> times</span><span>lapses <b>" + c.lapses +
-      "</b></span><span>ease <b>" + c.ease + "</b></span></div>" +
+    host.innerHTML = '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
+      '<div class="back">' + esc(rec.body || t("review.noText", "(no text)")) + "</div>" +
+      '<div class="statline" style="margin-top:12px"><span>' + esc(tf("review.times", { n: c.reps })) +
+      "</span><span>" + esc(t("review.lapses", "lapses")) + " <b>" + c.lapses +
+      "</b></span><span>" + esc(t("review.ease", "ease")) + " <b>" + c.ease + "</b></span></div>" +
       '<div class="actions">' + Cards.GRADES.map(function (g) {
-        return '<button class="grade-' + g.key + '" data-grade="' + g.quality + '" title="' + esc(g.hint) + '">' + esc(g.label) + "</button>";
+        return '<button class="grade-' + g.key + '" data-grade="' + g.quality + '" title="' +
+          esc(t("grade." + g.key + "Hint", g.hint)) + '">' + esc(t("grade." + g.key, g.label)) + "</button>";
       }).join("") + "</div>";
   }
 
@@ -290,17 +364,19 @@
 
   /* ---------- health (case-kit) ---------- */
   function renderHealth() {
-    if (!TL) { $("health-timeline").innerHTML = '<p class="mut">The timeline module did not load.</p>'; return; }
+    if (!TL) { $("health-timeline").innerHTML = '<p class="mut">' + esc(t("health.noModule", "The timeline did not load.")) + "</p>"; return; }
     var sum = TL.summary(state.records);
     if (!sum.available || !sum.count) {
       $("health-stats").innerHTML = "";
       $("health-spark").innerHTML = "";
-      $("health-timeline").innerHTML = '<div class="empty"><h2>No health records yet.</h2><p>Anything in the health folder appears here, oldest first. Add a severity from 1 to 5 to see the trend.</p></div>';
+      $("health-timeline").innerHTML = '<div class="empty"><h2>' + esc(t("health.empty.title", "No health records yet.")) +
+        "</h2><p>" + esc(t("health.empty.hint", "Health records appear here, oldest first.")) + "</p></div>";
       return;
     }
-    $("health-stats").innerHTML = "<span><b>" + sum.count + "</b> entries</span><span>worst <b>" + sum.maxSeverity +
-      "</b>/5</span><span>average <b>" + sum.avgSeverity + "</b>/5</span>" +
-      (sum.lastEvent ? "<span>last <b>" + esc(sum.lastEvent) + "</b></span>" : "");
+    $("health-stats").innerHTML = "<span><b>" + sum.count + "</b> " + esc(t("health.entries", "entries")) +
+      "</span><span>" + esc(t("health.worst", "worst")) + " <b>" + sum.maxSeverity + "</b>/5</span><span>" +
+      esc(t("health.average", "average")) + " <b>" + sum.avgSeverity + "</b>/5</span>" +
+      (sum.lastEvent ? "<span>" + esc(t("health.last", "last")) + " <b>" + esc(sum.lastEvent) + "</b></span>" : "");
 
     var series = TL.severitySeries(state.records);
     $("health-spark").innerHTML = series.length
@@ -308,12 +384,13 @@
           return '<i class="s' + p.severity + '" style="height:' + (p.severity / 5 * 100) + '%" title="' +
             esc(p.date + " · " + p.title + " · severity " + p.severity) + '"></i>';
         }).join("")
-      : '<span class="mut" style="font-size:.8rem">No severity recorded yet.</span>';
+      : '<span class="mut" style="font-size:.8rem">' + esc(t("health.noSeverity", "No severity recorded yet.")) + "</span>";
 
     var ev = TL.timeline(state.records);
     $("health-timeline").innerHTML = '<div class="tl">' + ev.map(function (e) {
       return '<div class="ev"><div class="when">' + esc(e.when) + "</div>" +
-        '<div class="what">' + esc(e.text || "") + (e.severity > 1 ? '<span class="sev">severity ' + e.severity + "</span>" : "") +
+        '<div class="what">' + esc(e.text || "") +
+        (e.severity > 1 ? '<span class="sev">' + esc(tf("health.severity", { n: e.severity })) + "</span>" : "") +
         ((e.tags || []).length ? " " + e.tags.map(function (g) { return '<span class="tag">#' + esc(g) + "</span>"; }).join(" ") : "") +
         "</div></div>";
     }).join("") + "</div>";
@@ -321,7 +398,7 @@
 
   /* ---------- money (ledger) ---------- */
   function renderMoney() {
-    if (!Lg) { $("money-body").innerHTML = '<p class="mut">The ledger did not load.</p>'; return; }
+    if (!Lg) { $("money-body").innerHTML = '<p class="mut">' + esc(t("money.noLedger", "The ledger did not load.")) + "</p>"; return; }
     var accounts = Lg.accountsOf(state.records);
     var names = Object.keys(accounts).sort();
     var sig = names.join(",");
@@ -356,31 +433,39 @@
     var months = Lg.byMonth(state.records);
     var spend = Lg.spendByAccount(state.records);
     var txCount = state.records.filter(Lg.isTxRecord).length;
-    $("money-stats").innerHTML = "<span>net worth <b>₹" + Lg.rupees(nw) + "</b></span><span><b>" + txCount +
-      "</b> transaction" + (txCount === 1 ? "" : "s") + "</span>" + (months.length ? "<span>this month out <b>₹" + Lg.rupees(months[months.length - 1].out) + "</b></span>" : "");
+    $("money-stats").innerHTML = "<span>" + esc(t("money.netWorth", "net worth")) + " <b>₹" + Lg.rupees(nw) +
+      "</b></span><span><b>" + txCount + "</b> " + esc(t("money.transactions", "transactions")) + "</span>" +
+      (months.length ? "<span>" + esc(t("money.thisMonthOut", "this month out")) + " <b>₹" +
+        Lg.rupees(months[months.length - 1].out) + "</b></span>" : "");
 
     var html = "";
     if (!txCount) {
-      html = '<div class="empty"><h2>No transactions yet.</h2><p>Post one above. Every transaction writes both sides, so the books cannot drift.</p></div>';
+      html = '<div class="empty"><h2>' + esc(t("money.empty.title", "No transactions yet.")) + "</h2><p>" +
+        esc(t("money.empty.hint", "Post one above.")) + "</p></div>";
     } else {
-      html += "<h3>By month</h3><table><thead><tr><th>Month</th><th class='num'>In</th><th class='num'>Out</th><th class='num'>Net</th></tr></thead><tbody>" +
+      html += "<h3>" + esc(t("money.byMonth", "By month")) + "</h3><table><thead><tr><th>" + esc(t("money.month", "Month")) +
+        "</th><th class='num'>" + esc(t("money.in", "In")) + "</th><th class='num'>" + esc(t("money.out", "Out")) +
+        "</th><th class='num'>" + esc(t("money.net", "Net")) + "</th></tr></thead><tbody>" +
         months.map(function (m) {
           var net = m.in - m.out;
           return "<tr><td>" + esc(m.month) + '</td><td class="num pos">₹' + Lg.rupees(m.in) + '</td><td class="num neg">₹' +
             Lg.rupees(m.out) + '</td><td class="num ' + (net < 0 ? "neg" : "") + '">₹' + Lg.rupees(net) + "</td></tr>";
         }).join("") + "</tbody></table>";
       if (spend.length) {
-        html += "<h3>Spend by account</h3><table><thead><tr><th>Account</th><th class='num'>Total</th></tr></thead><tbody>" +
+        html += "<h3>" + esc(t("money.spendByAccount", "Spend by account")) + "</h3><table><thead><tr><th>" +
+          esc(t("money.account", "Account")) + "</th><th class='num'>" + esc(t("money.total", "Total")) + "</th></tr></thead><tbody>" +
           spend.map(function (x) {
             return "<tr><td>" + esc(x.account) + '</td><td class="num">₹' + Lg.rupees(x.paise) + "</td></tr>";
           }).join("") + "</tbody></table>";
       }
       var bal = Lg.balances(state.records);
-      html += "<h3>Balances</h3><table><thead><tr><th>Account</th><th>Type</th><th class='num'>Balance</th></tr></thead><tbody>" +
+      html += "<h3>" + esc(t("money.balances", "Balances")) + "</h3><table><thead><tr><th>" + esc(t("money.account", "Account")) +
+        "</th><th>" + esc(t("money.type", "Type")) + "</th><th class='num'>" + esc(t("money.balance", "Balance")) +
+        "</th></tr></thead><tbody>" +
         Object.keys(bal).sort().map(function (a) {
-          var t = Lg.typeOf(a, accounts);
-          return "<tr><td>" + esc(a) + "</td><td>" + esc(t) + '</td><td class="num ' + (bal[a] < 0 ? "neg" : "") + '">₹' +
-            Lg.rupees(Math.abs(bal[a])) + (bal[a] < 0 ? " cr" : "") + "</td></tr>";
+          var accType = Lg.typeOf(a, accounts);   /* not `t` — that is the translator */
+          return "<tr><td>" + esc(a) + "</td><td>" + esc(accType) + '</td><td class="num ' + (bal[a] < 0 ? "neg" : "") + '">₹' +
+            Lg.rupees(Math.abs(bal[a])) + (bal[a] < 0 ? " " + esc(t("money.credit", "cr")) : "") + "</td></tr>";
         }).join("") + "</tbody></table>";
     }
     $("money-body").innerHTML = html;
@@ -390,29 +475,34 @@
   function renderSync() {
     var https = location.protocol === "https:";
     var note = $("sync-note");
-    if (!Sy) { note.className = "note warn"; note.innerHTML = "The sync module did not load. Everything else still works."; return; }
+    if (!Sy) { note.className = "note warn"; note.innerHTML = esc(t("sync.noModule", "The sync module did not load.")); return; }
     note.className = "note" + (https ? " warn" : "");
-    note.innerHTML = "<b>Two devices, one room, on your own Wi-Fi.</b> Start the host on one machine — " +
-      "<code>node tools/sync-host.js --pin 4821</code> — and point both devices at the address it prints. " +
-      "The host stores nothing and the room never leaves your network. A PIN stops other people <b>writing</b> " +
-      "to the room; it does not stop them reading it, because the event stream is open to anyone who can reach the host. " +
-      "That is lan-kit's design, not a setting here. " +
-      (https ? "<br><b>This page is on https, so a plain-http LAN host will be blocked by the browser.</b> " +
-               "Open Nidhi from <code>file://</code> or <code>http://localhost</code> to use sync." : "") +
-      "<br>What arrives is merged field by field, newest wins, tags unioned. That is conflict-<i>aware</i>, not conflict-free: " +
-      "if two devices edit the same record at once you get the newer text and a line in the log below.";
+    note.innerHTML = "<b>" + esc(t("sync.heading", "Two devices, one room.")) + "</b> " +
+      esc(tf("sync.note", { command: "node tools/sync-host.js --pin 4821" })).replace(
+        "node tools/sync-host.js --pin 4821", "<code>node tools/sync-host.js --pin 4821</code>") +
+      (https ? "<br><b>" + esc(t("sync.httpsWarning", "")) + "</b>" : "") +
+      "<br>" + esc(t("sync.mergeNote", ""));
 
     var st = state.sync;
-    $("sync-status").textContent = st && st.status ? st.status + (st.peer ? " \u00b7 room " + st.peer : "") : "not connected";
+    var statusText = t("sync.status.notConnected", "not connected");
+    if (st && st.status === "connected") {
+      statusText = t("sync.status.connected", "connected") + (st.peer ? " \u00b7 " + tf("sync.status.room", { room: st.peer }) : "");
+    } else if (st && st.status === "checking") {
+      statusText = t("sync.status.checking", "checking the host\u2026");
+    } else if (st && st.status === "closed") {
+      statusText = t("sync.status.closed", "closed");
+    }
+    $("sync-status").textContent = statusText;
     $("sync-status").className = st && st.status === "connected" ? "on" : (st && st.error ? "bad" : "");
     $("sync-stop").hidden = !(st && st.ok);
-    $("sync-connect").textContent = st && st.status === "connected" ? "Reconnect" : "Connect";
+    $("sync-stop").textContent = t("action.disconnect", "Disconnect");
+    $("sync-connect").textContent = st && st.status === "connected" ? t("action.reconnect", "Reconnect") : t("action.connect", "Connect");
 
     $("sync-log").innerHTML = state.syncLog.length
-      ? "<h3 style='font-size:1rem;margin:0 0 6px'>What arrived</h3>" + state.syncLog.slice(0, 20).map(function (e) {
+      ? "<h3 style='font-size:1rem;margin:0 0 6px'>" + esc(t("sync.whatArrived", "What arrived")) + "</h3>" + state.syncLog.slice(0, 20).map(function (e) {
           return '<div class="entry"><div class="when">' + esc(e.when) + "</div>" + esc(e.text) + "</div>";
         }).join("")
-      : '<p class="mut">Nothing has arrived yet.</p>';
+      : '<p class="mut">' + esc(t("sync.nothingArrived", "Nothing has arrived yet.")) + "</p>";
   }
 
   function syncNote(text) {
@@ -424,19 +514,19 @@
     if (e) e.preventDefault();
     if (!Sy) return;
     var url = $("sync-url").value.trim();
-    if (!/^https?:\/\//.test(url)) { say("The host address must start with http://", "bad"); return; }
+    if (!/^https?:\/\//.test(url)) { say(t("sync.addressNeeded", "The host address must start with http://"), "bad"); return; }
     if (state.sync && state.sync.close) state.sync.close();
     state.sync = null;
     Loom.storage.set("sync-url", url);
     Loom.storage.set("sync-pin", $("sync-pin").value);
 
-    $("sync-status").textContent = "checking the host\u2026";
+    $("sync-status").textContent = t("sync.status.checking", "checking the host\u2026");
     $("sync-status").className = "";
 
     Sy.probe(url, $("sync-pin").value, { room: "nidhi" }).then(function (res) {
       if (!res.ok) {
         state.sync = { ok: false, status: "not connected", error: res.error };
-        syncNote("could not join: " + res.error);
+        syncNote(tf("sync.couldNotJoin", { error: res.error }));
         say(res.error, "bad");
         renderSync();
         return;
@@ -453,23 +543,24 @@
       device: "nidhi-" + Math.random().toString(36).slice(2, 7),
       onStatus: function () { renderSync(); },
       onOpen: function (hello) {
-        syncNote("joined the room" + (hello && hello.clients ? " with " + hello.clients + " device(s)" : ""));
+        syncNote(hello && hello.clients ? tf("sync.joined", { n: hello.clients }) : t("sync.joinedPlain", "joined the room"));
         /* offer the room our vault, so the other side can merge it */
         handle.send(N.alive(state.records));
         renderSync();
       },
       onRecords: function (env) {
         var res = Sy.mergeIncoming(state.records, env.records, { Nidhi: N });
-        if (!res.ok) { syncNote("ignored a message: " + res.error); renderSync(); return; }
+        if (!res.ok) { syncNote(tf("sync.ignored", { error: res.error })); renderSync(); return; }
         var touched = res.log.added.length + res.log.merged.length;
-        if (!touched) { syncNote("received " + env.count + " record(s), nothing new"); renderSync(); return; }
+        if (!touched) { syncNote(tf("sync.receivedNothing", { n: env.count })); renderSync(); return; }
         state.applyingRemote = true;
         Promise.all(res.records.filter(function (r) {
           return res.log.added.indexOf(r.id) !== -1 || res.log.merged.some(function (m) { return m.id === r.id; });
         }).map(put)).then(function () {
           state.applyingRemote = false;
-          syncNote("from " + (env.device || "the other device") + ": " + res.log.added.length + " new, " +
-            res.log.merged.length + " merged" + (res.log.rejected.length ? ", " + res.log.rejected.length + " rejected" : ""));
+          syncNote(tf("sync.received", {
+            device: env.device || "?", added: res.log.added.length, merged: res.log.merged.length
+          }) + (res.log.rejected.length ? tf("sync.receivedRejected", { n: res.log.rejected.length }) : ""));
           render();
         });
       }
@@ -482,7 +573,7 @@
   function stopSync() {
     if (state.sync && state.sync.close) state.sync.close();
     state.sync = null;
-    syncNote("disconnected");
+    syncNote(t("sync.disconnected", "disconnected"));
     renderSync();
   }
 
@@ -490,14 +581,14 @@
     if (e) e.preventDefault();
     if (!Lg) return;
     var paise = Lg.toPaise($("tx-amount").value);
-    if (paise == null) { say("That is not an amount. Try 450 or 450.50.", "bad"); return; }
+    if (paise == null) { say(t("toast.notAnAmount", "That is not an amount."), "bad"); return; }
     var res = Lg.post({
       amount: paise,
       from: $("tx-from").value,
       to: $("tx-to").value,
       note: $("tx-note").value
     });
-    if (!res.ok) { say("Cannot post: " + res.errors.join("; "), "bad"); return; }
+    if (!res.ok) { say(tf("toast.cannotPost", { errors: res.errors.join("; ") }), "bad"); return; }
     var rec = N.newRecord({
       title: ($("tx-note").value || "").trim() || (res.tx.from + " \u2192 " + res.tx.to),
       body: "\u20b9" + Lg.rupees(res.tx.amount) + " from " + res.tx.from + " to " + res.tx.to,
@@ -508,7 +599,7 @@
     put(rec).then(function () {
       $("tx-amount").value = ""; $("tx-note").value = "";
       render();
-      say("Posted \u20b9" + Lg.rupees(res.tx.amount) + ".", "good");
+      say(tf("toast.posted", { amount: Lg.rupees(res.tx.amount) }), "good");
     });
   }
 
@@ -521,7 +612,7 @@
     $("e-tags").value = (state.editing.tags || []).join(", ");
     $("e-title").disabled = !!state.editing.sealed;
     $("e-body").disabled = !!state.editing.sealed;
-    $("e-seal").textContent = state.editing.sealed ? "Unseal" : "Seal";
+    $("e-seal").textContent = state.editing.sealed ? t("action.unseal", "Unseal") : t("action.seal", "Seal");
     $("e-del").hidden = !state.records.some(function (r) { return r.id === state.editing.id; });
     $("e-suggest").hidden = true;
     $("e-suggest").innerHTML = "";
@@ -546,16 +637,17 @@
     var rec = state.editing;
     if (!rec) return;
     var host = $("e-links");
-    if (rec.sealed) { host.innerHTML = '<span class="mut">Sealed \u2014 links are inside the cipher.</span>'; return; }
+    if (rec.sealed) { host.innerHTML = '<span class="mut">' + esc(t("editor.sealedLinks", "Sealed")) + "</span>"; return; }
     var links = N.parseLinks(rec.body);
     var bl = (state.backlinks || {})[rec.id] || [];
     var titles = {};
     N.alive(state.records).forEach(function (r) { titles[r.title.toLowerCase()] = r; });
     var out = "";
     if (links.length) {
-      out += "<b>Links out</b> " + links.map(function (l) {
+      out += "<b>" + esc(t("editor.linksOut", "Links out")) + "</b> " + links.map(function (l) {
         var target = titles[l.toLowerCase()];
-        return target ? '<span class="tag">' + esc(l) + "</span>" : '<span class="tag dead">' + esc(l) + " \u2014 missing</span>";
+        return target ? '<span class="tag">' + esc(l) + "</span>"
+                      : '<span class="tag dead">' + esc(l) + " \u2014 " + esc(t("editor.missing", "missing")) + "</span>";
       }).join(" ");
     }
     if (bl.length) {
@@ -563,9 +655,9 @@
         var r = state.records.filter(function (x) { return x.id === id; })[0];
         return '<span class="tag">' + esc(r ? r.title : id) + "</span>";
       });
-      out += (out ? "<br>" : "") + "<b>Linked from</b> " + names.join(" ");
+      out += (out ? "<br>" : "") + "<b>" + esc(t("editor.linkedFrom", "Linked from")) + "</b> " + names.join(" ");
     }
-    host.innerHTML = out || '<span class="mut">Type [[Another record]] to link.</span>';
+    host.innerHTML = out || '<span class="mut">' + esc(t("editor.noLinks", "Type [[Another record]] to link.")) + "</span>";
   }
 
   /* ---------- draft autosave ----------
@@ -619,9 +711,10 @@
     var banner = $("e-draft");
     if (!draft) { banner.hidden = true; return; }
     banner.hidden = false;
-    banner.innerHTML = "<b>Unsaved draft</b> from " + esc(String(draft.at).slice(11, 16)) +
-      ' <button id="draft-restore" class="sugg">Restore it</button>' +
-      ' <button id="draft-discard" class="sugg">Discard</button>';
+    banner.innerHTML = "<b>" + esc(t("editor.draftTitle", "Unsaved draft")) + "</b> " +
+      esc(tf("editor.draftFrom", { time: String(draft.at).slice(11, 16) })) +
+      ' <button id="draft-restore" class="sugg">' + esc(t("action.restoreDraft", "Restore it")) + "</button>" +
+      ' <button id="draft-discard" class="sugg">' + esc(t("action.discard", "Discard")) + "</button>";
     $("draft-restore").addEventListener("click", function () {
       $("e-title").value = draft.title || "";
       $("e-body").value = draft.body || "";
@@ -630,7 +723,7 @@
       banner.hidden = true;
       state.draftTouched = true;
       drawBacklinks();
-      say("Draft restored.", "good");
+      say(t("toast.draftRestored", "Draft restored."), "good");
     });
     $("draft-discard").addEventListener("click", function () {
       clearDraft(rec);
@@ -648,38 +741,39 @@
     var rec = state.editing;
     if (!rec) return;
     var host = $("e-suggest");
-    if (!Sg) { host.hidden = false; host.innerHTML = '<span class="why">The suggester did not load.</span>'; return; }
+    if (!Sg) { host.hidden = false; host.innerHTML = '<span class="why">' + esc(t("suggest.unavailable", "The suggester did not load.")) + "</span>"; return; }
     var res;
     try {
       res = Sg.suggest({ title: $("e-title").value, body: $("e-body").value, tags: $("e-tags").value }, state.records);
     } catch (e) {
-      host.hidden = false; host.innerHTML = '<span class="why">Could not suggest: ' + esc(e.message) + "</span>"; return;
+      host.hidden = false; host.innerHTML = '<span class="why">' + esc(tf("suggest.failed", { error: e.message })) + "</span>"; return;
     }
     host.hidden = false;
     if (!res.canSuggest) {
-      host.innerHTML = '<b>No suggestion.</b> <span class="why">' + esc(res.reason) + "</span>";
+      host.innerHTML = "<b>" + esc(t("suggest.none", "No suggestion.")) + '</b> <span class="why">' + esc(reasonLabel(res.reason)) + "</span>";
       return;
     }
-    var html = "<b>Suggested</b>";
-    html += '<div class="line"><span class="lead">folder</span><button class="sugg" data-folder="' + esc(res.folder) + '">' +
-      esc(res.folder) + (res.folderConfidence ? " \u00b7 " + Math.round(res.folderConfidence * 100) + "%" : "") + "</button></div>";
+    var html = "<b>" + esc(t("suggest.heading", "Suggested")) + "</b>";
+    html += '<div class="line"><span class="lead">' + esc(t("suggest.folder", "folder")) + '</span><button class="sugg" data-folder="' +
+      esc(res.folder) + '">' + esc(folderLabel(res.folder)) +
+      (res.folderConfidence ? " \u00b7 " + Math.round(res.folderConfidence * 100) + "%" : "") + "</button></div>";
     if (res.tags.length) {
-      html += '<div class="line"><span class="lead">tags</span>' + res.tags.map(function (g) {
+      html += '<div class="line"><span class="lead">' + esc(t("suggest.tags", "tags")) + "</span>" + res.tags.map(function (g) {
         return '<button class="sugg" data-tag="' + esc(g) + '">#' + esc(g) + "</button>";
       }).join("") + "</div>";
     }
     if (res.basis.length) {
-      html += '<div class="line"><span class="why">because of ' + res.basis.map(function (b) {
-        return esc(b.title) + " (" + esc(b.folder) + ")";
-      }).join(", ") + "</span></div>";
+      html += '<div class="line"><span class="why">' + esc(tf("suggest.because", {
+        list: res.basis.map(function (b) { return b.title + " (" + folderLabel(b.folder) + ")"; }).join(", ")
+      })) + "</span></div>";
     }
-    if (res.reason && res.folder === "inbox") html += '<div class="line"><span class="why">' + esc(res.reason) + "</span></div>";
+    if (res.reason && res.folder === "inbox") html += '<div class="line"><span class="why">' + esc(reasonLabel(res.reason)) + "</span></div>";
     host.innerHTML = html;
   }
 
   function applySuggestionFolder(f) {
     $("e-folder").value = f;
-    say("Folder set to " + f + ". Save to keep it.", "good");
+    say(tf("toast.folderSet", { folder: folderLabel(f) }), "good");
   }
   function applySuggestionTag(g) {
     var cur = N.cleanTags($("e-tags").value);
@@ -698,18 +792,18 @@
       tags: $("e-tags").value
     });
     var v = N.validate(next);
-    if (!v.ok) { say("Cannot save: " + v.errors.join("; "), "bad"); return; }
+    if (!v.ok) { say(tf("toast.cannotSave", { errors: v.errors.join("; ") }), "bad"); return; }
     clearDraft(next);
-    put(next).then(function () { say(t("nidhi_saved", "Saved."), "good"); closeEditor(); render(); });
+    put(next).then(function () { say(t("toast.saved", "Saved."), "good"); closeEditor(); render(); });
   }
 
   function deleteEditor() {
     var rec = state.editing;
     if (!rec) return;
-    if (!confirm("Move \u201c" + (rec.title || "Untitled") + "\u201d to Recently deleted?\n\nIt stays there with its text until you purge it, and the deletion still travels to your other devices.")) return;
+    if (!confirm(tf("dialog.delete", { title: rec.title || t("list.untitled", "Untitled") }))) return;
     clearDraft(rec);
     put(N.remove(rec)).then(function () {
-      say("Moved to Recently deleted. Open the folder to restore or purge it.", "good");
+      say(t("toast.deleted", "Moved to Recently deleted."), "good");
       closeEditor(); render();
     });
   }
@@ -717,9 +811,9 @@
   function restoreRecord(id) {
     var rec = state.records.filter(function (r) { return r.id === id; })[0];
     if (!rec) return;
-    if (rec.purged) { say("That record was purged \u2014 only the marker is left, and it cannot be restored.", "bad"); return; }
+    if (rec.purged) { say(t("toast.restorePurged", "That record was purged."), "bad"); return; }
     put(N.restore(rec)).then(function () {
-      say("Restored \u201c" + (rec.title || "Untitled") + "\u201d.", "good");
+      say(tf("toast.restored", { title: rec.title || t("list.untitled", "Untitled") }), "good");
       render();
     });
   }
@@ -727,9 +821,9 @@
   function purgeRecord(id) {
     var rec = state.records.filter(function (r) { return r.id === id; })[0];
     if (!rec) return;
-    if (!confirm("Purge \u201c" + (rec.title || "Untitled") + "\u201d?\n\nThe text, tags and any cipher are erased for good. This cannot be undone.")) return;
+    if (!confirm(tf("dialog.purge", { title: rec.title || t("list.untitled", "Untitled") }))) return;
     put(N.purge(rec)).then(function () {
-      say("Purged. The text is gone; the deletion marker stays so it travels.", "good");
+      say(t("toast.purged", "Purged."), "good");
       render();
     });
   }
@@ -739,28 +833,29 @@
     var rec = state.editing;
     if (!rec) return;
     if (!CK || !CK.available()) {
-      say("Sealing needs a secure context: open the app over https or from localhost. From a plain file:// path the browser withholds Web Crypto.", "bad");
+      say(t("toast.sealNoCrypto", "Sealing needs a secure context."), "bad");
       return;
     }
-    var pass = prompt(rec.sealed ? "Passphrase to unseal:" : "Passphrase to seal this record with:");
+    var pass = prompt(rec.sealed ? t("dialog.unsealPass", "Passphrase to unseal:")
+                                 : t("dialog.sealPass", "Passphrase to seal this record with:"));
     if (!pass) return;
     if (rec.sealed) {
       CK.openString(rec.cipher, pass).then(function (text) {
         var open = N.touch(rec, { body: text });
         open.sealed = false; open.cipher = null;
-        return put(open).then(function () { say("Unsealed. Seal it again when you are done.", "good"); openEditor(open); render(); });
-      }).catch(function () { say("That passphrase does not open this record.", "bad"); });
+        return put(open).then(function () { say(t("toast.unsealed", "Unsealed."), "good"); openEditor(open); render(); });
+      }).catch(function () { say(t("toast.sealWrong", "That passphrase does not open this record."), "bad"); });
       return;
     }
     var body = $("e-body").value;
-    if (!body.trim()) { say("There is nothing to seal yet.", "bad"); return; }
+    if (!body.trim()) { say(t("toast.sealEmpty", "There is nothing to seal yet."), "bad"); return; }
     CK.sealString(body, pass).then(function (b64) {
       var sealed = N.touch(rec, { title: $("e-title").value, body: "" });
       sealed.sealed = true; sealed.cipher = b64;
       sealed.tags = N.cleanTags($("e-tags").value);
       sealed.folder = $("e-folder").value;
-      return put(sealed).then(function () { say("Sealed. The plaintext is gone from this device.", "good"); openEditor(sealed); render(); });
-    }).catch(function (e) { say("Sealing failed: " + e.message, "bad"); });
+      return put(sealed).then(function () { say(t("toast.sealed", "Sealed."), "good"); openEditor(sealed); render(); });
+    }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
   }
 
   /* ---------- export / import ---------- */
@@ -773,8 +868,8 @@
       document.body.appendChild(a); a.click();
       document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      say("Exported " + name, "good");
-    } catch (e) { say("Export failed: " + e.message, "bad"); }
+      say(tf("toast.exported", { name: name }), "good");
+    } catch (e) { say(tf("toast.exportFailed", { error: e.message }), "bad"); }
   }
 
   function doImport(file) {
@@ -782,8 +877,8 @@
     fr.onload = function () {
       var read;
       try { read = N.parseExport(String(fr.result)); }
-      catch (e) { say("Could not read that file: " + e.message, "bad"); return; }
-      if (!read.ok) { say("Import refused: " + read.error, "bad"); return; }
+      catch (e) { say(tf("toast.importUnreadable", { error: e.message }), "bad"); return; }
+      if (!read.ok) { say(tf("toast.importRefused", { error: read.error }), "bad"); return; }
 
       var res = N.reconcile(read.records, state.records);
       state.conflicts = res.conflicts.slice();
@@ -793,15 +888,15 @@
         render();
         if (res.conflicts.length) {
           drawConflicts();
-          say("Imported " + res.fresh.length + " new. " + res.conflicts.length +
-            " record" + (res.conflicts.length === 1 ? "" : "s") + " differ \u2014 review below.", "");
+          say(tf("toast.importConflicts", { added: res.fresh.length, n: res.conflicts.length }), "");
         } else {
-          say("Imported " + res.fresh.length + " new, " + res.identical.length + " already here" +
-            (res.invalid.length ? ", " + res.invalid.length + " unreadable" : "") + ".", "good");
+          say(res.invalid.length
+            ? tf("toast.importedInvalid", { added: res.fresh.length, identical: res.identical.length, invalid: res.invalid.length })
+            : tf("toast.imported", { added: res.fresh.length, identical: res.identical.length }), "good");
         }
       });
     };
-    fr.onerror = function () { say("Could not open that file.", "bad"); };
+    fr.onerror = function () { say(t("toast.importNoFile", "Could not open that file."), "bad"); };
     fr.readAsText(file);
   }
 
@@ -811,20 +906,21 @@
     var list = state.conflicts;
     if (!list.length) { host.hidden = true; $("review-body").innerHTML = ""; return; }
     host.hidden = false;
-    $("review-title").textContent = list.length + " record" + (list.length === 1 ? "" : "s") + " differ";
-    $("review-note").textContent = "The same record was edited in both places. Nothing has been overwritten \u2014 choose per record. Merge keeps the newer text field by field and unions the tags.";
+    $("review-title").textContent = t("conflict.title", "Conflicts") + " \u00b7 " + tf("conflict.count", { n: list.length });
+    $("review-note").textContent = t("conflict.note", "");
     $("review-body").innerHTML = list.map(function (c, i) {
       var fields = c.fields.map(function (f) {
         return f === "deleted" ? "deleted" : f;
       }).join(", ");
       return '<div class="conflict" data-i="' + i + '">' +
-        "<h3>" + esc(c.local.title || c.remote.title || "(untitled)") + "</h3>" +
-        '<div class="fields">differs in: ' + esc(fields) + " \u00b7 yours " + esc(String(c.local.updated).slice(0, 16).replace("T", " ")) +
-        " \u00b7 theirs " + esc(String(c.remote.updated).slice(0, 16).replace("T", " ")) + "</div>" +
+        "<h3>" + esc(c.local.title || c.remote.title || t("list.untitled", "Untitled")) + "</h3>" +
+        '<div class="fields">' + esc(tf("conflict.differs", { fields: fields })) + " \u00b7 " +
+        esc(tf("conflict.yours", { time: String(c.local.updated).slice(0, 16).replace("T", " ") })) + " \u00b7 " +
+        esc(tf("conflict.theirs", { time: String(c.remote.updated).slice(0, 16).replace("T", " ") })) + "</div>" +
         '<div class="actions">' +
-        '<button data-act="merge" class="primary">Merge</button>' +
-        '<button data-act="mine">Keep mine</button>' +
-        '<button data-act="theirs">Take theirs</button>' +
+        '<button data-act="merge" class="primary">' + esc(t("action.merge", "Merge")) + "</button>" +
+        '<button data-act="mine">' + esc(t("action.keepMine", "Keep mine")) + "</button>" +
+        '<button data-act="theirs">' + esc(t("action.takeTheirs", "Take theirs")) + "</button>" +
         "</div></div>";
     }).join("");
   }
@@ -840,7 +936,9 @@
     put(next).then(function () {
       drawConflicts();
       render();
-      say(how === "mine" ? "Kept your copy." : how === "theirs" ? "Took theirs." : "Merged.", "good");
+      say(how === "mine" ? t("toast.keptMine", "Kept your copy.")
+          : how === "theirs" ? t("toast.tookTheirs", "Took theirs.")
+          : t("toast.merged", "Merged."), "good");
     });
   }
 
@@ -926,8 +1024,9 @@
     $("lang").addEventListener("change", function (e) {
       Loom.i18n.setLang(e.target.value);
       state.lang = e.target.value;
+      paintChrome();
       render();
-      say(t("nidhi_offline", "Ready."), "good");
+      say(t("toast.offline", "Ready."), "good");
     });
     $("export").addEventListener("click", function () {
       download("nidhi-" + new Date().toISOString().slice(0, 10) + ".json", N.exportJSON(state.records));
@@ -952,6 +1051,7 @@
       initLang();
       applyTheme(Loom.storage.get("theme", "system"));
       $("lang").value = state.lang;
+      paintChrome();
       $("sync-url").value = Loom.storage.get("sync-url", "");
       $("sync-pin").value = Loom.storage.get("sync-pin", "");
       $("q").placeholder = t("nidhi_search_hint", "Search titles, text and tags");
@@ -960,12 +1060,12 @@
       loadAll().then(function () {
         switchView("records");
         if (!CK || !CK.available()) {
-          say("Sealing is unavailable here: this page is not a secure context. Everything else works offline.", "");
+          say(t("toast.sealNoCrypto", "Sealing is unavailable here."), "");
         }
       });
     } catch (e) {
       document.body.insertAdjacentHTML("afterbegin",
-        '<div class="fatal">Nidhi could not start: ' + esc(e.message) + "</div>");
+        '<div class="fatal">' + esc(tf("toast.startFailed", { error: e.message })) + "</div>");
     }
   }
 
