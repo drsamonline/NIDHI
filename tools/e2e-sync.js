@@ -8,7 +8,7 @@ const srv=http.createServer((req,res)=>{const u=decodeURIComponent(req.url.split
 const results=[]; const ok=(n,c,d)=>results.push({n,ok:!!c,d});
 (async()=>{
   await new Promise(r=>srv.listen(0,r));
-  const port=srv.address().port, url=`http://127.0.0.1:${port}/index.html`;
+  const port=srv.address().port, url=`http://127.0.0.1:${port}/play/index.html`;
   const host=createHost({room:'nidhi',app:'nidhi',pin:'4821',history:20});
   const hport=await host.listen(0);
   const hostUrl=`http://127.0.0.1:${hport}`;

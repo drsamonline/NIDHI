@@ -9,7 +9,7 @@ const srv=http.createServer((req,res)=>{
 });
 const results=[]; const ok=(n,c,d)=>results.push({n,ok:!!c,d});
 srv.listen(0,async()=>{
-  const port=srv.address().port, url=`http://127.0.0.1:${port}/index.html`;
+  const port=srv.address().port, url=`http://127.0.0.1:${port}/play/index.html`;
   const b=await puppeteer.launch({executablePath:process.env.PUPPETEER_EXECUTABLE_PATH,args:['--no-sandbox','--disable-gpu']});
   const p=await b.newPage();
   const errs=[];
@@ -107,6 +107,10 @@ srv.listen(0,async()=>{
   fs.writeFileSync(tmp,JSON.stringify(payload,null,2));
   const input=await p.$('#import');
   await input.uploadFile(tmp);
+  await new Promise(r=>setTimeout(r,700));
+  // R17: the import asks first — confirm it, then the conflict review appears
+  ok('the import asks before writing', !(await p.$eval('#import-sheet',e=>e.hidden)));
+  await p.click('#import-confirm');
   await new Promise(r=>setTimeout(r,900));
   const rev=await p.evaluate(()=>({
     hidden:document.getElementById('review').hidden,
@@ -130,6 +134,94 @@ srv.listen(0,async()=>{
   ok('review closes after merging', after.hidden);
   ok('merge took the newer body', /FROM THE OTHER DEVICE/.test(after.rec.body||''), (after.rec.body||'').slice(0,60));
   ok('merge unioned the tags', (after.rec.tags||[]).includes('walk') && (after.rec.tags||[]).includes('sugar'), JSON.stringify(after.rec.tags));
+
+  // ---- R02: undelete ----
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  await new Promise(r=>setTimeout(r,250));
+  const before=await p.$$('#list .card');
+  const toDelete=await p.evaluate(()=>{
+    const c=[...document.querySelectorAll('#list .card')].find(x=>x.querySelector('h3').textContent.includes('Household budget'));
+    return c?c.dataset.id:null;
+  });
+  await p.evaluate(()=>{[...document.querySelectorAll('#list .card')]
+    .find(c=>c.querySelector('h3').textContent.includes('Household budget')).click();});
+  await p.waitForSelector('#editor:not([hidden])');
+  p.once('dialog', async d=>{ await d.accept(); });
+  await p.click('#e-del');
+  await new Promise(r=>setTimeout(r,600));
+  ok('deleting removes it from the list', (await p.$$('#list .card')).length===before.length-1);
+  ok('a recently-deleted chip appears', !!(await p.$('#folders [data-folder="__deleted"]')));
+  await p.evaluate(()=>document.querySelector('#folders [data-folder="__deleted"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  const tombs=await p.$$('#list .card.tomb');
+  ok('the deleted record is in Recently deleted', tombs.length===1, 'tombs='+tombs.length);
+  const tombText=await p.$eval('#list .card.tomb',e=>e.textContent);
+  ok('the tombstone kept its text', /Transport up/.test(tombText), tombText.slice(0,80));
+  await p.evaluate(()=>document.querySelector('[data-act="restore"]').click());
+  await new Promise(r=>setTimeout(r,500));
+  ok('restoring empties Recently deleted', (await p.$$('#list .card.tomb')).length===0);
+  await p.evaluate(()=>document.querySelector('#folders [data-folder="all"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  const backIds=await p.evaluate(()=>[...document.querySelectorAll('#list .card')].map(c=>c.dataset.id));
+  ok('the restored record is back in the list', backIds.includes(toDelete), JSON.stringify(backIds).slice(0,80));
+  const restoredBody=await p.evaluate((id)=>{
+    const r=window.__nidhi.state.records.find(x=>x.id===id);
+    return r?{body:r.body,deleted:!!r.deleted}:null;
+  }, toDelete);
+  ok('restored with its text intact', restoredBody && /Transport up/.test(restoredBody.body), JSON.stringify(restoredBody));
+
+  // purge is the real delete
+  await p.evaluate(()=>{[...document.querySelectorAll('#list .card')]
+    .find(c=>c.querySelector('h3').textContent.includes('Household budget')).click();});
+  await p.waitForSelector('#editor:not([hidden])');
+  p.once('dialog', async d=>{ await d.accept(); });
+  await p.click('#e-del');
+  await new Promise(r=>setTimeout(r,600));
+  await p.evaluate(()=>document.querySelector('#folders [data-folder="__deleted"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  p.once('dialog', async d=>{ await d.accept(); });
+  await p.evaluate(()=>document.querySelector('[data-act="purge"]').click());
+  await new Promise(r=>setTimeout(r,600));
+  const purged=await p.evaluate((id)=>{
+    const r=window.__nidhi.state.records.find(x=>x.id===id);
+    return r?{body:r.body,tags:r.tags,purged:!!r.purged}:null;
+  }, toDelete);
+  ok('purging erases the text', purged && purged.body==='' && purged.tags.length===0, JSON.stringify(purged));
+  await p.evaluate(()=>document.querySelector('#folders [data-folder="all"]').click());
+  await new Promise(r=>setTimeout(r,250));
+
+  // ---- R03: draft autosave ----
+  await p.click('#new');
+  await p.waitForSelector('#editor:not([hidden])');
+  await p.type('#e-title','Half-written note');
+  await p.type('#e-body','this text was never saved');
+  await new Promise(r=>setTimeout(r,700));
+  await p.reload({waitUntil:'networkidle0'});
+  await new Promise(r=>setTimeout(r,700));
+  await p.click('#new');
+  await p.waitForSelector('#editor:not([hidden])');
+  await new Promise(r=>setTimeout(r,300));
+  const banner=await p.evaluate(()=>({hidden:document.getElementById('e-draft').hidden,
+    text:document.getElementById('e-draft').textContent}));
+  ok('an unsaved draft is offered after a reload', !banner.hidden && /draft/i.test(banner.text), JSON.stringify(banner));
+  await p.evaluate(()=>document.getElementById('draft-restore').click());
+  await new Promise(r=>setTimeout(r,300));
+  ok('restoring the draft fills the editor', /never saved/.test(await p.$eval('#e-body',e=>e.value)));
+  await p.click('#e-cancel');
+  await new Promise(r=>setTimeout(r,400));
+  ok('closing the editor keeps the draft rather than losing it', await p.evaluate(()=>{
+    return Object.keys(localStorage).filter(k=>k.indexOf('draft:')!==-1).length>0;
+  }));
+  // and Discard is how you actually throw it away
+  await p.click('#new');
+  await p.waitForSelector('#editor:not([hidden])');
+  await new Promise(r=>setTimeout(r,300));
+  await p.evaluate(()=>document.getElementById('draft-discard').click());
+  await new Promise(r=>setTimeout(r,300));
+  const keysLeft=await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.indexOf('draft')!==-1));
+  ok('discarding clears it', keysLeft.length===0, JSON.stringify(keysLeft));
+  await p.click('#e-cancel');
+  await new Promise(r=>setTimeout(r,300));
 
   // ---- M5: the three views ----
   // review
@@ -204,9 +296,527 @@ srv.listen(0,async()=>{
   await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-money.png'});
 
   await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  // ---- R18: search highlights matches and counts them ----
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  await new Promise(r=>setTimeout(r,250));
+  await p.click('#q');
+  await p.type('#q','glucose');
+  await new Promise(r=>setTimeout(r,350));
+  const hl=await p.evaluate(()=>({
+    marks:document.querySelectorAll('#list mark').length,
+    markText:[...document.querySelectorAll('#list mark')].map(m=>m.textContent),
+    count:document.getElementById('result-count').textContent,
+    shown:!document.getElementById('result-count').hidden
+  }));
+  ok('matches are highlighted', hl.marks>0, JSON.stringify(hl.markText).slice(0,80));
+  ok('the highlight is the query, in its original case', hl.markText.every(t=>/glucose/i.test(t)), JSON.stringify(hl.markText));
+  ok('a result count is shown', hl.shown && /\d/.test(hl.count), hl.count);
+  await p.evaluate(()=>{const q=document.getElementById('q');q.value='';q.dispatchEvent(new Event('input'));});
+  await new Promise(r=>setTimeout(r,250));
+  ok('clearing the query hides the count', await p.$eval('#result-count',e=>e.hidden));
+
+  // ---- R12: rename a tag across the vault ----
+  const tagBefore=await p.evaluate(()=>{
+    const c=window.Nidhi.tagCounts(window.__nidhi.state.records)[0];
+    return {tag:c.tag, count:c.count};
+  });
+  await p.evaluate((t)=>document.querySelector('#tags [data-tag="'+t+'"]').click(), tagBefore.tag);
+  await new Promise(r=>setTimeout(r,300));
+  p.once('dialog', async d=>{ await d.accept('renamed'); });
+  await p.evaluate(()=>document.querySelector('#tags [data-rename]').click());
+  await new Promise(r=>setTimeout(r,2200));
+  const renamed=await p.evaluate((old)=>({
+    old:window.__nidhi.state.records.filter(r=>(r.tags||[]).includes(old)).length,
+    fresh:window.__nidhi.state.records.filter(r=>(r.tags||[]).includes('renamed')).length,
+    active:document.querySelector('#tags .tagchip.on')?document.querySelector('#tags .tagchip.on').textContent:''
+  }), tagBefore.tag);
+  ok('the old tag is gone', renamed.old===0, 'left='+renamed.old);
+  ok('every record carries the new one', renamed.fresh===tagBefore.count, renamed.fresh+' vs '+tagBefore.count);
+  ok('the filter follows the rename', renamed.active.indexOf('renamed')!==-1, renamed.active);
+  ok('the rename offers an undo', await p.evaluate(()=>{const b=document.getElementById('toast-undo'); return !!b && !b.hidden;}));
+  await p.click('#toast-undo');
+  await new Promise(r=>setTimeout(r,1200));
+  ok('undo puts the old tag back',
+     (await p.evaluate((o)=>window.__nidhi.state.records.filter(r=>(r.tags||[]).includes(o)).length, tagBefore.tag))===tagBefore.count);
+  await p.evaluate(()=>document.querySelector('#tags .tagchip.on')?.click());
+  await new Promise(r=>setTimeout(r,250));
+
+  // ---- R14/R15: preview and editor state ----
+  await p.evaluate(()=>{const c=document.querySelector('#list .card'); c.focus(); c.click();});
+  await p.waitForSelector('#editor:not([hidden])');
+  await new Promise(r=>setTimeout(r,300));
+  const stats0=await p.evaluate(()=>({
+    stats:document.getElementById('e-stats').textContent,
+    dirty:document.getElementById('e-dirty').textContent,
+    cls:document.getElementById('e-dirty').className
+  }));
+  ok('the editor shows a word count', /\d+ words/.test(stats0.stats), stats0.stats);
+  ok('and says the record is saved', /saved/i.test(stats0.dirty), stats0.dirty+' '+stats0.cls);
+  await p.type('#e-body',' more words');
+  await new Promise(r=>setTimeout(r,400));
+  const stats1=await p.evaluate(()=>({
+    dirty:document.getElementById('e-dirty').textContent,
+    cls:document.getElementById('e-dirty').className
+  }));
+  ok('typing marks it unsaved', /unsaved/i.test(stats1.dirty) && stats1.cls==='dirty', JSON.stringify(stats1));
+  await p.click('#e-preview-btn');
+  await new Promise(r=>setTimeout(r,300));
+  const prev=await p.evaluate(()=>({
+    visible:!document.getElementById('e-preview').hidden,
+    bodyHidden:document.getElementById('e-body').hidden,
+    html:document.getElementById('e-preview').innerHTML.slice(0,160),
+    button:document.getElementById('e-preview-btn').textContent
+  }));
+  ok('preview replaces the textarea', prev.visible && prev.bodyHidden, JSON.stringify(prev).slice(0,100));
+  ok('it renders markup', /<(p|h[1-6]|ul|blockquote)/.test(prev.html), prev.html.slice(0,60));
+  ok('the button now says write', /write|लिखें|લખો/i.test(prev.button), prev.button);
+  await p.click('#e-preview-btn');
+  await new Promise(r=>setTimeout(r,250));
+  ok('toggling back shows the textarea', await p.$eval('#e-body',e=>!e.hidden));
+  await p.click('#e-cancel');
+  await new Promise(r=>setTimeout(r,300));
+
+  // ---- R17: the import shows counts before it writes ----
+  const beforeImport=await p.evaluate(()=>window.__nidhi.state.records.length);
+  const previewPayload={format:'nidhi/records',version:1,records:[
+    {id:'r-preview-1',title:'From the file',body:'one',folder:'notes',tags:['x'],created:'2026-11-01T00:00:00.000Z',updated:'2026-11-01T00:00:00.000Z'},
+    {id:'r-preview-2',title:'Also from the file',body:'two',folder:'notes',tags:[],created:'2026-11-02T00:00:00.000Z',updated:'2026-11-02T00:00:00.000Z'},
+    {id:'r-bad',title:'',folder:'inbox',tags:[]}
+  ]};
+  const pf=require('path').join(require('os').tmpdir(),'nidhi-preview-'+Date.now()+'.json');
+  require('fs').writeFileSync(pf, JSON.stringify(previewPayload,null,2));
+  await (await p.$('#import')).uploadFile(pf);
+  await new Promise(r=>setTimeout(r,700));
+  const sheet=await p.evaluate(()=>({
+    open:!document.getElementById('import-sheet').hidden,
+    counts:document.getElementById('import-counts').textContent,
+    written:window.__nidhi.state.records.length,
+    focused:document.activeElement.id
+  }));
+  ok('the import opens a preview', sheet.open, JSON.stringify(sheet).slice(0,140));
+  ok('the preview shows the counts', /2/.test(sheet.counts)&&/unreadable|अपठनीय|ન વંચાય/i.test(sheet.counts), sheet.counts);
+  ok('nothing is written before confirming', sheet.written===beforeImport, sheet.written+' vs '+beforeImport);
+  ok('focus is on the confirm button', sheet.focused==='import-confirm', sheet.focused);
+  await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-import.png'});
+  // cancel writes nothing
+  await p.click('#import-cancel');
+  await new Promise(r=>setTimeout(r,400));
+  ok('cancelling writes nothing',
+     (await p.evaluate(()=>window.__nidhi.state.records.length))===beforeImport);
+  ok('and closes the sheet', await p.$eval('#import-sheet',e=>e.hidden));
+  // confirm writes
+  await (await p.$('#import')).uploadFile(pf);
+  await new Promise(r=>setTimeout(r,700));
+  await p.click('#import-confirm');
+  await new Promise(r=>setTimeout(r,800));
+  ok('confirming writes the new records',
+     (await p.evaluate(()=>window.__nidhi.state.records.length))===beforeImport+2,
+     'now '+(await p.evaluate(()=>window.__nidhi.state.records.length)));
+
+  // ---- R16: the export sheet offers three formats ----
+  await p.click('#export');
+  await new Promise(r=>setTimeout(r,400));
+  const ex=await p.evaluate(()=>({
+    open:!document.getElementById('export-sheet').hidden,
+    buttons:['export-json','export-md','export-csv'].map(id=>document.getElementById(id).textContent.trim()),
+    note:document.getElementById('export-note').textContent
+  }));
+  ok('the export sheet opens', ex.open);
+  ok('it offers three formats', ex.buttons.filter(Boolean).length===3, JSON.stringify(ex.buttons));
+  ok('it says which one is the backup', /backup/i.test(ex.note), ex.note.slice(0,80));
+  await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-export.png'});
+  await p.click('#export-close');
+  await new Promise(r=>setTimeout(r,300));
+
+  // ---- R19/R20/R21: help, focus, keyboard ----
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  ok('a skip link exists', !!(await p.$('#skip-link')));
+  ok('the active view is marked for a screen reader',
+     (await p.$eval('[data-view="records"]',e=>e.getAttribute('aria-current')))==='page');
+
+  // ? opens the help, and it traps focus
+  await p.evaluate(()=>{ if (document.activeElement) document.activeElement.blur(); });
+  await new Promise(r=>setTimeout(r,150));
+  await p.keyboard.down('Shift'); await p.keyboard.press('Slash'); await p.keyboard.up('Shift');
+  await new Promise(r=>setTimeout(r,350));
+  const help=await p.evaluate(()=>({
+    open:!document.getElementById('help').hidden,
+    rows:document.querySelectorAll('#help-list dt').length,
+    focused:document.activeElement.id,
+    title:document.getElementById('help-title').textContent
+  }));
+  ok('? opens the shortcut list', help.open, JSON.stringify(help).slice(0,120));
+  ok('the list has entries', help.rows>=6, 'rows='+help.rows);
+  ok('focus moves into the sheet', help.focused==='help-close', 'focus='+help.focused);
+  ok('the sheet is titled', help.title.length>0, help.title);
+  await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-help.png'});
+
+  // Escape closes it and focus goes back to the button that opened it
+  await p.keyboard.press('Escape');
+  await new Promise(r=>setTimeout(r,300));
+  const closed=await p.evaluate(()=>({open:!document.getElementById('help').hidden, focus:document.activeElement.id}));
+  ok('Escape closes the help', !closed.open);
+  ok('and focus returns to the opener', closed.focus==='help-btn', 'focus='+closed.focus);
+
+  // 1-5 switch views
+  await p.keyboard.press('Digit2');
+  await new Promise(r=>setTimeout(r,350));
+  ok('2 opens Review', !(await p.$eval('#review-view',e=>e.hidden)));
+  ok('the tab is marked', (await p.$eval('[data-view="review"]',e=>e.getAttribute('aria-current')))==='page');
+  await p.keyboard.press('Digit1');
+  await new Promise(r=>setTimeout(r,300));
+  ok('1 goes back to Records', !(await p.$eval('#list',e=>e.hidden)));
+
+  // typing in a field must not trigger the shortcuts
+  await p.click('#q');
+  await p.type('#q','2');
+  await new Promise(r=>setTimeout(r,250));
+  ok('a digit typed into search does not switch views',
+     !(await p.$eval('#list',e=>e.hidden)) && (await p.$eval('#q',e=>e.value))==='2');
+  await p.evaluate(()=>{const q=document.getElementById('q');q.value='';q.dispatchEvent(new Event('input'));});
+  await p.evaluate(()=>document.activeElement.blur());
+  await new Promise(r=>setTimeout(r,250));
+
+  // the editor gives focus back to the card it came from
+  const opener=await p.evaluate(()=>{
+    const card=document.querySelector('#list .card');
+    card.focus(); card.click(); return card.dataset.id;
+  });
+  await p.waitForSelector('#editor:not([hidden])');
+  await new Promise(r=>setTimeout(r,200));
+  ok('the editor takes focus', (await p.evaluate(()=>document.activeElement.id))==='e-title');
+  await p.keyboard.press('Escape');
+  await new Promise(r=>setTimeout(r,350));
+  const returned=await p.evaluate((id)=>{
+    const el=document.activeElement;
+    return { id: el && el.dataset ? el.dataset.id : null, isCard: !!(el && el.classList && el.classList.contains('card')) };
+  }, opener);
+  ok('closing the editor returns focus to that record', returned.isCard && returned.id===opener,
+     JSON.stringify(returned));
+
+  // ---- R10/R11/R13: tags, bulk edits, undo ----
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  const tagRow=await p.evaluate(()=>({
+    chips:[...document.querySelectorAll('#tags .tagchip')].map(c=>c.textContent.replace(/\s+/g,' ').trim()),
+    count:document.querySelectorAll('#tags .tagchip').length
+  }));
+  ok('tags appear as a filter row', tagRow.count>0, JSON.stringify(tagRow.chips).slice(0,120));
+  ok('a tag shows its count', tagRow.chips.some(c=>/#\w+ \d/.test(c)), JSON.stringify(tagRow.chips).slice(0,120));
+
+  // filter by a tag that at least two records carry
+  const tagName=await p.evaluate(()=>{
+    const counts=window.Nidhi.tagCounts(window.__nidhi.state.records);
+    return (counts.find(c=>c.count>1)||counts[0]).tag;
+  });
+  await p.evaluate((tag)=>document.querySelector('#tags [data-tag="'+tag+'"]').click(), tagName);
+  await new Promise(r=>setTimeout(r,350));
+  const filtered=await p.evaluate((tag)=>({
+    cards:[...document.querySelectorAll('#list .card')].map(c=>c.querySelector('h3').textContent.trim()),
+    all:window.__nidhi.state.records.filter(r=>!r.deleted).length,
+    withTag:window.__nidhi.state.records.filter(r=>!r.deleted&&(r.tags||[]).includes(tag)).length,
+    active:document.querySelector('#tags .tagchip.on')?document.querySelector('#tags .tagchip.on').textContent.trim():''
+  }), tagName);
+  ok('filtering by a tag narrows the list',
+     filtered.cards.length===Math.min(60, filtered.withTag) && filtered.withTag<filtered.all,
+     JSON.stringify(filtered).slice(0,140));
+  ok('the active tag is marked', filtered.active.indexOf('#'+tagName)!==-1, filtered.active);
+  await p.evaluate(()=>document.querySelector('#tags .tagchip.on').click());
+  await new Promise(r=>setTimeout(r,300));
+  ok('clicking it again clears the filter',
+     (await p.$$('#list .card')).length===Math.min(60, filtered.all), 'cards='+(await p.$$('#list .card')).length);
+
+  // bulk select
+  await p.click('#select-btn');
+  await new Promise(r=>setTimeout(r,300));
+  ok('selecting shows checkboxes', (await p.$$('#list .card .pick')).length>0);
+  ok('the bulk bar appears', !(await p.$eval('#bulkbar',e=>e.hidden)));
+  await p.evaluate(()=>{const b=document.querySelectorAll('#list .card .pick'); b[0].click(); b[1].click();});
+  await new Promise(r=>setTimeout(r,300));
+  const bulk=await p.evaluate(()=>({
+    count:document.getElementById('bulk-count').textContent,
+    picked:Object.keys(window.__nidhi.state.picked).length,
+    pickedClass:document.querySelectorAll('#list .card.picked').length
+  }));
+  ok('two records are picked', bulk.picked===2, JSON.stringify(bulk));
+  ok('the bar shows how many', /2/.test(bulk.count), bulk.count);
+  ok('picked cards are marked', bulk.pickedClass===2, String(bulk.pickedClass));
+
+  // move them, then undo
+  const beforeFolders=await p.evaluate(()=>Object.assign({},...Object.keys(window.__nidhi.state.picked).map(id=>{
+    const r=window.__nidhi.state.records.find(x=>x.id===id); return {[id]:r.folder};
+  })));
+  await p.evaluate(()=>{const s=document.getElementById('bulk-folder'); s.value='learning'; s.dispatchEvent(new Event('change'));});
+  await new Promise(r=>setTimeout(r,700));
+  const moved=await p.evaluate((ids)=>ids.map(id=>window.__nidhi.state.records.find(r=>r.id===id).folder), Object.keys(beforeFolders));
+  ok('the picked records moved', moved.every(f=>f==='learning'), JSON.stringify(moved));
+  ok('an undo is offered', !(await p.$eval('#toast-undo',e=>e.hidden)));
+  await p.click('#toast-undo');
+  await new Promise(r=>setTimeout(r,700));
+  const undone=await p.evaluate((ids)=>ids.map(id=>window.__nidhi.state.records.find(r=>r.id===id).folder), Object.keys(beforeFolders));
+  ok('undo puts them back', JSON.stringify(undone)===JSON.stringify(Object.values(beforeFolders)),
+     JSON.stringify(undone)+' vs '+JSON.stringify(Object.values(beforeFolders)));
+
+  // bulk tag
+  await p.evaluate(()=>{const b=document.querySelectorAll('#list .card .pick'); b[0].click();});
+  await new Promise(r=>setTimeout(r,250));
+  const pickedNow=await p.evaluate(()=>Object.keys(window.__nidhi.state.picked).length);
+  ok('exactly one record is picked for tagging', pickedNow===1, 'picked='+pickedNow);
+  await p.type('#bulk-tag','bulkadded');
+  await p.click('#bulk-tag-add');
+  await new Promise(r=>setTimeout(r,700));
+  const taggedCount=await p.evaluate(()=>window.__nidhi.state.records.filter(r=>(r.tags||[]).includes('bulkadded')).length);
+  ok('bulk tagging applies to the picked records', taggedCount===1, 'tagged='+taggedCount);
+  await p.click('#toast-undo');
+  await new Promise(r=>setTimeout(r,600));
+  const untagged=await p.evaluate(()=>window.__nidhi.state.records.filter(r=>(r.tags||[]).includes('bulkadded')).length);
+  ok('undo removes the tag again', untagged===0, 'tagged='+untagged);
+  await p.click('#select-btn');
+  await new Promise(r=>setTimeout(r,250));
+
+  // ---- R06: dates are words, not ISO slices ----
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  const dateTexts=await p.evaluate(()=>[...document.querySelectorAll('#list .card .when')].map(e=>e.textContent.trim()));
+  ok('dates render as words or a locale date, never a bare ISO slice',
+     dateTexts.length>0 && dateTexts.every(d=>!/^\d{4}-\d{2}-\d{2}$/.test(d)), JSON.stringify(dateTexts).slice(0,120));
+  ok('a record saved today says today', dateTexts.some(d=>/today|आज|આજે/i.test(d)), JSON.stringify(dateTexts).slice(0,120));
+
+  // ---- R07/R08: conflicts and the sync log survive a reload ----
+  // stage it through the real import path, not by writing storage directly
+  const victim=await p.evaluate(()=>{
+    const rec=window.__nidhi.state.records.find(r=>!r.deleted);
+    return {id:rec.id, title:rec.title, folder:rec.folder, tags:rec.tags, created:rec.created};
+  });
+  const conflicting={format:'nidhi/records',version:1,records:[
+    Object.assign({}, victim, {body:'EDITED ELSEWHERE', updated:'2026-12-31T00:00:00.000Z'})
+  ]};
+  const cfile=require('path').join(require('os').tmpdir(),'nidhi-conflict-'+Date.now()+'.json');
+  require('fs').writeFileSync(cfile, JSON.stringify(conflicting,null,2));
+  await (await p.$('#import')).uploadFile(cfile);
+  await new Promise(r=>setTimeout(r,700));
+  await p.click('#import-confirm');
+  await new Promise(r=>setTimeout(r,900));
+  const pending=await p.evaluate(()=>({
+    open:!document.getElementById('review').hidden,
+    count:document.querySelectorAll('#review .conflict').length,
+    stored:(localStorage.getItem('nidhi:pending-conflicts')||'').length
+  }));
+  ok('an import leaves a conflict open', pending.open && pending.count===1, JSON.stringify(pending));
+  ok('and it is written to storage straight away', pending.stored>0, 'stored='+pending.stored);
+  await p.reload({waitUntil:'networkidle0'});
+  await new Promise(r=>setTimeout(r,900));
+  const restored=await p.evaluate(()=>({
+    open:!document.getElementById('review').hidden,
+    count:document.querySelectorAll('#review .conflict').length
+  }));
+  ok('the conflict is still there after a reload', restored.open && restored.count===1, JSON.stringify(restored));
+  // resolve it and check it does not come back
+  await p.evaluate(()=>document.querySelector('#review button[data-act="mine"]').click());
+  await new Promise(r=>setTimeout(r,600));
+  await p.reload({waitUntil:'networkidle0'});
+  await new Promise(r=>setTimeout(r,800));
+  const gone=await p.evaluate(()=>({
+    open:!document.getElementById('review').hidden,
+    stored:localStorage.getItem('nidhi:pending-conflicts')
+  }));
+  ok('a resolved conflict does not come back', !gone.open && !gone.stored, JSON.stringify(gone));
+
+  // ---- R04: the interface actually changes language ----
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  await new Promise(r=>setTimeout(r,250));
+  const setLang=async(l)=>{
+    await p.select('#lang', l);
+    await new Promise(r=>setTimeout(r,400));
+  };
+  await setLang('hi');
+  const hi=await p.evaluate(()=>({
+    nav:document.getElementById('v-records').textContent.trim(),
+    newBtn:document.getElementById('new').textContent.trim(),
+    chip:(document.querySelector('#folders [data-folder="inbox"]')||{}).textContent||'',
+    save:document.getElementById('e-save').textContent.trim(),
+    placeholder:document.getElementById('q').placeholder,
+    brand:(document.querySelector('.brand small')||{}).textContent||''
+  }));
+  ok('nav switches to Hindi', hi.nav==='अभिलेख', JSON.stringify(hi.nav));
+  ok('buttons switch to Hindi', hi.newBtn==='नया अभिलेख', JSON.stringify(hi.newBtn));
+  ok('folder chips switch to Hindi', /इनबॉक्स/.test(hi.chip), JSON.stringify(hi.chip));
+  ok('editor labels switch to Hindi', hi.save==='सहेजें', JSON.stringify(hi.save));
+  ok('the search placeholder switches', /खोजें/.test(hi.placeholder), JSON.stringify(hi.placeholder));
+  ok('the tagline switches', hi.brand.length>0 && !/private record vault/.test(hi.brand), JSON.stringify(hi.brand));
+  await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-hindi.png'});
+  // a toast in Hindi
+  await p.click('#new');
+  await p.waitForSelector('#editor:not([hidden])');
+  await p.type('#e-title','हिंदी परीक्षण');
+  await p.click('#e-save');
+  await new Promise(r=>setTimeout(r,600));
+  const hiToast=await p.$eval('#toast',e=>e.textContent);
+  ok('a toast comes out in Hindi', /सहेजा गया/.test(hiToast), hiToast);
+
+  await setLang('gu');
+  const gu=await p.evaluate(()=>({
+    nav:document.getElementById('v-records').textContent.trim(),
+    newBtn:document.getElementById('new').textContent.trim(),
+    chip:(document.querySelector('#folders [data-folder="inbox"]')||{}).textContent||''
+  }));
+  ok('nav switches to Gujarati', gu.nav==='રેકોર્ડ', JSON.stringify(gu.nav));
+  ok('buttons switch to Gujarati', gu.newBtn==='નવો રેકોર્ડ', JSON.stringify(gu.newBtn));
+  ok('folder chips switch to Gujarati', /ઇનબોક્સ/.test(gu.chip), JSON.stringify(gu.chip));
+  await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-gujarati.png'});
+  await setLang('en');
+  const backEn=await p.evaluate(()=>document.getElementById('v-records').textContent.trim());
+  ok('and back to English', backEn==='Records', backEn);
+
   await p.setViewport({width:360,height:800});
   await new Promise(r=>setTimeout(r,400));
   await p.screenshot({path:require('os').tmpdir()+'/nidhi-shot-mobile.png'});
+
+  // ---- R01: attachments ----
+  await p.evaluate(()=>{const c=document.querySelector('#list .card'); c.focus(); c.click();});
+  await p.waitForSelector('#editor:not([hidden])');
+  await new Promise(r=>setTimeout(r,300));
+  ok('a record with no files says so', /No files attached/i.test(await p.$eval('#e-files',e=>e.textContent)));
+  const png=Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000002000100ffff03000006000557bfabd40000000049454e44ae426082','hex');
+  const fp=require('path').join(require('os').tmpdir(),'nidhi-attach-'+Date.now()+'.png');
+  require('fs').writeFileSync(fp, png);
+  await (await p.$('#e-file-input')).uploadFile(fp);
+  await new Promise(r=>setTimeout(r,900));
+  const attached=await p.evaluate(()=>({
+    items:document.querySelectorAll('#e-files .fileitem').length,
+    name:(document.querySelector('#e-files .fname')||{}).textContent||'',
+    size:(document.querySelector('#e-files .fsize')||{}).textContent||'',
+    meta:(window.__nidhi.state.editing.files||[]).length
+  }));
+  ok('the file is listed', attached.items===1, JSON.stringify(attached));
+  ok('with its name', /\.png$/.test(attached.name), attached.name);
+  ok('and its size', /B|KB|MB/.test(attached.size), attached.size);
+  ok('the metadata is on the record', attached.meta===1);
+
+  // the bytes really are in IndexedDB, not in the record
+  const stored=await p.evaluate(async ()=>{
+    const f=(window.__nidhi.state.editing.files||[])[0];
+    const buf=await window.__nidhi.getFile(f.id);
+    return {bytes: buf ? (buf.byteLength||buf.size) : null, recJson:JSON.stringify(window.__nidhi.state.editing)};
+  });
+  ok('the bytes are stored beside the vault', stored.bytes>0, 'bytes='+stored.bytes);
+  ok('and not inside the record', stored.recJson.length < 2000 && stored.recJson.indexOf('iVBOR') === -1, String(stored.recJson.length));
+
+  const attachedTo=await p.evaluate(()=>window.__nidhi.state.editing.id);
+  await p.click('#e-save');
+  await new Promise(r=>setTimeout(r,700));
+  await p.reload({waitUntil:'networkidle0'});
+  await new Promise(r=>setTimeout(r,900));
+  await p.evaluate((id)=>{const c=document.querySelector('#list .card[data-id="'+id+'"]'); c.focus(); c.click();}, attachedTo);
+  await p.waitForSelector('#editor:not([hidden])');
+  await new Promise(r=>setTimeout(r,700));
+  const afterReload=await p.evaluate(()=>document.querySelectorAll('#e-files .fileitem').length);
+  ok('the attachment survives a reload', afterReload===1, 'items='+afterReload);
+
+  await p.evaluate(()=>document.querySelector('[data-file="remove"]').click());
+  await new Promise(r=>setTimeout(r,700));
+  ok('removing it clears the list', (await p.evaluate(()=>document.querySelectorAll('#e-files .fileitem').length))===0);
+  ok('and the record no longer refers to it',
+     (await p.evaluate(()=>((window.__nidhi.state.editing.files)||[]).length))===0);
+  await p.click('#e-cancel');
+  await new Promise(r=>setTimeout(r,300));
+
+  // ---- R31/R35: edit a posted transaction, and closing balances ----
+  await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
+  await new Promise(r=>setTimeout(r,400));
+  const monthTable=await p.evaluate(()=>{
+    const heads=[...document.querySelectorAll('#money-body table th')].map(h=>h.textContent.trim());
+    const rows=[...document.querySelectorAll('#money-body table tbody tr')].map(tr=>[...tr.children].map(td=>td.textContent.trim()));
+    return {heads, rows, hasRecent:/Recent|हाल|તાજેતરના/i.test(document.getElementById('money-body').textContent)};
+  });
+  ok('the month table has a closing column', monthTable.heads.some(h=>/Closing|शेष|બાકી/i.test(h)), JSON.stringify(monthTable.heads));
+  ok('a closing balance is shown', monthTable.rows.some(r=>r.length===5 && r[4].indexOf('₹')!==-1), JSON.stringify(monthTable.rows).slice(0,140));
+  ok('individual transactions are listed', monthTable.hasRecent);
+
+  const txBefore=await p.evaluate(()=>{
+    const r=window.__nidhi.state.records.filter(x=>x.tx&&!x.deleted)[0];
+    return {id:r.id, amount:r.tx.amount, net:window.NidhiLedger.netWorth(window.__nidhi.state.records)};
+  });
+  await p.evaluate((id)=>document.querySelector('[data-tx="edit"][data-id="'+id+'"]').click(), txBefore.id);
+  await new Promise(r=>setTimeout(r,350));
+  ok('editing opens an inline form', !!(await p.$('#txe-amount')));
+  await p.evaluate(()=>{const i=document.getElementById('txe-amount'); i.value='999.99';});
+  await p.click('[data-tx="save"]');
+  await new Promise(r=>setTimeout(r,800));
+  const txAfter=await p.evaluate((id)=>{
+    const r=window.__nidhi.state.records.find(x=>x.id===id);
+    return {amount:r.tx.amount, net:window.NidhiLedger.netWorth(window.__nidhi.state.records)};
+  }, txBefore.id);
+  ok('the amount changed', txAfter.amount===99999, 'amount='+txAfter.amount);
+  ok('and net worth moved with it', txAfter.net!==txBefore.net, txBefore.net+' -> '+txAfter.net);
+  ok('the edit offers an undo', !(await p.$eval('#toast-undo',e=>e.hidden)));
+  await p.click('#toast-undo');
+  await new Promise(r=>setTimeout(r,700));
+  ok('undo restores the original amount',
+     (await p.evaluate((id)=>window.__nidhi.state.records.find(x=>x.id===id).tx.amount, txBefore.id))===txBefore.amount);
+
+  // an edit that would unbalance the books is refused
+  await p.evaluate((id)=>document.querySelector('[data-tx="edit"][data-id="'+id+'"]').click(), txBefore.id);
+  await new Promise(r=>setTimeout(r,300));
+  await p.evaluate(()=>{const i=document.getElementById('txe-amount'); i.value='0';});
+  await p.click('[data-tx="save"]');
+  await new Promise(r=>setTimeout(r,500));
+  ok('an edit that cannot balance is refused',
+     (await p.evaluate((id)=>window.__nidhi.state.records.find(x=>x.id===id).tx.amount, txBefore.id))===txBefore.amount);
+  await p.evaluate(()=>{const b=document.querySelector('[data-tx="cancel"]'); if(b) b.click();});
+  await new Promise(r=>setTimeout(r,300));
+
+  // ---- R27/R29: a big vault renders a page, and the index is not built on save ----
+  const big=await p.evaluate(async ()=>{
+    const N=window.Nidhi;
+    // seed 400 records straight into the store, the way a decade would look
+    const made=[];
+    for (let i=0;i<400;i++){
+      const r=N.newRecord({title:'Record '+i, body:'body text number '+i+(i%7===0?' glucose':''), folder:['notes','health','finance','learning'][i%4], tags:'bulk, t'+(i%5)});
+      made.push(r);
+    }
+    await Promise.all(made.map(r=>window.__nidhi.put(r)));
+    return window.__nidhi.state.records.length;
+  });
+  ok('the vault now holds hundreds of records', big>=400, 'records='+big);
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  await new Promise(r=>setTimeout(r,400));
+  const page1=await p.evaluate(()=>({
+    cards:document.querySelectorAll('#list .card').length,
+    more:!!document.getElementById('show-more'),
+    total:window.__nidhi.state.records.length
+  }));
+  ok('only a page of cards is rendered', page1.cards<=60, 'cards='+page1.cards);
+  ok('and it says how many are left', page1.more, JSON.stringify(page1));
+  await p.click('#show-more');
+  await new Promise(r=>setTimeout(r,300));
+  const page2=await p.evaluate(()=>document.querySelectorAll('#list .card').length);
+  ok('showing more appends a page', page2>page1.cards && page2<=120, 'cards='+page2);
+
+  // the index is lazy: a save must not build it
+  await p.evaluate(()=>{
+    window.__counts={index:0};
+    const si=window.Search.index;
+    window.Search.index=function(){ window.__counts.index++; return si.apply(this,arguments); };
+  });
+  await p.evaluate(()=>{const q=document.getElementById('q');q.value='';q.dispatchEvent(new Event('input'));});
+  await p.evaluate(async ()=>{
+    const N=window.Nidhi;
+    await window.__nidhi.put(N.newRecord({title:'A save', body:'nothing special'}));
+  });
+  await new Promise(r=>setTimeout(r,400));
+  const idx=await p.evaluate(()=>window.__counts.index);
+  ok('saving a record does not build the search index', idx===0, 'builds='+idx);
+  await p.click('#q'); await p.type('#q','glucose');
+  await new Promise(r=>setTimeout(r,400));
+  const idx2=await p.evaluate(()=>window.__counts.index);
+  ok('searching builds it, once', idx2===1, 'builds='+idx2);
+  const found=await p.evaluate(()=>document.querySelectorAll('#list .card').length);
+  ok('and finds the records', found>0, 'found='+found);
+  await p.evaluate(()=>{const q=document.getElementById('q');q.value='';q.dispatchEvent(new Event('input'));});
+  await new Promise(r=>setTimeout(r,250));
+
 
   ok('no page errors', errs.length===0, errs.join(' | '));
 
