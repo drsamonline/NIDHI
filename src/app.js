@@ -389,10 +389,11 @@
         "</h2><p>" + esc(t("health.empty.hint", "Health records appear here, oldest first.")) + "</p></div>";
       return;
     }
+    var ev = TL.timeline(state.records);
     $("health-stats").innerHTML = "<span><b>" + sum.count + "</b> " + esc(t("health.entries", "entries")) +
       "</span><span>" + esc(t("health.worst", "worst")) + " <b>" + sum.maxSeverity + "</b>/5</span><span>" +
       esc(t("health.average", "average")) + " <b>" + sum.avgSeverity + "</b>/5</span>" +
-      (sum.lastEvent ? "<span>" + esc(t("health.last", "last")) + " <b>" + esc(sum.lastEvent) + "</b></span>" : "");
+      (ev.length ? "<span>" + esc(t("health.last", "last")) + " <b>" + esc(dateLabel(ev[ev.length - 1].date)) + "</b></span>" : "");
 
     var series = TL.severitySeries(state.records);
     $("health-spark").innerHTML = series.length
@@ -402,7 +403,6 @@
         }).join("")
       : '<span class="mut" style="font-size:.8rem">' + esc(t("health.noSeverity", "No severity recorded yet.")) + "</span>";
 
-    var ev = TL.timeline(state.records);
     $("health-timeline").innerHTML = '<div class="tl">' + ev.map(function (e) {
       return '<div class="ev"><div class="when">' + esc(dateLabel(e.date)) + "</div>" +
         '<div class="what">' + esc(e.text || "") +
@@ -464,7 +464,7 @@
         "</th><th class='num'>" + esc(t("money.net", "Net")) + "</th></tr></thead><tbody>" +
         months.map(function (m) {
           var net = m.in - m.out;
-          return "<tr><td>" + esc(m.month) + '</td><td class="num pos">₹' + Lg.rupees(m.in) + '</td><td class="num neg">₹' +
+          return "<tr><td>" + esc(Dt ? Dt.formatMonth(m.month, state.lang) : m.month) + '</td><td class="num pos">₹' + Lg.rupees(m.in) + '</td><td class="num neg">₹' +
             Lg.rupees(m.out) + '</td><td class="num ' + (net < 0 ? "neg" : "") + '">₹' + Lg.rupees(net) + "</td></tr>";
         }).join("") + "</tbody></table>";
       if (spend.length) {

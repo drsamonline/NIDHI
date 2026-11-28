@@ -86,8 +86,21 @@
     }
   }
 
+  /* "2026-11" from the ledger's month bucket -> "Nov 2026" in the reader's locale. */
+  function formatMonth(key, lang) {
+    var m = /^(\d{4})-(\d{2})$/.exec(String(key || ""));
+    if (!m) return String(key || "");
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, 1);
+    try {
+      return new Intl.DateTimeFormat(locale(lang), { month: "short", year: "numeric" }).format(d);
+    } catch (e) {
+      return key;
+    }
+  }
+
   return {
     VERSION: VERSION,
+    formatMonth: formatMonth,
     locale: locale,
     parse: parse,
     dayDiff: dayDiff,
