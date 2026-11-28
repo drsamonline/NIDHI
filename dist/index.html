@@ -5286,7 +5286,7 @@ function palette(opts) {
     opts = opts || {};
     var N = opts.Nidhi || Model();
     var now = opts.now == null ? Date.now() : opts.now;
-    var log = { added: [], merged: [], identical: [], rejected: [] };
+    var log = { added: [], merged: [], identical: [], rejected: [], asked: [] };
 
     if (!N) return { records: records || [], log: log, ok: false, error: "the record model is not loaded" };
     if (!Array.isArray(incoming)) return { records: records || [], log: log, ok: false, error: "no records in the message" };
@@ -5299,6 +5299,13 @@ function palette(opts) {
     res.invalid.forEach(function (x) { log.rejected.push(x); });
 
     res.conflicts.forEach(function (c) {
+      /* With `ask`, a record edited on both sides is left exactly as it is and
+         handed back, so the person chooses. Newest-wins is right for a machine
+         exchange and wrong for someone's records. */
+      if (opts.ask) {
+        log.asked.push({ local: c.local, remote: c.remote, fields: c.fields });
+        return;
+      }
       /* field-level, newest wins, tags unioned — the same rule the import
          review offers, applied without asking because both sides are here */
       var merged = c.merged;
@@ -5333,6 +5340,36 @@ function palette(opts) {
     if (msg.type !== PROTOCOL) return null;
     if (!Array.isArray(msg.records)) return null;
     return msg;
+  }
+
+  /* ---------- pairing ----------
+     Three fields typed on a phone is three chances to mistype an IP address. The
+     host prints one line; the app accepts it in the address field and fills the
+     rest. A QR of the same string would be better and is the next step — this is
+     the encoding a QR would carry, not a substitute for one. */
+  function pairCode(cfg) {
+    cfg = cfg || {};
+    var payload = { u: String(cfg.url || ""), p: String(cfg.pin || ""), r: String(cfg.room || "nidhi") };
+    var text = JSON.stringify(payload);
+    var b64 = (typeof btoa === "function")
+      ? btoa(unescape(encodeURIComponent(text)))
+      : (typeof Buffer !== "undefined" ? Buffer.from(text, "utf8").toString("base64") : "");
+    return "nidhi:" + b64.replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+  }
+
+  function parsePairCode(text) {
+    var s = String(text || "").trim();
+    if (s.indexOf("nidhi:") !== 0) return null;
+    var b64 = s.slice(6).replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    var json;
+    try {
+      json = (typeof atob === "function") ? decodeURIComponent(escape(atob(b64))) : Buffer.from(b64, "base64").toString("utf8");
+    } catch (e) { return null; }
+    var obj;
+    try { obj = JSON.parse(json); } catch (e) { return null; }
+    if (!obj || !/^https?:\/\//.test(String(obj.u || ""))) return null;
+    return { url: String(obj.u), pin: String(obj.p || ""), room: String(obj.r || "nidhi") };
   }
 
   /* ---------- the transport half (optional) ---------- */
@@ -5401,6 +5438,8 @@ function palette(opts) {
     PROTOCOL: PROTOCOL,
     mergeIncoming: mergeIncoming,
     envelope: envelope,
+    pairCode: pairCode,
+    parsePairCode: parsePairCode,
     readEnvelope: readEnvelope,
     connect: connect,
     probe: probe

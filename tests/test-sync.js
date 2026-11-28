@@ -175,6 +175,41 @@ async function roundTrip() {
   ok("N09 still has safe stubs", typeof h.close === "function" && typeof h.send === "function");
 }
 
+/* N10 — a pair line carries the three fields, and refuses anything else */
+{
+  const code = Sync.pairCode({ url: "http://192.168.1.20:8787", pin: "4821", room: "nidhi" });
+  ok("N10 the code has a scheme", code.indexOf("nidhi:") === 0, code.slice(0, 12));
+  const back = Sync.parsePairCode(code);
+  eq("N10 the address survives", back && back.url, "http://192.168.1.20:8787");
+  eq("N10 the pin survives", back && back.pin, "4821");
+  eq("N10 the room survives", back && back.room, "nidhi");
+  eq("N10 plain text is not a pair line", Sync.parsePairCode("http://192.168.1.20:8787"), null);
+  eq("N10 a broken payload is refused", Sync.parsePairCode("nidhi:!!!!"), null);
+  eq("N10 a code without an address is refused", Sync.parsePairCode(Sync.pairCode({ url: "not-an-address", pin: "1" })), null);
+  const emptyPin = Sync.parsePairCode(Sync.pairCode({ url: "http://10.0.0.5:8787", room: "x" }));
+  eq("N10 an empty pin is still a pin", emptyPin && emptyPin.pin, "");
+  eq("N10 the room is kept", emptyPin && emptyPin.room, "x");
+}
+
+/* N11 — asking instead of deciding: a conflict is handed back, not merged */
+{
+  const mine = [N.newRecord({ title: "Same", body: "my text" }, { id: "r-1", clock: () => new Date("2026-11-28T06:00:00Z") })];
+  const theirs = [{ ...mine[0], body: "their text", updated: "2026-11-29T00:00:00.000Z" }];
+
+  const silent = Sync.mergeIncoming(mine, theirs);
+  eq("N11 by default the newer text wins", silent.records[0].body, "their text");
+  eq("N11 and it is logged, never silent", silent.log.merged.length, 1);
+
+  const asked = Sync.mergeIncoming(mine, theirs, { ask: true });
+  eq("N11 with ask, nothing is applied", asked.records[0].body, "my text");
+  eq("N11 the conflict is handed back", asked.log.asked.length, 1);
+  eq("N11 with both copies", [asked.log.asked[0].local.body, asked.log.asked[0].remote.body], ["my text", "their text"]);
+  eq("N11 and nothing is recorded as merged", asked.log.merged.length, 0);
+
+  const fresh = Sync.mergeIncoming(mine, [N.newRecord({ title: "New" }, { id: "r-9" })], { ask: true });
+  eq("N11 a new record is still added when asking", fresh.records.length, 2);
+}
+
 (async () => {
   await roundTrip();
   console.log("ids: " + [...ran].sort().join(" "));
