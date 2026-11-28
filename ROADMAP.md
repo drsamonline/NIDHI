@@ -1,0 +1,362 @@
+# Roadmap
+
+Everything that is missing, wrong, or merely unbuilt — with an id, a reason, and a
+done-when that can become a row in [`CLAIMS.md`](CLAIMS.md).
+
+This is not a wish list. Each item below was found by reading this repository, not
+by imagining a different one. Where an item exists because a claim is currently
+false, it says so.
+
+**How to use it.** Pick an item, build it, and move its `done when` into
+`CLAIMS.md` with the id of the check that proves it. `tools/run-tests.sh` fails if a
+claim names a check that does not exist, so the roadmap and the claims list cannot
+drift apart.
+
+**Priority** is the order I would work in, not a promise about dates.
+
+| Band | Meaning |
+|---|---|
+| **P0** | Something is wrong or dishonest right now |
+| **P1** | The vault people will actually use, missing |
+| **P2** | It works at 500 records and hurts at 5,000 |
+| **P3** | A module that is shallower than it looks |
+| **P4** | Sync is one-way-ish and fragile |
+| **P5** | The repository does not yet follow the fleet's own conventions |
+| **P6** | Deliberately not planned, with the reason |
+
+---
+
+## P0 — Correctness and honesty
+
+- [ ] **R01 · Attachments.** The README said "you attach the image and type the
+      figure"; there was no attachment feature. The wording is corrected, but the
+      gap is real. Add an `attachments` field to a record, store blobs in IndexedDB
+      beside `records`, render image thumbnails and a download link, and include
+      them in export as a separate folder in a zip.
+      *Done when:* a receipt image survives save, reload, export and import, and a
+      sealed record's attachment is encrypted with the body.
+
+- [ ] **R02 · Undelete.** Deletion writes a tombstone, and every read path hides it —
+      including the one that would let you bring it back. There is no "recently
+      deleted" view, so a misclick is permanent.
+      *Done when:* a deleted record can be restored from a "Recently deleted" panel,
+      with its body, tags and links intact, and the restore is itself a mergeable
+      change.
+
+- [ ] **R03 · Draft autosave.** Closing the tab with the editor open loses the text.
+      Save a draft to `localStorage` on a debounce, offer it back on next open, and
+      clear it on save or explicit discard.
+      *Done when:* reloading mid-edit restores the unsaved text, and cancelling the
+      editor clears the draft.
+
+- [ ] **R04 · Translation coverage.** Ten strings are translated. The view tabs,
+      the editor labels, every toast, every empty state and every error are
+      English-only, so choosing हिं or ગુ translates the folder names and nothing
+      else.
+      *Done when:* every user-visible string in `src/app.js` comes from
+      `Loom.i18n.t()`, and a missing key falls back visibly rather than silently.
+
+- [ ] **R05 · A check for R04.** The claims gate cannot see a hardcoded string.
+      Add a test that greps `src/app.js` for user-facing string literals not passed
+      through `t()` and fails above zero.
+      *Done when:* adding an untranslated string fails `run-tests.sh`.
+
+- [ ] **R06 · Dates.** Every date in the UI is a raw ISO slice: `2026-11-28`. No
+      local format, no relative time, no timezone.
+      *Done when:* dates render in the device's locale and a record from today says
+      "today" rather than a date.
+
+- [ ] **R07 · Pending conflicts are lost on navigation.** `state.conflicts` lives in
+      memory. Switch view, reload, or import a second file and the unresolved
+      conflicts from the first are gone.
+      *Done when:* unresolved conflicts persist across a reload and the review panel
+      reappears until they are resolved.
+
+- [ ] **R08 · The sync log is lost on reload.** `state.syncLog` is an in-memory
+      array of 50. The record of what arrived from the other device vanishes with
+      the tab.
+      *Done when:* the log survives a reload and can be cleared deliberately.
+
+- [ ] **R09 · A claim check for the app, not only the model.** Every check in
+      `CLAIMS.md` today is either a Node test or a Python tool. The view layer is
+      only covered by `tools/e2e.js`, which is not in the gate.
+      *Done when:* the browser suite can run in CI and its result appears in
+      `AUDIT_REPORT.md` as its own row, not as a claim.
+
+## P1 — The vault people will actually use
+
+- [ ] **R10 · Tag browsing.** Folders get chips; tags get nothing. There is no way
+      to see what tags exist or to filter by one.
+      *Done when:* the records view lists tags with counts and filtering by tag
+      combines with folder and search.
+
+- [ ] **R11 · Bulk operations.** No multi-select. Moving twenty records means
+      opening twenty records.
+      *Done when:* several records can be selected and moved, tagged or deleted in
+      one action, with one undo.
+
+- [ ] **R12 · Rename a tag.** A typo in a tag is permanent across every record that
+      carries it.
+      *Done when:* renaming a tag rewrites it everywhere, and the change is one
+      mergeable operation per record.
+
+- [ ] **R13 · Undo.** Delete and merge are irreversible in the UI. The toast is the
+      obvious place for a ten-second undo.
+      *Done when:* the last destructive action can be reversed from the toast, and
+      the undo itself is recorded.
+
+- [ ] **R14 · Markdown preview.** Bodies are markdown-ish (`[[links]]`, headings,
+      lists) and render as plain text. Either render it or stop implying it.
+      *Done when:* the editor has a preview toggle that renders headings, lists,
+      code and live links without a markdown library.
+
+- [ ] **R15 · Editor state.** No word count, no unsaved-changes indicator, no
+      keyboard escape from an accidental close.
+      *Done when:* the editor shows character count and a dirty/saved indicator, and
+      closing a dirty editor asks first.
+
+- [ ] **R16 · Export formats.** JSON only. A vault you cannot get out of is a vault
+      you are locked into.
+      *Done when:* a Markdown bundle (one file per record, with frontmatter) and a
+      CSV of records can be exported, and both round-trip through import.
+
+- [ ] **R17 · Import preview.** Importing applies new records immediately and only
+      then shows what conflicted. The count should come before the write.
+      *Done when:* choosing a file shows "N new, M conflicting, K unreadable" with a
+      confirm, and nothing is written until it is confirmed.
+
+- [ ] **R18 · Search feedback.** No match highlighting, no result count, no recent
+      searches, no "no results for X" that offers to create the record.
+      *Done when:* matches are highlighted in the list and the query is echoed in
+      the empty state with a create shortcut.
+
+- [ ] **R19 · A help overlay.** The shortcuts (Ctrl/Cmd+K, Ctrl/Cmd+S, Esc, `/`) are
+      undiscoverable.
+      *Done when:* `?` opens a shortcut list, and every shortcut in it works.
+
+- [ ] **R20 · Focus management.** Opening the editor focuses the title but closing
+      it drops focus to `<body>`; there is no focus trap and no skip link.
+      *Done when:* closing the editor returns focus to the record it came from, and
+      Tab cannot leave an open modal.
+
+- [ ] **R21 · Keyboard navigation between views.** The five views are mouse-only.
+      *Done when:* `1`–`5` or Alt+arrow switch views, with `aria-current` on the
+      active tab.
+
+- [ ] **R22 · PWA manifest and service worker.** The landing page tells people to
+      "Add to Home Screen", which works through the browser menu but is not an
+      install: there is no manifest, no icon set, and no offline cache for the
+      multi-file `play/` form.
+      *Done when:* the app installs as a PWA with an icon and opens offline from the
+      installed shell.
+
+- [ ] **R23 · First-run guidance.** A new vault is an empty list with one line of
+      text. Each view has its own empty state, but nothing tells you what the thing
+      is for.
+      *Done when:* an empty vault offers three example records you can create in one
+      click, and deleting them all returns the guidance.
+
+- [ ] **R24 · Templates.** The original specification had four templates. They are
+      not implemented; every record starts blank.
+      *Done when:* the New record button offers per-folder templates, and a template
+      is just a record with placeholder text.
+
+## P2 — Scale
+
+- [ ] **R25 · The index is rebuilt on every save.** `rebuildIndex()` builds a fresh
+      tf-idf over the whole vault each time any record is written. At 500 records
+      that is invisible; at 5,000 it is a visible pause on every keystroke-save.
+      *Done when:* saving one record costs work proportional to that record, and a
+      5,000-record vault saves in under 50 ms.
+
+- [ ] **R26 · Backlinks on every keystroke.** `drawBacklinks()` scans every record
+      on each `input` event in the body field, to redraw two lines of text.
+      *Done when:* it is debounced, and typing in a 5,000-record vault stays smooth.
+
+- [ ] **R27 · No virtual list.** Every matching record becomes a DOM node. A search
+      that matches 3,000 records creates 3,000 cards.
+      *Done when:* the list renders at most ~50 cards at a time and scrolling a
+      5,000-record vault holds 60 fps.
+
+- [ ] **R28 · Storage quota.** IndexedDB writes can fail when the origin is full. The
+      app shows the error but does not warn before it happens, and does not offer
+      the obvious remedy.
+      *Done when:* at 80% of the quota the app says so once, with a link to Export.
+
+- [ ] **R29 · Search off the main thread.** The index build blocks the UI thread.
+      Move it to a worker for vaults above a few thousand records.
+      *Done when:* building the index for 10,000 records does not block input.
+
+- [ ] **R30 · Unbounded renders in the module views.** The health timeline renders
+      every health record, and the money tables render every account. Both grow
+      without limit.
+      *Done when:* the timeline paginates or windows, and the money view can scope
+      to a date range.
+
+## P3 — Modules
+
+**Ledger**
+
+- [ ] **R31 · Edit a posted transaction.** You can post and delete; you cannot
+      correct a typo in an amount. Editing means deleting and retyping.
+      *Done when:* a transaction can be edited, and the edit keeps the double-entry
+      invariant.
+- [ ] **R32 · Recurring transactions and budgets.** Rent, salary and a monthly cap
+      per account are the two things a household ledger is for.
+      *Done when:* a repeat rule generates entries on demand, and a budget shows
+      spent-of-cap for the current month.
+- [ ] **R33 · Statement import.** Every bank exports CSV; nothing here reads one.
+      *Done when:* a CSV can be mapped to `amount`, `date`, `description` and
+      imported as postings, with duplicates flagged rather than silently added.
+- [ ] **R34 · Currency.** Rupees only, implicitly. State it, or support more.
+      *Done when:* either the README says "rupees only, by design" or an account
+      carries a currency and totals do not mix.
+- [ ] **R35 · Closing balances.** The month table shows flows, not what you had at
+      the end of the month.
+      *Done when:* each month row shows opening and closing balance per account.
+
+**Review**
+
+- [ ] **R36 · Decks.** One flat queue over the whole learning folder. Decks by tag
+      or by title prefix would let you study one subject.
+      *Done when:* a deck can be selected and reviewed independently, with its own
+      daily cap.
+- [ ] **R37 · Review history and hardest cards.** SM-2 state exists per card; there
+      is no view of how you are doing or which cards keep lapsing.
+      *Done when:* a stats panel shows reviews per day and the cards with the most
+      lapses.
+- [ ] **R38 · Leech handling.** A card you fail ten times will keep coming back
+      forever.
+      *Done when:* a card past a configurable lapse threshold is suspended and
+      flagged for rewriting.
+
+**Health**
+
+- [ ] **R39 · A real chart.** The trend is a strip of bars with no axis, no dates and
+      no hover.
+      *Done when:* severity is drawn as a line with a date axis and a tooltip per
+      point.
+- [ ] **R40 · Follow-ups and medication.** case-kit supports follow-ups with remedy,
+      potency and response; the health view ignores them.
+      *Done when:* a health record can carry a follow-up, and follow-ups appear on
+      the timeline distinctly from symptoms.
+- [ ] **R41 · A clinician-ready export.** A doctor cannot read a JSON file.
+      *Done when:* the health timeline exports to a one-page PDF or a printable
+      page, with the dates and severities in order.
+
+**Suggestions**
+
+- [ ] **R42 · Feedback.** Accepting or rejecting a suggestion teaches nothing; the
+      same bad suggestion returns next time.
+      *Done when:* accept/reject is recorded and the folder vote weights accepted
+      suggestions higher.
+- [ ] **R43 · A tokeniser for Indian scripts.** ml-kit's `words()` matches
+      `[a-z0-9']` only, so a record written in Devanagari or Gujarati gets "not
+      enough Latin-script words to compare" — in an app that ships Hindi and
+      Gujarati.
+      *Done when:* a draft in Hindi produces a folder and tag suggestion.
+
+**Links**
+
+- [ ] **R44 · Rename propagation.** Renaming a record silently breaks every
+      `[[link]]` that pointed at it, and the link health report is the only clue.
+      *Done when:* renaming offers to rewrite the links that pointed at the old
+      title.
+- [ ] **R45 · A link graph.** Backlinks are visible per record; the shape of the
+      vault is not.
+      *Done when:* a graph view draws records as nodes and links as edges, and
+      clicking a node opens the record.
+
+## P4 — Sync
+
+- [ ] **R46 · Say what changed, per record.** Live sync merges silently. The log
+      says how many, not which.
+      *Done when:* the log names the records that changed and the fields that
+      differed, the same way the import review does.
+- [ ] **R47 · Peer discovery.** You type an IP address by hand. lan-kit has
+      `Lan.scan()`; use it.
+      *Done when:* the Sync view lists hosts found on the network with one-tap
+      connect.
+- [ ] **R48 · QR pairing.** The host prints an address and a PIN; typing both on a
+      phone is the friction that stops people.
+      *Done when:* the host prints a QR code that encodes address and PIN, and the
+      app can read it with the camera.
+- [ ] **R49 · Choose on conflict.** A simultaneous edit resolves to newest-wins
+      without asking. The import path asks; live sync should too, or at least log
+      loudly.
+      *Done when:* a live conflict raises the same review panel the import does.
+- [ ] **R50 · TLS for the host.** A plain-http host cannot be reached from an https
+      page, which rules out sync from a Pages-hosted app.
+      *Done when:* the host can serve https with a self-signed certificate and the
+      app explains the one-time trust step.
+- [ ] **R51 · Host hardening.** No message size cap, no rate limit, no per-client
+      limit beyond what lan-kit does.
+      *Done when:* an oversized or rapid payload is refused with a status and a
+      reason, and the host stays responsive.
+- [ ] **R52 · Record provenance.** Nothing records which device last wrote a record.
+      *Done when:* a record carries the device that last touched it, shown in the
+      editor footer.
+
+## P5 — Repository and release hygiene
+
+The fleet has conventions this repository does not follow yet.
+
+- [ ] **R53 · `VERSION`.** Every other kit in the fleet has one; this repository
+      keeps its version in a string inside `src/app.js`.
+- [ ] **R54 · `CHANGELOG.md`.** Four releases so far, recorded only in commit
+      messages.
+- [ ] **R55 · `PRIVACY.md`.** The fleet writes one per repository. It would be short
+      here — nothing leaves the device — but "short" is not "absent".
+- [ ] **R56 · `SECURITY.md`.** How to report a problem, and the threat model in one
+      page: what sealing protects against, what full-disk encryption covers, and
+      what a LAN room does not.
+- [ ] **R57 · `CONTRIBUTING.md`.** `docs/DEVELOPING.md` is written for the
+      maintainer; a contributor needs the same rules stated as expectations.
+- [ ] **R58 · `PAGES.json` and link previews.** The fleet pattern for Pages, plus an
+      OG image so a shared link is not a grey rectangle.
+- [ ] **R59 · CI: tests.** There is no workflow. `.github/workflows/test.yml`
+      running `tools/run-tests.sh` on every push is the cheapest quality gate
+      available and the fleet does this everywhere.
+- [ ] **R60 · CI: browser checks.** `tools/e2e.js` and `tools/e2e-sync.js` run only
+      when someone remembers. A second job with `puppeteer-core` makes them real.
+- [ ] **R61 · CI: claims gate as a required check.** The gate exists; nothing stops
+      a push that breaks it.
+- [ ] **R62 · A restore command.** `tools/snapshot.py` writes archives and nothing
+      restores one. `tools/restore.py` with a listing, a dry run and a target.
+- [ ] **R63 · A screenshot tool.** `docs/shot-*.png` were captured by an ad-hoc
+      script. Commit it as `tools/shots.js` so the landing page can be refreshed
+      after a UI change.
+- [ ] **R64 · Type and API comments.** The domain modules have good prose headers
+      and no per-function contract. JSDoc on the exported surface would make
+      `docs/DATA.md` verifiable rather than descriptive.
+- [ ] **R65 · A single command for the loop.** `make check` or an `npm test` script
+      that runs the suites, the build and the claims gate.
+
+## P6 — Deliberately not planned
+
+Written down so the absence is a decision rather than an oversight.
+
+| Not doing | Why |
+|---|---|
+| **CRDT merge** | It needs an application-level document model with per-operation history. That is a different product, not a feature of this one. Newest-wins with a conflict log is the honest ceiling here. |
+| **OCR** | It needs a bundled engine and training data inside the repository. All4ONE shows the alternative: shell out to Tesseract and say what is missing. Not worth the weight in a 170 KB file. |
+| **Post-quantum cryptography** | A KEM exchanges a key over a channel. There is no channel. AES-256-GCM plus full-disk encryption is the right control for a file on a disk. |
+| **Cloud sync of any kind** | The promise is that nothing leaves the device. A cloud option would make every other claim conditional. |
+| **Multi-user collaboration** | It would require the CRDT, an identity model and a server. See the first row. |
+| **A plugin system** | The kits are vendored on purpose. A plugin API would mean loading code at runtime into a page that holds your records. |
+
+---
+
+## If you only do five
+
+The order I would actually work in, given everything above:
+
+1. **R02 · Undelete.** A delete you cannot reverse is the fastest way to lose trust
+   in a vault.
+2. **R03 · Draft autosave.** Same reason, one keystroke earlier.
+3. **R04 · Translation coverage.** The app ships three languages and speaks one.
+4. **R25 + R26 · Index and backlinks.** The first thing that will make a real vault
+   feel slow, and it is a day's work.
+5. **R59 · CI.** Every item above gets cheaper once a push runs the checks.
+
+Everything else can wait, and most of it should.

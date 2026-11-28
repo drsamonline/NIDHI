@@ -68,7 +68,8 @@ The ids below are the ones the suites print. `M` is the record model
 - **A private room.** The host's PIN gates posting, not reading: the event
   stream is open to anyone who can reach the host. lan-kit is built that way and
   the app says so rather than implying the room is sealed.
-- **OCR.** Not implemented. Receipts are typed, and the image is attached.
+- **OCR, and attachments.** Neither is implemented. A receipt is typed into the ledger
+  form; there is no way to attach the image to a record yet.
 - **A neural interface.** Not implemented, and not planned.
 - **Any percentage of uptime, integrity or recovery.** No such figure is measured
   here, so none is published.
