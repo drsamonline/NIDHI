@@ -9,14 +9,14 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.9.0";
-  var BUILT = "2026-11-28T10:40:00Z";
+  var BUILD = "0.10.0";
+  var BUILT = "2026-11-28T11:15:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
-  var Dt = window.NidhiDates;
+  var Dt = window.NidhiDates, Xp = window.NidhiExport;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -28,7 +28,8 @@
 
   var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false, sync: null, applyingRemote: false,
     syncLog: [], indexDirty: false, indexTimer: null, cacheTimer: null, backlinks: {}, draft: null,
-    tag: null, selecting: false, picked: {}, undo: null, undoTimer: null };
+    tag: null, selecting: false, picked: {}, undo: null, undoTimer: null,
+    sheetOpener: null, sheetTrap: null, pendingImport: null };
 
   var $ = function (id) { return document.getElementById(id); };
   /* is the cursor somewhere a person is typing? the "/" shortcut must never
@@ -1090,20 +1091,81 @@
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
   }
 
-  /* ---------- export / import ---------- */
-  function download(name, text) {
+  /* ---------- export ----------
+     Three formats, and the note says which one is the backup. A vault you cannot
+     get out of is a vault you are locked into; a vault whose only export is a
+     format it alone reads is the same thing with better manners. */
+  function openExport(opener) {
+    state.sheetOpener = opener || document.activeElement;
+    $("export-title").textContent = t("export.title", "Export");
+    $("export-close").textContent = t("export.close", "Close");
+    $("export-note").textContent = t("export.note", "");
+    $("export-json").textContent = t("export.json", "JSON");
+    $("export-md").textContent = t("export.markdown", "Markdown bundle");
+    $("export-csv").textContent = t("export.csv", "CSV");
+    $("export-sheet").hidden = false;
+    $("export-close").focus();
+    state.sheetTrap = (Loom && Loom.a11y && Loom.a11y.trapFocus) ? Loom.a11y.trapFocus($("export-sheet")) : null;
+  }
+
+  function closeSheet(id) {
+    var sheet = $(id);
+    if (!sheet || sheet.hidden) return false;
+    sheet.hidden = true;
+    if (state.sheetTrap) { try { state.sheetTrap(); } catch (e) {} state.sheetTrap = null; }
+    var back = state.sheetOpener;
+    state.sheetOpener = null;
+    if (back && back.focus && document.contains(back)) back.focus();
+    return true;
+  }
+
+  function downloadBlob(name, data, type) {
     try {
-      var blob = new Blob([text], { type: "application/json" });
+      var blob = new Blob([data], { type: type });
       var url = URL.createObjectURL(blob);
       var a = document.createElement("a");
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click();
       document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      say(tf("toast.exported", { name: name }), "good");
-    } catch (e) { say(tf("toast.exportFailed", { error: e.message }), "bad"); }
+      return true;
+    } catch (e) {
+      say(tf("toast.exportFailed", { error: e.message }), "bad");
+      return false;
+    }
   }
 
+  function exportJSON() {
+    var name = "nidhi-" + new Date().toISOString().slice(0, 10) + ".json";
+    if (downloadBlob(name, N.exportJSON(state.records), "application/json")) say(tf("toast.exported", { name: name }), "good");
+    closeSheet("export-sheet");
+  }
+
+  function exportMarkdown() {
+    if (!Xp) { say(t("toast.exportFailed", "Export failed"), "bad"); return; }
+    var files = Xp.markdownBundle(N.alive(state.records).concat(N.deleted(state.records)));
+    var name = "nidhi-" + new Date().toISOString().slice(0, 10) + ".zip";
+    var bytes = Xp.zip(files);
+    if (downloadBlob(name, bytes, "application/zip")) {
+      say(tf("toast.exportedZip", { name: name, n: files.length }), "good");
+    }
+    closeSheet("export-sheet");
+  }
+
+  function exportCSV() {
+    if (!Xp) { say(t("toast.exportFailed", "Export failed"), "bad"); return; }
+    var name = "nidhi-" + new Date().toISOString().slice(0, 10) + ".csv";
+    var text = Xp.csv(N.alive(state.records).concat(N.deleted(state.records)));
+    /* a BOM so Excel reads it as UTF-8 rather than mangling the Devanagari */
+    if (downloadBlob(name, "\ufeff" + text, "text/csv;charset=utf-8")) say(tf("toast.exported", { name: name }), "good");
+    closeSheet("export-sheet");
+  }
+
+  /* ---------- import: look before writing ---------- */
+
+
+  /* Read the file, work out what it would do, and stop. Nothing is written until
+     the counts have been seen and confirmed. */
   function doImport(file) {
     var fr = new FileReader();
     fr.onload = function () {
@@ -1113,24 +1175,54 @@
       if (!read.ok) { say(tf("toast.importRefused", { error: read.error }), "bad"); return; }
 
       var res = N.reconcile(read.records, state.records);
-      state.conflicts = res.conflicts.slice();
-      savePendingConflicts();
+      var total = res.fresh.length + res.identical.length + res.conflicts.length + res.invalid.length;
+      if (!total) { say(t("import.nothing", "Nothing to import."), ""); return; }
 
-      var work = res.fresh.map(put);
-      Promise.all(work).then(function () {
-        render();
-        if (res.conflicts.length) {
-          drawConflicts();
-          say(tf("toast.importConflicts", { added: res.fresh.length, n: res.conflicts.length }), "");
-        } else {
-          say(res.invalid.length
-            ? tf("toast.importedInvalid", { added: res.fresh.length, identical: res.identical.length, invalid: res.invalid.length })
-            : tf("toast.imported", { added: res.fresh.length, identical: res.identical.length }), "good");
-        }
+      state.pendingImport = { res: res, opener: document.activeElement };
+      $("import-title").textContent = t("import.title", "Import");
+      $("import-note").textContent = t("import.note", "");
+      $("import-counts").textContent = tf("import.counts", {
+        fresh: res.fresh.length, identical: res.identical.length,
+        conflicts: res.conflicts.length, invalid: res.invalid.length
       });
+      $("import-confirm").textContent = t("import.confirm", "Write them");
+      $("import-cancel").textContent = t("import.cancel", "Cancel");
+      $("import-cancel-x").textContent = t("import.cancel", "Cancel");
+      $("import-sheet").hidden = false;
+      $("import-confirm").focus();
+      state.sheetOpener = state.pendingImport.opener;
+      state.sheetTrap = (Loom && Loom.a11y && Loom.a11y.trapFocus) ? Loom.a11y.trapFocus($("import-sheet")) : null;
     };
     fr.onerror = function () { say(t("toast.importNoFile", "Could not open that file."), "bad"); };
     fr.readAsText(file);
+  }
+
+  function cancelImport() {
+    state.pendingImport = null;
+    closeSheet("import-sheet");
+    say(t("toast.importCancelled", "Import cancelled."), "");
+  }
+
+  function confirmImport() {
+    var pending = state.pendingImport;
+    state.pendingImport = null;
+    if (!pending) { closeSheet("import-sheet"); return; }
+    var res = pending.res;
+    state.conflicts = res.conflicts.slice();
+    savePendingConflicts();
+    closeSheet("import-sheet");
+
+    Promise.all(res.fresh.map(put)).then(function () {
+      render();
+      if (res.conflicts.length) {
+        drawConflicts();
+        say(tf("toast.importConflicts", { added: res.fresh.length, n: res.conflicts.length }), "");
+      } else {
+        say(res.invalid.length
+          ? tf("toast.importedInvalid", { added: res.fresh.length, identical: res.identical.length, invalid: res.invalid.length })
+          : tf("toast.imported", { added: res.fresh.length, identical: res.identical.length }), "good");
+      }
+    });
   }
 
   /* The unresolved conflicts are kept, not held in memory: navigating away or
@@ -1308,9 +1400,16 @@
       render();
       say(t("toast.offline", "Ready."), "good");
     });
-    $("export").addEventListener("click", function () {
-      download("nidhi-" + new Date().toISOString().slice(0, 10) + ".json", N.exportJSON(state.records));
-    });
+    $("export").addEventListener("click", function (e) { openExport(e.currentTarget); });
+    $("export-close").addEventListener("click", function () { closeSheet("export-sheet"); });
+    $("export-json").addEventListener("click", exportJSON);
+    $("export-md").addEventListener("click", exportMarkdown);
+    $("export-csv").addEventListener("click", exportCSV);
+    $("export-sheet").addEventListener("click", function (e) { if (e.target.id === "export-sheet") closeSheet("export-sheet"); });
+    $("import-confirm").addEventListener("click", confirmImport);
+    $("import-cancel").addEventListener("click", cancelImport);
+    $("import-cancel-x").addEventListener("click", cancelImport);
+    $("import-sheet").addEventListener("click", function (e) { if (e.target.id === "import-sheet") cancelImport(); });
     $("import").addEventListener("change", function (e) {
       if (e.target.files && e.target.files[0]) doImport(e.target.files[0]);
       e.target.value = "";
@@ -1323,6 +1422,8 @@
       var mod = e.ctrlKey || e.metaKey;
       /* Escape closes the topmost thing first: the help, then the editor. */
       if (e.key === "Escape") {
+        if (closeSheet("export-sheet")) { e.preventDefault(); return; }
+        if (!$("import-sheet").hidden) { cancelImport(); e.preventDefault(); return; }
         if (closeHelp()) { e.preventDefault(); return; }
         if (state.editing) { e.preventDefault(); closeEditor(); render(); }
         return;

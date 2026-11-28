@@ -7,7 +7,7 @@ fails the build when a claim names an id that no suite produces.
 The ids below are the ones the suites print. `M` is the record model
 (`tests/test-nidhi.js`), `G` is filing suggestions (`tests/test-suggest.js`),
 `C` is learning cards, `H` is the health timeline and `L` is the ledger
-(`tests/test-modules.js`), `D` is date handling (`tests/test-dates.js`), `I` is translation coverage (`tests/test-i18n.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
+(`tests/test-modules.js`), `D` is date handling (`tests/test-dates.js`), `X` is export (`tests/test-export.js`), `I` is translation coverage (`tests/test-i18n.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
 `B` is the build, `S` is snapshots.
 
 ## What is claimed
@@ -69,6 +69,12 @@ The ids below are the ones the suites print. `M` is the record model
 | Tags are ranked by how many live records carry them, and tombstones do not count | `M17` |
 | One patch can be applied to many records, and nothing else is touched | `M18` |
 | Bulk tagging adds and removes, never duplicates, and cleans the tag like the editor | `M19` |
+| Markdown export carries parseable frontmatter and keeps the body intact | `X01`, `X02` |
+| A sealed record exports its cipher and never a plaintext body | `X03`, `X07` |
+| Exported filenames are safe, unique and survive an empty title | `X04` |
+| CSV escapes quotes, commas and newlines, and defuses a leading = + - @ | `X05`, `X06` |
+| The Markdown bundle is a zip that a real `unzip` accepts | `X08`, `X09` |
+| An empty vault exports an empty archive, not a broken one | `X10` |
 | The shipped app is one file with no external local references | `B02`, `B03` |
 | The source parses | `B01` |
 
@@ -92,6 +98,9 @@ are listed here so the distinction is visible rather than implied:
 - 1–5 switching views, with aria-current following
 - a digit typed into a field not being treated as a shortcut
 - closing the editor putting focus back on the record it came from
+- an import showing its counts and writing nothing until confirmed, and cancelling
+  writing nothing at all
+- the export sheet offering three formats and saying which one is the backup
 
 ## What is not claimed
 

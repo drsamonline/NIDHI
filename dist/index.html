@@ -487,6 +487,36 @@ nav#tags:empty { display: none; }
   <footer class="foot" id="foot"></footer>
 </div>
 
+<div id="export-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="export-title">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h2 id="export-title">Export</h2>
+      <button id="export-close">Close</button>
+    </div>
+    <p class="mut" id="export-note"></p>
+    <div class="actions" style="display:grid;gap:8px">
+      <button id="export-json" class="primary"></button>
+      <button id="export-md"></button>
+      <button id="export-csv"></button>
+    </div>
+  </div>
+</div>
+
+<div id="import-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="import-title">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h2 id="import-title">Import</h2>
+      <button id="import-cancel-x">Cancel</button>
+    </div>
+    <p class="mut" id="import-note"></p>
+    <p id="import-counts" style="font-size:1rem;margin:0 0 16px"></p>
+    <div class="actions">
+      <button id="import-confirm" class="primary">Write them</button>
+      <button id="import-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div id="help" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
   <div class="sheet-in">
     <div class="sheet-head">
@@ -2052,6 +2082,20 @@ function palette(opts) {
     "help.help": "This list",
     "help.slash": "Focus the search box",
     "help.note": "Shortcuts are ignored while you are typing in a field.",
+    "export.title": "Export",
+    "export.note": "JSON is the backup: it round-trips and Import reads it. Markdown and CSV are for leaving — another editor, a spreadsheet. They do not come back in.",
+    "export.json": "JSON — every record, the backup",
+    "export.markdown": "Markdown bundle — one .md per record (.zip)",
+    "export.csv": "CSV — one row per record",
+    "export.close": "Close",
+    "import.title": "Import",
+    "import.note": "Nothing has been written yet. Check the counts, then confirm.",
+    "import.counts": "{fresh} new · {identical} already here · {conflicts} conflicting · {invalid} unreadable",
+    "import.confirm": "Write them",
+    "import.cancel": "Cancel",
+    "import.nothing": "There is nothing in that file to import.",
+    "toast.exportedZip": "Exported {name} ({n} files)",
+    "toast.importCancelled": "Import cancelled. Nothing was written.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2287,6 +2331,20 @@ function palette(opts) {
     "help.help": "यह सूची",
     "help.slash": "खोज बॉक्स पर जाएँ",
     "help.note": "किसी फ़ील्ड में लिखते समय शॉर्टकट काम नहीं करते।",
+    "export.title": "निर्यात",
+    "export.note": "JSON ही बैकअप है: वह पूरा लौटता है और आयात उसे पढ़ता है। Markdown और CSV बाहर जाने के लिए हैं — दूसरा संपादक, स्प्रेडशीट। वे वापस नहीं आते।",
+    "export.json": "JSON — हर अभिलेख, बैकअप",
+    "export.markdown": "Markdown बंडल — हर अभिलेख के लिए एक .md (.zip)",
+    "export.csv": "CSV — हर अभिलेख के लिए एक पंक्ति",
+    "export.close": "बंद करें",
+    "import.title": "आयात",
+    "import.note": "अभी कुछ नहीं लिखा गया। गिनती देखें, फिर पुष्टि करें।",
+    "import.counts": "{fresh} नए · {identical} पहले से · {conflicts} टकराव · {invalid} अपठनीय",
+    "import.confirm": "लिखें",
+    "import.cancel": "रद्द करें",
+    "import.nothing": "उस फ़ाइल में आयात करने को कुछ नहीं है।",
+    "toast.exportedZip": "{name} निर्यात हुआ ({n} फ़ाइलें)",
+    "toast.importCancelled": "आयात रद्द। कुछ नहीं लिखा गया।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -2522,6 +2580,20 @@ function palette(opts) {
     "help.help": "આ યાદી",
     "help.slash": "શોધ બોક્સ પર જાઓ",
     "help.note": "કોઈ ફીલ્ડમાં લખતી વખતે શોર્ટકટ કામ કરતા નથી.",
+    "export.title": "નિકાસ",
+    "export.note": "JSON એ જ બેકઅપ છે: તે પૂરેપૂરું પાછું આવે છે અને આયાત તેને વાંચે છે. Markdown અને CSV બહાર જવા માટે છે — બીજો સંપાદક, સ્પ્રેડશીટ. તે પાછા આવતા નથી.",
+    "export.json": "JSON — દરેક રેકોર્ડ, બેકઅપ",
+    "export.markdown": "Markdown બંડલ — દરેક રેકોર્ડ માટે એક .md (.zip)",
+    "export.csv": "CSV — દરેક રેકોર્ડ માટે એક લીટી",
+    "export.close": "બંધ કરો",
+    "import.title": "આયાત",
+    "import.note": "હજી કંઈ લખાયું નથી. ગણતરી જુઓ, પછી પુષ્ટિ કરો.",
+    "import.counts": "{fresh} નવા · {identical} પહેલેથી · {conflicts} અથડામણ · {invalid} ન વંચાય તેવા",
+    "import.confirm": "લખો",
+    "import.cancel": "રદ કરો",
+    "import.nothing": "તે ફાઇલમાં આયાત કરવા જેવું કંઈ નથી.",
+    "toast.exportedZip": "{name} નિકાસ થયું ({n} ફાઇલો)",
+    "toast.importCancelled": "આયાત રદ. કંઈ લખાયું નથી.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -2648,6 +2720,250 @@ function palette(opts) {
     formatDate: formatDate,
     formatDateTime: formatDateTime,
     formatShort: formatShort
+  };
+});
+
+</script>
+<script>
+/* ../src/exporters.js */
+/* nidhi — getting the records back out.
+ *
+ * JSON is the backup: it round-trips, tombstones included, and it is what Import
+ * reads. Markdown and CSV are for leaving — a folder of files another editor can
+ * open, and a table a spreadsheet can read. Neither of those comes back in.
+ *
+ * The zip is written here rather than pulled from a library: stored (not
+ * deflated) entries, a CRC32 per file, and the three structures the format needs.
+ * About 60 lines, no dependency, and `unzip -t` is the judge.
+ *
+ * Pure and DOM-free. PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiExport = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+
+  function Loom() {
+    if (typeof window !== "undefined" && window.Loom) return window.Loom;
+    try { return require("../kits/web-kit.js"); } catch (e) { return null; }
+  }
+
+  /* A filename that survives Windows, macOS, Linux and a zip listing. */
+  function slug(text, id) {
+    var base = String(text || "")
+      .normalize ? String(text || "").normalize("NFKD") : String(text || "");
+    base = base.replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\w\s-]/g, "")
+      .trim()
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .toLowerCase()
+      .slice(0, 60);
+    if (!base) base = "record";
+    return id ? base + "--" + String(id).replace(/[^\w-]/g, "") : base;
+  }
+
+  function pad(n, w) { return String(n).padStart(w || 2, "0"); }
+
+  function stamp(iso) {
+    var d = new Date(String(iso || ""));
+    if (isNaN(d.getTime())) return "";
+    return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()) +
+      " " + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes());
+  }
+
+  /* ---------- markdown ---------- */
+
+  function frontmatter(rec) {
+    var tags = (rec.tags || []).map(function (t) { return JSON.stringify(t); }).join(", ");
+    var lines = [
+      "---",
+      "id: " + JSON.stringify(rec.id),
+      "title: " + JSON.stringify(rec.title || ""),
+      "folder: " + JSON.stringify(rec.folder || "inbox"),
+      "tags: [" + tags + "]",
+      "created: " + JSON.stringify(rec.created || ""),
+      "updated: " + JSON.stringify(rec.updated || "")
+    ];
+    if (rec.sealed) lines.push("sealed: true");
+    if (rec.deleted) lines.push("deleted: " + JSON.stringify(rec.deletedAt || ""));
+    if (rec.severity != null) lines.push("severity: " + Number(rec.severity));
+    if (rec.tx) lines.push("transaction: " + JSON.stringify(rec.tx));
+    lines.push("---", "");
+    return lines.join("\n");
+  }
+
+  function markdownBundle(records, opts) {
+    opts = opts || {};
+    var used = {};
+    return (records || []).map(function (rec) {
+      var name = slug(rec.title, rec.id) + ".md";
+      if (used[name]) { used[name]++; name = name.replace(/\.md$/, "-" + used[name] + ".md"); }
+      used[name] = used[name] || 1;
+
+      var head = "# " + (rec.title || "(untitled)") + "\n\n";
+      var body;
+      if (rec.sealed) {
+        body = "> This record is sealed. The ciphertext is below; the plaintext is\n" +
+               "> not in this export and Nidhi cannot produce it without the passphrase.\n\n" +
+               "```\n" + (rec.cipher || "") + "\n```\n";
+      } else {
+        body = (rec.body || "") + "\n";
+      }
+      return { path: (opts.folder ? opts.folder + "/" : "") + name, text: frontmatter(rec) + head + body };
+    });
+  }
+
+  /* ---------- csv ---------- */
+
+  function csv(records, opts) {
+    opts = opts || {};
+    var L = opts.Loom || Loom();
+    var rows = (records || []).map(function (rec) {
+      return {
+        id: rec.id,
+        title: rec.title || "",
+        folder: rec.folder || "",
+        tags: (rec.tags || []).join(" "),
+        created: stamp(rec.created),
+        updated: stamp(rec.updated),
+        sealed: rec.sealed ? "yes" : "",
+        deleted: rec.deleted ? "yes" : "",
+        body: rec.sealed ? "" : (rec.body || "")
+      };
+    });
+    if (!rows.length) return "";
+    if (L && L.csv && L.csv.toCSV) return L.csv.toCSV(rows);
+    /* Fallback: same escaping and the same formula guard web-kit applies. */
+    var cols = Object.keys(rows[0]);
+    function esc(v) {
+      v = v == null ? "" : String(v);
+      if (/^[=+\-@\t\r]/.test(v) && !/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(v)) v = "'" + v;
+      return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    }
+    return cols.join(",") + "\n" + rows.map(function (r) {
+      return cols.map(function (c) { return esc(r[c]); }).join(",");
+    }).join("\n") + "\n";
+  }
+
+  /* ---------- zip (stored) ---------- */
+
+  var CRC_TABLE = (function () {
+    var t = new Int32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c;
+    }
+    return t;
+  })();
+
+  function crc32(bytes) {
+    var c = 0 ^ -1;
+    for (var i = 0; i < bytes.length; i++) c = (c >>> 8) ^ CRC_TABLE[(c ^ bytes[i]) & 0xFF];
+    return (c ^ -1) >>> 0;
+  }
+
+  function utf8(text) {
+    if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(text);
+    var out = [];
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 63));
+      else out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return new Uint8Array(out);
+  }
+
+  /* files: [{path, text}] -> Uint8Array of a valid .zip */
+  function zip(files, opts) {
+    opts = opts || {};
+    var now = new Date(opts.now == null ? Date.now() : opts.now);
+    var dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+    var dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+
+    var chunks = [];
+    var central = [];
+    var offset = 0;
+
+    (files || []).forEach(function (f) {
+      var name = utf8(f.path);
+      var data = utf8(f.text || "");
+      var crc = crc32(data);
+
+      var local = new Uint8Array(30 + name.length);
+      var lv = new DataView(local.buffer);
+      lv.setUint32(0, 0x04034b50, true);       /* local file header */
+      lv.setUint16(4, 20, true);               /* version needed */
+      lv.setUint16(6, 0x0800, true);           /* UTF-8 names */
+      lv.setUint16(8, 0, true);                /* stored */
+      lv.setUint16(10, dosTime, true);
+      lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, data.length, true);
+      lv.setUint32(22, data.length, true);
+      lv.setUint16(26, name.length, true);
+      lv.setUint16(28, 0, true);
+      local.set(name, 30);
+
+      chunks.push(local, data);
+
+      var cd = new Uint8Array(46 + name.length);
+      var cv = new DataView(cd.buffer);
+      cv.setUint32(0, 0x02014b50, true);       /* central directory header */
+      cv.setUint16(4, 20, true);               /* version made by */
+      cv.setUint16(6, 20, true);               /* version needed */
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, name.length, true);
+      cv.setUint16(30, 0, true);               /* extra */
+      cv.setUint16(32, 0, true);               /* comment */
+      cv.setUint16(34, 0, true);               /* disk */
+      cv.setUint16(36, 0, true);               /* internal attrs */
+      cv.setUint32(38, 0, true);               /* external attrs */
+      cv.setUint32(42, offset, true);          /* offset of local header */
+      cd.set(name, 46);
+      central.push(cd);
+
+      offset += local.length + data.length;
+    });
+
+    var centralSize = central.reduce(function (a, c) { return a + c.length; }, 0);
+    var end = new Uint8Array(22);
+    var ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true);         /* end of central directory */
+    ev.setUint16(8, (files || []).length, true);
+    ev.setUint16(10, (files || []).length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+
+    var total = offset + centralSize + end.length;
+    var out = new Uint8Array(total);
+    var at = 0;
+    chunks.forEach(function (c) { out.set(c, at); at += c.length; });
+    central.forEach(function (c) { out.set(c, at); at += c.length; });
+    out.set(end, at);
+    return out;
+  }
+
+  return {
+    VERSION: VERSION,
+    slug: slug,
+    stamp: stamp,
+    frontmatter: frontmatter,
+    markdownBundle: markdownBundle,
+    csv: csv,
+    crc32: crc32,
+    zip: zip
   };
 });
 
@@ -4253,14 +4569,14 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.9.0";
-  var BUILT = "2026-11-28T10:40:00Z";
+  var BUILD = "0.10.0";
+  var BUILT = "2026-11-28T11:15:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
-  var Dt = window.NidhiDates;
+  var Dt = window.NidhiDates, Xp = window.NidhiExport;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -4272,7 +4588,8 @@ function palette(opts) {
 
   var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false, sync: null, applyingRemote: false,
     syncLog: [], indexDirty: false, indexTimer: null, cacheTimer: null, backlinks: {}, draft: null,
-    tag: null, selecting: false, picked: {}, undo: null, undoTimer: null };
+    tag: null, selecting: false, picked: {}, undo: null, undoTimer: null,
+    sheetOpener: null, sheetTrap: null, pendingImport: null };
 
   var $ = function (id) { return document.getElementById(id); };
   /* is the cursor somewhere a person is typing? the "/" shortcut must never
@@ -5334,20 +5651,81 @@ function palette(opts) {
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
   }
 
-  /* ---------- export / import ---------- */
-  function download(name, text) {
+  /* ---------- export ----------
+     Three formats, and the note says which one is the backup. A vault you cannot
+     get out of is a vault you are locked into; a vault whose only export is a
+     format it alone reads is the same thing with better manners. */
+  function openExport(opener) {
+    state.sheetOpener = opener || document.activeElement;
+    $("export-title").textContent = t("export.title", "Export");
+    $("export-close").textContent = t("export.close", "Close");
+    $("export-note").textContent = t("export.note", "");
+    $("export-json").textContent = t("export.json", "JSON");
+    $("export-md").textContent = t("export.markdown", "Markdown bundle");
+    $("export-csv").textContent = t("export.csv", "CSV");
+    $("export-sheet").hidden = false;
+    $("export-close").focus();
+    state.sheetTrap = (Loom && Loom.a11y && Loom.a11y.trapFocus) ? Loom.a11y.trapFocus($("export-sheet")) : null;
+  }
+
+  function closeSheet(id) {
+    var sheet = $(id);
+    if (!sheet || sheet.hidden) return false;
+    sheet.hidden = true;
+    if (state.sheetTrap) { try { state.sheetTrap(); } catch (e) {} state.sheetTrap = null; }
+    var back = state.sheetOpener;
+    state.sheetOpener = null;
+    if (back && back.focus && document.contains(back)) back.focus();
+    return true;
+  }
+
+  function downloadBlob(name, data, type) {
     try {
-      var blob = new Blob([text], { type: "application/json" });
+      var blob = new Blob([data], { type: type });
       var url = URL.createObjectURL(blob);
       var a = document.createElement("a");
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click();
       document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      say(tf("toast.exported", { name: name }), "good");
-    } catch (e) { say(tf("toast.exportFailed", { error: e.message }), "bad"); }
+      return true;
+    } catch (e) {
+      say(tf("toast.exportFailed", { error: e.message }), "bad");
+      return false;
+    }
   }
 
+  function exportJSON() {
+    var name = "nidhi-" + new Date().toISOString().slice(0, 10) + ".json";
+    if (downloadBlob(name, N.exportJSON(state.records), "application/json")) say(tf("toast.exported", { name: name }), "good");
+    closeSheet("export-sheet");
+  }
+
+  function exportMarkdown() {
+    if (!Xp) { say(t("toast.exportFailed", "Export failed"), "bad"); return; }
+    var files = Xp.markdownBundle(N.alive(state.records).concat(N.deleted(state.records)));
+    var name = "nidhi-" + new Date().toISOString().slice(0, 10) + ".zip";
+    var bytes = Xp.zip(files);
+    if (downloadBlob(name, bytes, "application/zip")) {
+      say(tf("toast.exportedZip", { name: name, n: files.length }), "good");
+    }
+    closeSheet("export-sheet");
+  }
+
+  function exportCSV() {
+    if (!Xp) { say(t("toast.exportFailed", "Export failed"), "bad"); return; }
+    var name = "nidhi-" + new Date().toISOString().slice(0, 10) + ".csv";
+    var text = Xp.csv(N.alive(state.records).concat(N.deleted(state.records)));
+    /* a BOM so Excel reads it as UTF-8 rather than mangling the Devanagari */
+    if (downloadBlob(name, "\ufeff" + text, "text/csv;charset=utf-8")) say(tf("toast.exported", { name: name }), "good");
+    closeSheet("export-sheet");
+  }
+
+  /* ---------- import: look before writing ---------- */
+
+
+  /* Read the file, work out what it would do, and stop. Nothing is written until
+     the counts have been seen and confirmed. */
   function doImport(file) {
     var fr = new FileReader();
     fr.onload = function () {
@@ -5357,24 +5735,54 @@ function palette(opts) {
       if (!read.ok) { say(tf("toast.importRefused", { error: read.error }), "bad"); return; }
 
       var res = N.reconcile(read.records, state.records);
-      state.conflicts = res.conflicts.slice();
-      savePendingConflicts();
+      var total = res.fresh.length + res.identical.length + res.conflicts.length + res.invalid.length;
+      if (!total) { say(t("import.nothing", "Nothing to import."), ""); return; }
 
-      var work = res.fresh.map(put);
-      Promise.all(work).then(function () {
-        render();
-        if (res.conflicts.length) {
-          drawConflicts();
-          say(tf("toast.importConflicts", { added: res.fresh.length, n: res.conflicts.length }), "");
-        } else {
-          say(res.invalid.length
-            ? tf("toast.importedInvalid", { added: res.fresh.length, identical: res.identical.length, invalid: res.invalid.length })
-            : tf("toast.imported", { added: res.fresh.length, identical: res.identical.length }), "good");
-        }
+      state.pendingImport = { res: res, opener: document.activeElement };
+      $("import-title").textContent = t("import.title", "Import");
+      $("import-note").textContent = t("import.note", "");
+      $("import-counts").textContent = tf("import.counts", {
+        fresh: res.fresh.length, identical: res.identical.length,
+        conflicts: res.conflicts.length, invalid: res.invalid.length
       });
+      $("import-confirm").textContent = t("import.confirm", "Write them");
+      $("import-cancel").textContent = t("import.cancel", "Cancel");
+      $("import-cancel-x").textContent = t("import.cancel", "Cancel");
+      $("import-sheet").hidden = false;
+      $("import-confirm").focus();
+      state.sheetOpener = state.pendingImport.opener;
+      state.sheetTrap = (Loom && Loom.a11y && Loom.a11y.trapFocus) ? Loom.a11y.trapFocus($("import-sheet")) : null;
     };
     fr.onerror = function () { say(t("toast.importNoFile", "Could not open that file."), "bad"); };
     fr.readAsText(file);
+  }
+
+  function cancelImport() {
+    state.pendingImport = null;
+    closeSheet("import-sheet");
+    say(t("toast.importCancelled", "Import cancelled."), "");
+  }
+
+  function confirmImport() {
+    var pending = state.pendingImport;
+    state.pendingImport = null;
+    if (!pending) { closeSheet("import-sheet"); return; }
+    var res = pending.res;
+    state.conflicts = res.conflicts.slice();
+    savePendingConflicts();
+    closeSheet("import-sheet");
+
+    Promise.all(res.fresh.map(put)).then(function () {
+      render();
+      if (res.conflicts.length) {
+        drawConflicts();
+        say(tf("toast.importConflicts", { added: res.fresh.length, n: res.conflicts.length }), "");
+      } else {
+        say(res.invalid.length
+          ? tf("toast.importedInvalid", { added: res.fresh.length, identical: res.identical.length, invalid: res.invalid.length })
+          : tf("toast.imported", { added: res.fresh.length, identical: res.identical.length }), "good");
+      }
+    });
   }
 
   /* The unresolved conflicts are kept, not held in memory: navigating away or
@@ -5552,9 +5960,16 @@ function palette(opts) {
       render();
       say(t("toast.offline", "Ready."), "good");
     });
-    $("export").addEventListener("click", function () {
-      download("nidhi-" + new Date().toISOString().slice(0, 10) + ".json", N.exportJSON(state.records));
-    });
+    $("export").addEventListener("click", function (e) { openExport(e.currentTarget); });
+    $("export-close").addEventListener("click", function () { closeSheet("export-sheet"); });
+    $("export-json").addEventListener("click", exportJSON);
+    $("export-md").addEventListener("click", exportMarkdown);
+    $("export-csv").addEventListener("click", exportCSV);
+    $("export-sheet").addEventListener("click", function (e) { if (e.target.id === "export-sheet") closeSheet("export-sheet"); });
+    $("import-confirm").addEventListener("click", confirmImport);
+    $("import-cancel").addEventListener("click", cancelImport);
+    $("import-cancel-x").addEventListener("click", cancelImport);
+    $("import-sheet").addEventListener("click", function (e) { if (e.target.id === "import-sheet") cancelImport(); });
     $("import").addEventListener("change", function (e) {
       if (e.target.files && e.target.files[0]) doImport(e.target.files[0]);
       e.target.value = "";
@@ -5567,6 +5982,8 @@ function palette(opts) {
       var mod = e.ctrlKey || e.metaKey;
       /* Escape closes the topmost thing first: the help, then the editor. */
       if (e.key === "Escape") {
+        if (closeSheet("export-sheet")) { e.preventDefault(); return; }
+        if (!$("import-sheet").hidden) { cancelImport(); e.preventDefault(); return; }
         if (closeHelp()) { e.preventDefault(); return; }
         if (state.editing) { e.preventDefault(); closeEditor(); render(); }
         return;

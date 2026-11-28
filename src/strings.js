@@ -262,6 +262,20 @@
     "help.help": "This list",
     "help.slash": "Focus the search box",
     "help.note": "Shortcuts are ignored while you are typing in a field.",
+    "export.title": "Export",
+    "export.note": "JSON is the backup: it round-trips and Import reads it. Markdown and CSV are for leaving — another editor, a spreadsheet. They do not come back in.",
+    "export.json": "JSON — every record, the backup",
+    "export.markdown": "Markdown bundle — one .md per record (.zip)",
+    "export.csv": "CSV — one row per record",
+    "export.close": "Close",
+    "import.title": "Import",
+    "import.note": "Nothing has been written yet. Check the counts, then confirm.",
+    "import.counts": "{fresh} new · {identical} already here · {conflicts} conflicting · {invalid} unreadable",
+    "import.confirm": "Write them",
+    "import.cancel": "Cancel",
+    "import.nothing": "There is nothing in that file to import.",
+    "toast.exportedZip": "Exported {name} ({n} files)",
+    "toast.importCancelled": "Import cancelled. Nothing was written.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -497,6 +511,20 @@
     "help.help": "यह सूची",
     "help.slash": "खोज बॉक्स पर जाएँ",
     "help.note": "किसी फ़ील्ड में लिखते समय शॉर्टकट काम नहीं करते।",
+    "export.title": "निर्यात",
+    "export.note": "JSON ही बैकअप है: वह पूरा लौटता है और आयात उसे पढ़ता है। Markdown और CSV बाहर जाने के लिए हैं — दूसरा संपादक, स्प्रेडशीट। वे वापस नहीं आते।",
+    "export.json": "JSON — हर अभिलेख, बैकअप",
+    "export.markdown": "Markdown बंडल — हर अभिलेख के लिए एक .md (.zip)",
+    "export.csv": "CSV — हर अभिलेख के लिए एक पंक्ति",
+    "export.close": "बंद करें",
+    "import.title": "आयात",
+    "import.note": "अभी कुछ नहीं लिखा गया। गिनती देखें, फिर पुष्टि करें।",
+    "import.counts": "{fresh} नए · {identical} पहले से · {conflicts} टकराव · {invalid} अपठनीय",
+    "import.confirm": "लिखें",
+    "import.cancel": "रद्द करें",
+    "import.nothing": "उस फ़ाइल में आयात करने को कुछ नहीं है।",
+    "toast.exportedZip": "{name} निर्यात हुआ ({n} फ़ाइलें)",
+    "toast.importCancelled": "आयात रद्द। कुछ नहीं लिखा गया।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -732,6 +760,20 @@
     "help.help": "આ યાદી",
     "help.slash": "શોધ બોક્સ પર જાઓ",
     "help.note": "કોઈ ફીલ્ડમાં લખતી વખતે શોર્ટકટ કામ કરતા નથી.",
+    "export.title": "નિકાસ",
+    "export.note": "JSON એ જ બેકઅપ છે: તે પૂરેપૂરું પાછું આવે છે અને આયાત તેને વાંચે છે. Markdown અને CSV બહાર જવા માટે છે — બીજો સંપાદક, સ્પ્રેડશીટ. તે પાછા આવતા નથી.",
+    "export.json": "JSON — દરેક રેકોર્ડ, બેકઅપ",
+    "export.markdown": "Markdown બંડલ — દરેક રેકોર્ડ માટે એક .md (.zip)",
+    "export.csv": "CSV — દરેક રેકોર્ડ માટે એક લીટી",
+    "export.close": "બંધ કરો",
+    "import.title": "આયાત",
+    "import.note": "હજી કંઈ લખાયું નથી. ગણતરી જુઓ, પછી પુષ્ટિ કરો.",
+    "import.counts": "{fresh} નવા · {identical} પહેલેથી · {conflicts} અથડામણ · {invalid} ન વંચાય તેવા",
+    "import.confirm": "લખો",
+    "import.cancel": "રદ કરો",
+    "import.nothing": "તે ફાઇલમાં આયાત કરવા જેવું કંઈ નથી.",
+    "toast.exportedZip": "{name} નિકાસ થયું ({n} ફાઇલો)",
+    "toast.importCancelled": "આયાત રદ. કંઈ લખાયું નથી.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

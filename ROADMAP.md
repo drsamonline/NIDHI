@@ -138,12 +138,19 @@ drift apart.
       *Done when:* the editor shows character count and a dirty/saved indicator, and
       closing a dirty editor asks first.
 
-- [ ] **R16 · Export formats.** JSON only. A vault you cannot get out of is a vault
+- [x] **R16 · Export formats.** *(done in v0.10.0 — a sheet with three formats: JSON
+      as the backup, a Markdown bundle as a zip written by hand (stored entries,
+      CRC32, and `unzip -t` as the judge), and CSV with web-kit's escaping and
+      formula guard. 37 checks.)* JSON only. A vault you cannot get out of is a vault
       you are locked into.
       *Done when:* a Markdown bundle (one file per record, with frontmatter) and a
       CSV of records can be exported, and both round-trip through import.
 
-- [ ] **R17 · Import preview.** Importing applies new records immediately and only
+- [x] **R17 · Import preview.** *(done in v0.10.0 — the counts come before the write:
+      new, already here, conflicting, unreadable. Nothing is written until it is
+      confirmed, and cancelling writes nothing. This changed two existing browser
+      tests, which now confirm the preview first — the change was real, not
+      cosmetic.)* Importing applies new records immediately and only
       then shows what conflicted. The count should come before the write.
       *Done when:* choosing a file shows "N new, M conflicting, K unreadable" with a
       confirm, and nothing is written until it is confirmed.
