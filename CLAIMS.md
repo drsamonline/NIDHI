@@ -25,7 +25,9 @@ The ids below are the ones the suites print. `M` is the record model
 | Export and import round-trip without changing a record | `M08` |
 | An import never silently overwrites: a newer record replaces, an older one is kept as a copy | `M09` |
 | Merging two copies of a record is field-level, newest wins, tags unioned, and the fields that differed are listed | `M10` |
-| Deleting a record leaves a tombstone, and every read path hides it | `M13` |
+| Deleting a record leaves a tombstone that keeps its text, so it can be undone | `M13` |
+| A deleted record can be restored whole — text, tags, folder | `M13b` |
+| Purging is the real delete: text, tags and cipher are erased, the marker stays | `M13c` |
 | The integrity check detects an edit, a deletion and an addition | `I01`, `I02`, `I03`, `I04` |
 | The manifest is written outside the vault it measures | `I01` |
 | A snapshot is verified before it counts, and the oldest is rotated out past the cap | `S01` |

@@ -60,16 +60,24 @@ deliberate trade: sealing one paragraph should not make the record invisible.
 `validate()` enforces the invariant — a record marked `sealed` with a non-empty
 body fails validation, so the app cannot save a half-sealed record.
 
-## Deletion is a tombstone
+## Deletion is two steps
 
-Deleting a record sets `deleted: true`, `deletedAt`, clears the body, tags and
-cipher, and leaves the id in place.
+**Deleting** sets `deleted: true`, `deletedAt`, and leaves the id in place. The
+text, tags and cipher are **kept**, because a delete you cannot undo is the
+fastest way to lose trust in a vault. The record disappears from every read path
+— `alive()`, `filter()`, `stats()`, `backlinks()` — and appears under **Recently
+deleted**, where it can be restored whole.
 
-Why not remove it: a sync peer that never heard about the deletion would
-resurrect the record on the next merge. A tombstone is the only way "this was
-deleted" can travel. Every read path — `alive()`, `filter()`, `stats()`,
-`backlinks()` — filters tombstones out, so a deleted record is invisible
-everywhere except in the data.
+**Purging** is the real delete: `purge()` clears the body, tags and cipher and
+sets `purged: true`. The tombstone remains, because a sync peer that never heard
+about the deletion would otherwise resurrect the record on the next merge. The
+marker is the only way "this was deleted" can travel.
+
+So the privacy action is Purge, not Delete, and the UI says so on both buttons.
+
+A tombstone that has been purged can still be restored as an empty record, but
+the app refuses: `purged` is checked before restoring, because bringing back a
+blank shell of a record is worse than saying it is gone.
 
 ## The export file
 

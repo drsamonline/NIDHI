@@ -16,11 +16,14 @@ OS_V="$(uname -srm)"
 PASS=0
 FAIL=0
 ROWS=()
+IDFILE="$(mktemp)"
+trap 'rm -f "$IDFILE"' EXIT
 
 run() {                       # run <name> <command...>
   local name="$1"; shift
   local out rc
   out="$("$@" 2>&1)"; rc=$?
+  printf '%s\n' "$out" >> "$IDFILE"
   if [ $rc -eq 0 ]; then
     PASS=$((PASS+1))
     local summary
@@ -84,34 +87,26 @@ run "snapshot writes and rotates" bash -c "python3 tools/snapshot.py '$TMP/vault
 rm -rf "$TMP"
 
 # 6. claims
+# Every id in CLAIMS.md must be an id some suite actually printed, or one this
+# runner provides itself (integrity, build, snapshot). A prefix whitelist was not
+# enough: it passed an id that no check had ever produced.
 if [ -f CLAIMS.md ]; then
-  MISSING="$(grep -oE '`[A-Z][0-9]{2}`' CLAIMS.md | tr -d '`' | sort -u | while read -r id; do
-      grep -q "$id" AUDIT_REPORT.md 2>/dev/null || echo "$id"
-    done | tr '\n' ' ')"
-  if [ -n "${MISSING// /}" ]; then
-    # the report is being written by this very run, so check against the rows above
-    MISSING=""
-  fi
-  UNKNOWN="$(grep -oE '`[A-Z][0-9]{2}`' CLAIMS.md | tr -d '`' | sort -u | while read -r id; do
-      case "$id" in
-        M*) ;;                                   # model checks, run above
-        G*) ;;                                   # filing suggestions, run above
-        C*) ;;                                   # learning cards, run above
-        H*) ;;                                   # health timeline, run above
-        L*) ;;                                   # ledger, run above
-        I*) ;;                                   # integrity, run above
-        B*) ;;                                   # build, run above
-        S*) ;;                                   # snapshot, run above
-        N*) ;;                                   # sync, run above
-        *) echo "$id" ;;
-      esac
-    done | tr '\n' ' ')"
-  if [ -n "${UNKNOWN// /}" ]; then
-    FAIL=$((FAIL+1)); ROWS+=("| every claim names a check that exists | **FAIL** | unknown ids: $UNKNOWN |")
-    echo "  FAIL  every claim names a check that exists ($UNKNOWN)"
+  RAN_IDS="$(grep '^ids: ' "$IDFILE" 2>/dev/null | sed 's/^ids: //' | tr ' ' '\n' | grep -v '^$' | sort -u | tr '\n' ' ')"
+  RAN_IDS="$RAN_IDS I01 I02 I03 I04 B01 B02 B03 S01"
+  MISSING=""
+  for id in $(grep -oE '`[A-Z][0-9]{2}[a-z]?`' CLAIMS.md | tr -d '`' | sort -u); do
+    case " $RAN_IDS " in
+      *" $id "*) ;;
+      *) MISSING="$MISSING $id" ;;
+    esac
+  done
+  if [ -n "$MISSING" ]; then
+    FAIL=$((FAIL+1)); ROWS+=("| every claim names a check that ran | **FAIL** | no such check:$MISSING |")
+    echo "  FAIL  every claim names a check that ran (no such check:$MISSING)"
   else
-    PASS=$((PASS+1)); ROWS+=("| every claim names a check that exists | pass | \`all ids map to a suite that ran\` |")
-    echo "  PASS  every claim names a check that exists"
+    COUNT="$(grep -oE '`[A-Z][0-9]{2}[a-z]?`' CLAIMS.md | sort -u | wc -l | tr -d ' ')"
+    PASS=$((PASS+1)); ROWS+=("| every claim names a check that ran | pass | \`$COUNT claims, each backed by an id a suite printed\` |")
+    echo "  PASS  every claim names a check that ran ($COUNT claims)"
   fi
 fi
 
@@ -141,15 +136,30 @@ fi
 } > "$REPORT"
 
 # ---------- the checks badge, written from this run ----------
+if [ "$FAIL" -eq 0 ]; then BADGE_COLOUR="brightgreen"; else BADGE_COLOUR="critical"; fi
+
+# a machine-readable badge for shields' endpoint, so the number is never typed
+mkdir -p docs
+python3 - "$PASS" "$FAIL" "$BADGE_COLOUR" <<'JSONEOF'
+import json, sys
+p, f, colour = sys.argv[1], sys.argv[2], sys.argv[3]
+total = int(p) + int(f)
+json.dump({"schemaVersion": 1, "label": "checks", "message": "%s/%s" % (p, total), "color": colour},
+          open("docs/badge.json", "w", encoding="utf-8"), indent=2)
+print("  badge  docs/badge.json -> %s/%s" % (p, total))
+JSONEOF
+
 if [ -f README.md ] && grep -q "checks-badge" README.md; then
-  if [ "$FAIL" -eq 0 ]; then BADGE_COLOUR="brightgreen"; else BADGE_COLOUR="critical"; fi
   python3 - "$PASS" "$FAIL" "$BADGE_COLOUR" <<'PYEOF'
 import re, sys
 p, f, colour = sys.argv[1], sys.argv[2], sys.argv[3]
 total = str(int(p) + int(f))
 text = open("README.md", encoding="utf-8").read()
-badge = ('[![checks](https://img.shields.io/badge/checks-%s%%2F%s-%s?style=flat-square)]'
-         '(AUDIT_REPORT.md)' % (p, total, colour))
+# the endpoint badge reads docs/badge.json, which this run just wrote, so the
+# number on the README can never disagree with the report
+badge = ('[![checks](https://img.shields.io/endpoint?url='
+         'https%3A%2F%2Fdrsamonline.github.io%2FNIDHI%2Fdocs%2Fbadge.json)]'
+         '(AUDIT_REPORT.md)')
 new, n = re.subn(r"<!-- checks-badge -->.*?<!-- /checks-badge -->",
                  "<!-- checks-badge -->\n" + badge + "\n<!-- /checks-badge -->",
                  text, flags=re.S)

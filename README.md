@@ -10,10 +10,10 @@
 [![single file](https://img.shields.io/badge/single%20file-171%20KB-b8862b?style=flat-square)](dist/index.html)
 [![languages](https://img.shields.io/badge/languages-EN%20%2F%20HI%20%2F%20GU-6e6e6e?style=flat-square)](#the-app)
 <!-- checks-badge -->
-[![checks](https://img.shields.io/badge/checks-14%2F14-brightgreen?style=flat-square)](AUDIT_REPORT.md)
+[![checks](https://img.shields.io/endpoint?url=https%3A%2F%2Fdrsamonline.github.io%2FNIDHI%2Fdocs%2Fbadge.json)](AUDIT_REPORT.md)
 <!-- /checks-badge -->
 
-**[Open the vault](play/)** · [Landing page](index.html) · [One file](dist/index.html) · [Docs](docs/ARCHITECTURE.md) · [Claims](CLAIMS.md)
+**[Open the vault](https://drsamonline.github.io/NIDHI/play/)** · [Live site](https://drsamonline.github.io/NIDHI/) · [One file](dist/index.html) · [Docs](docs/ARCHITECTURE.md) · [Claims](CLAIMS.md) · [Roadmap](ROADMAP.md)
 
 </div>
 
@@ -48,6 +48,10 @@ And two things that cut across them:
   nothing (lan-kit).
 
 ## Quick start
+
+**Nothing at all.** Open <https://drsamonline.github.io/NIDHI/play/> — the hosted
+app, served over https, where sealing works. Records stay in that browser's
+storage on your device.
 
 **One file.** Download [`dist/index.html`](dist/index.html) and open it. Everything
 is inlined, it works with the network off, and it needs no install.

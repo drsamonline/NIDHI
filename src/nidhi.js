@@ -278,19 +278,53 @@
       !!a.deleted === !!b.deleted && String(a.updated) === String(b.updated);
   }
 
-  /* ---------- deletion is a tombstone ----------
-     A deleted record is kept with a flag, because sync needs to know a record
-     was removed rather than never having existed. Every read path filters it. */
+  /* ---------- deletion ----------
+     Deleting is two steps, because one step cannot be undone and cannot be
+     undone *and* keep the promise that a deletion travels.
+
+       remove()  a tombstone: the flag is set so sync carries the deletion, and
+                 the text is KEPT so the record can be brought back.
+       purge()   the real delete: the text, tags and cipher are cleared and only
+                 the tombstone remains. This is the privacy action.
+
+     Every read path filters tombstones out, so a removed record is invisible
+     everywhere except in Recently deleted. */
   function remove(rec, clock) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     out.deleted = true;
     out.deletedAt = nowISO(clock);
+    out.updated = nowISO(clock);
+    return out;
+  }
+
+  function restore(rec, clock) {
+    var out = {};
+    Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
+    out.deleted = false;
+    out.deletedAt = null;
+    out.updated = nowISO(clock);
+    return out;
+  }
+
+  function purge(rec, clock) {
+    var out = {};
+    Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
+    out.deleted = true;
+    out.deletedAt = (rec && rec.deletedAt) || nowISO(clock);
+    out.updated = nowISO(clock);
     out.body = "";
     out.cipher = null;
     out.sealed = false;
     out.tags = [];
+    out.purged = true;
     return out;
+  }
+
+  /* Tombstones, newest deletion first. */
+  function deleted(records) {
+    return (records || []).filter(function (r) { return r && r.deleted; })
+      .sort(function (a, b) { return String(b.deletedAt || "").localeCompare(String(a.deletedAt || "")); });
   }
 
   function alive(records) {
@@ -334,6 +368,9 @@
     merge: merge,
     reconcile: reconcile,
     remove: remove,
+    restore: restore,
+    purge: purge,
+    deleted: deleted,
     alive: alive,
     stats: stats,
     cleanTags: cleanTags,

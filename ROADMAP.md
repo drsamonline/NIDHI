@@ -36,14 +36,18 @@ drift apart.
       *Done when:* a receipt image survives save, reload, export and import, and a
       sealed record's attachment is encrypted with the body.
 
-- [ ] **R02 · Undelete.** Deletion writes a tombstone, and every read path hides it —
+- [x] **R02 · Undelete.** *(done in v0.5.0 — deletion is now two steps: `remove()`
+      keeps the text and sets the flag so the deletion travels, `purge()` is the
+      real erase. Recently deleted appears as a folder chip.)* Deletion writes a tombstone, and every read path hides it —
       including the one that would let you bring it back. There is no "recently
       deleted" view, so a misclick is permanent.
       *Done when:* a deleted record can be restored from a "Recently deleted" panel,
       with its body, tags and links intact, and the restore is itself a mergeable
       change.
 
-- [ ] **R03 · Draft autosave.** Closing the tab with the editor open loses the text.
+- [x] **R03 · Draft autosave.** *(done in v0.5.0 — 400 ms debounce to
+      `localStorage`, offered back as a banner on the next open, cleared on save,
+      kept on close, discarded only on purpose.)* Closing the tab with the editor open loses the text.
       Save a draft to `localStorage` on a debounce, offer it back on next open, and
       clear it on save or explicit discard.
       *Done when:* reloading mid-edit restores the unsaved text, and cancelling the
@@ -163,13 +167,17 @@ drift apart.
 
 ## P2 — Scale
 
-- [ ] **R25 · The index is rebuilt on every save.** `rebuildIndex()` builds a fresh
+- [x] **R25 · The index is rebuilt on every save.** *(done in v0.5.0 — the rebuild
+      is coalesced behind a 120 ms timer, so a burst of edits costs one rebuild.
+      Still O(vault) per rebuild; a genuinely incremental index is not done.)* `rebuildIndex()` builds a fresh
       tf-idf over the whole vault each time any record is written. At 500 records
       that is invisible; at 5,000 it is a visible pause on every keystroke-save.
       *Done when:* saving one record costs work proportional to that record, and a
       5,000-record vault saves in under 50 ms.
 
-- [ ] **R26 · Backlinks on every keystroke.** `drawBacklinks()` scans every record
+- [x] **R26 · Backlinks on every keystroke.** *(done in v0.5.0 — the backlink map
+      is computed once per index rebuild and cached; typing only parses the
+      current body.)* `drawBacklinks()` scans every record
       on each `input` event in the body field, to redraw two lines of text.
       *Done when:* it is debounced, and typing in a 5,000-record vault stays smooth.
 
@@ -314,7 +322,9 @@ The fleet has conventions this repository does not follow yet.
       maintainer; a contributor needs the same rules stated as expectations.
 - [ ] **R58 · `PAGES.json` and link previews.** The fleet pattern for Pages, plus an
       OG image so a shared link is not a grey rectangle.
-- [ ] **R59 · CI: tests.** There is no workflow. `.github/workflows/test.yml`
+- [x] **R59 · CI: tests.** *(done in v0.5.0 — `.github/workflows/test.yml` runs
+      `tools/run-tests.sh`, checks the report is non-empty, checks the single file
+      fetches nothing, and uploads the report.)* There is no workflow. `.github/workflows/test.yml`
       running `tools/run-tests.sh` on every push is the cheapest quality gate
       available and the fleet does this everywhere.
 - [ ] **R60 · CI: browser checks.** `tools/e2e.js` and `tools/e2e-sync.js` run only
@@ -346,6 +356,14 @@ Written down so the absence is a decision rather than an oversight.
 | **A plugin system** | The kits are vendored on purpose. A plugin API would mean loading code at runtime into a page that holds your records. |
 
 ---
+
+## Found and fixed while doing the above
+
+- [x] **R66 · The claims gate checked prefixes, not checks.** It verified that a
+      claim's id started with a known letter (`M`, `G`, `B`…), not that any check
+      with that id existed. A claim for `M99` passed. Each suite now prints the ids
+      it actually ran, and the gate fails when a claim names one that no suite
+      produced — verified by adding `M99` to `CLAIMS.md` and watching it fail.
 
 ## If you only do five
 

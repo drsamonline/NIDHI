@@ -189,3 +189,17 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
 #sync-log { font-size: .84rem; }
 #sync-log .entry { padding: 8px 0; border-bottom: 1px solid var(--line); }
 #sync-log .entry .when { font-family: var(--mono); font-size: .74rem; color: var(--faint); }
+
+/* recently deleted */
+.chip.gone { border-style: dashed; }
+.card.tomb { cursor: default; opacity: .82; }
+.card.tomb .actions { display: flex; gap: 8px; margin-top: 10px; }
+.card.tomb button { font-size: .78rem; padding: 5px 11px; }
+
+/* draft banner */
+.draft {
+  border: 1px solid var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--surface));
+  border-radius: var(--radius-sm); padding: 9px 12px; margin-bottom: 12px; font-size: .84rem;
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.draft b { color: var(--ink); }

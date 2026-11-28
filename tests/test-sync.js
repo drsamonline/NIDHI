@@ -12,8 +12,12 @@ const Sync = require("../src/sync.js");
 const { createHost } = require("../kits/lan-host.js");
 
 let pass = 0, fail = 0;
+const ran = new Set();
 const failures = [];
-function ok(name, cond, detail) { if (cond) { pass++; return; } fail++; failures.push(name + (detail ? " — " + detail : "")); }
+function ok(name, cond, detail) {
+  const m = String(name).match(/^([A-Z]\d+[a-z]?)\b/);
+  if (m) ran.add(m[1]);
+  if (cond) { pass++; return; } fail++; failures.push(name + (detail ? " — " + detail : "")); }
 function eq(name, a, b) { ok(name, JSON.stringify(a) === JSON.stringify(b), "got " + JSON.stringify(a) + ", want " + JSON.stringify(b)); }
 
 const FIXED = () => new Date("2026-11-28T06:00:00.000Z");
@@ -173,7 +177,8 @@ async function roundTrip() {
 
 (async () => {
   await roundTrip();
-  console.log("nidhi sync — " + (pass + fail) + " checks");
+  console.log("ids: " + [...ran].sort().join(" "));
+console.log("nidhi sync — " + (pass + fail) + " checks");
   if (fail) {
     failures.forEach(f => console.log("  FAIL " + f));
     console.log(pass + " passed, " + fail + " failed");

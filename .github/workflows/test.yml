@@ -1,0 +1,50 @@
+name: checks
+
+# The gate that exists, run where nobody can forget it.
+# This is the same command as `./tools/run-tests.sh` on a laptop: the suites, the
+# single-file build, the integrity tools, and the claims gate. If it fails here,
+# the push is wrong — not the workflow.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run every check and write the report
+        run: ./tools/run-tests.sh
+
+      - name: The report must exist and must not be empty
+        run: |
+          test -s AUDIT_REPORT.md
+          grep -q "passed," AUDIT_REPORT.md
+
+      - name: The single file must not fetch anything
+        run: |
+          ! grep -qE '(src|href)="(kits|src|\.\./)' dist/index.html
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-report
+          path: AUDIT_REPORT.md
+
+      # The browser checks (tools/e2e.js, tools/e2e-sync.js) are not in this job.
+      # They need puppeteer-core and a Chromium binary, which is a separate piece
+      # of work — see ROADMAP.md R60. They are not silently skipped: the report
+      # says so under "What this report does not cover".

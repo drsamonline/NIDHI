@@ -269,6 +269,20 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
 #sync-log .entry { padding: 8px 0; border-bottom: 1px solid var(--line); }
 #sync-log .entry .when { font-family: var(--mono); font-size: .74rem; color: var(--faint); }
 
+/* recently deleted */
+.chip.gone { border-style: dashed; }
+.card.tomb { cursor: default; opacity: .82; }
+.card.tomb .actions { display: flex; gap: 8px; margin-top: 10px; }
+.card.tomb button { font-size: .78rem; padding: 5px 11px; }
+
+/* draft banner */
+.draft {
+  border: 1px solid var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--surface));
+  border-radius: var(--radius-sm); padding: 9px 12px; margin-bottom: 12px; font-size: .84rem;
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.draft b { color: var(--ink); }
+
 </style>
 </head>
 <body>
@@ -358,6 +372,7 @@ nav#views button.on .pill { background: color-mix(in srgb, var(--accent) 16%, va
   </section>
 
   <section id="editor" hidden aria-label="Record editor">
+    <div id="e-draft" class="draft" hidden></div>
     <div class="row">
       <label class="visually-hidden" for="e-title">Title</label>
       <input id="e-title" type="text" placeholder="Title" maxlength="200" autocomplete="off">
@@ -1967,19 +1982,53 @@ function palette(opts) {
       !!a.deleted === !!b.deleted && String(a.updated) === String(b.updated);
   }
 
-  /* ---------- deletion is a tombstone ----------
-     A deleted record is kept with a flag, because sync needs to know a record
-     was removed rather than never having existed. Every read path filters it. */
+  /* ---------- deletion ----------
+     Deleting is two steps, because one step cannot be undone and cannot be
+     undone *and* keep the promise that a deletion travels.
+
+       remove()  a tombstone: the flag is set so sync carries the deletion, and
+                 the text is KEPT so the record can be brought back.
+       purge()   the real delete: the text, tags and cipher are cleared and only
+                 the tombstone remains. This is the privacy action.
+
+     Every read path filters tombstones out, so a removed record is invisible
+     everywhere except in Recently deleted. */
   function remove(rec, clock) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     out.deleted = true;
     out.deletedAt = nowISO(clock);
+    out.updated = nowISO(clock);
+    return out;
+  }
+
+  function restore(rec, clock) {
+    var out = {};
+    Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
+    out.deleted = false;
+    out.deletedAt = null;
+    out.updated = nowISO(clock);
+    return out;
+  }
+
+  function purge(rec, clock) {
+    var out = {};
+    Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
+    out.deleted = true;
+    out.deletedAt = (rec && rec.deletedAt) || nowISO(clock);
+    out.updated = nowISO(clock);
     out.body = "";
     out.cipher = null;
     out.sealed = false;
     out.tags = [];
+    out.purged = true;
     return out;
+  }
+
+  /* Tombstones, newest deletion first. */
+  function deleted(records) {
+    return (records || []).filter(function (r) { return r && r.deleted; })
+      .sort(function (a, b) { return String(b.deletedAt || "").localeCompare(String(a.deletedAt || "")); });
   }
 
   function alive(records) {
@@ -2023,6 +2072,9 @@ function palette(opts) {
     merge: merge,
     reconcile: reconcile,
     remove: remove,
+    restore: restore,
+    purge: purge,
+    deleted: deleted,
     alive: alive,
     stats: stats,
     cleanTags: cleanTags,
@@ -3199,8 +3251,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.4.0";
-  var BUILT = "2026-11-28T07:20:00Z";
+  var BUILD = "0.5.0";
+  var BUILT = "2026-11-28T08:05:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -3215,7 +3267,8 @@ function palette(opts) {
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }
 
-  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false, sync: null, applyingRemote: false, syncLog: [] };
+  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false, sync: null, applyingRemote: false,
+    syncLog: [], indexDirty: false, indexTimer: null, cacheTimer: null, backlinks: {}, draft: null };
 
   var $ = function (id) { return document.getElementById(id); };
   /* is the cursor somewhere a person is typing? the "/" shortcut must never
@@ -3272,8 +3325,8 @@ function palette(opts) {
     var at = -1;
     for (var i = 0; i < state.records.length; i++) if (state.records[i].id === rec.id) { at = i; break; }
     if (at === -1) state.records.push(rec); else state.records[at] = rec;
-    rebuildIndex();
-    Loom.storage.set("records-cache", N.alive(state.records).slice(0, 200));
+    scheduleIndex();
+    scheduleCache();
     if (state.sync && state.sync.ok && state.sync.status === "connected" && !state.applyingRemote) {
       state.sync.send([rec]);
     }
@@ -3282,15 +3335,49 @@ function palette(opts) {
     });
   }
 
+  /* The index is O(vault) to build and the backlink map is O(vault) to compute,
+     so neither may run on every save or every keystroke. Both are coalesced
+     behind one timer: twenty edits in a second cost one rebuild, not twenty. */
+  function scheduleIndex() {
+    state.indexDirty = true;
+    if (state.indexTimer) return;
+    state.indexTimer = setTimeout(function () {
+      state.indexTimer = null;
+      if (state.indexDirty) rebuildIndex();
+    }, 120);
+  }
+
   function rebuildIndex() {
+    state.indexDirty = false;
     var live = N.alive(state.records);
     try {
       state.index = (Search && Search.index) ? Search.index(live, { keys: ["title", "body", "tags"] }) : null;
     } catch (e) { state.index = null; }
+    try {
+      state.backlinks = N.backlinks(live);
+    } catch (e) { state.backlinks = {}; }
+  }
+
+  /* The last-200 cache is a fallback for a browser that refuses IndexedDB. It
+     is written once a second at most, not on every keystroke-save. */
+  function scheduleCache() {
+    if (state.cacheTimer) return;
+    state.cacheTimer = setTimeout(function () {
+      state.cacheTimer = null;
+      try { Loom.storage.set("records-cache", N.alive(state.records).slice(0, 200)); } catch (e) {}
+    }, 1000);
   }
 
   /* ---------- rendering ---------- */
   function visible() {
+    if (state.folder === "__deleted") {
+      var gone = N.deleted(state.records);
+      var q = state.query.trim().toLowerCase();
+      if (q) gone = gone.filter(function (r) {
+        return (String(r.title) + " " + String(r.body) + " " + (r.tags || []).join(" ")).toLowerCase().indexOf(q) !== -1;
+      });
+      return gone;
+    }
     var live = N.alive(state.records);
     if (state.folder !== "all") live = live.filter(function (r) { return r.folder === state.folder; });
     if (!state.query.trim()) {
@@ -3324,6 +3411,11 @@ function palette(opts) {
       html += '<button class="chip' + (state.folder === f ? " on" : "") + '" data-folder="' + f + '">' + f +
         " <b>" + (s.byFolder[f] || 0) + "</b></button>";
     });
+    var gone = N.deleted(state.records).length;
+    if (gone) {
+      html += '<button class="chip gone' + (state.folder === "__deleted" ? " on" : "") + '" data-folder="__deleted">' +
+        "recently deleted <b>" + gone + "</b></button>";
+    }
     $("folders").innerHTML = html;
   }
 
@@ -3333,6 +3425,19 @@ function palette(opts) {
     if (!rows.length) {
       host.innerHTML = '<div class="empty"><h2>' + esc(t("nidhi_empty", "Nothing here yet.")) + "</h2><p>" +
         esc(state.query ? "No record matches \u201c" + state.query + "\u201d." : t("nidhi_empty_hint", "Press New record to write the first one.")) + "</p></div>";
+      return;
+    }
+    if (state.folder === "__deleted") {
+      host.innerHTML = rows.length ? rows.map(function (r) {
+        return '<article class="card tomb">' +
+          "<h3>" + esc(r.title || "Untitled") + (r.purged ? ' <span class="tag">purged</span>' : "") + "</h3>" +
+          "<p>" + esc(r.purged ? "text was purged — only the marker is left" : snippet(r)) + "</p>" +
+          '<div class="meta"><span class="when">deleted ' + esc(String(r.deletedAt || "").slice(0, 10)) + "</span></div>" +
+          '<div class="actions">' +
+          '<button data-act="restore" data-id="' + esc(r.id) + '">Restore</button>' +
+          (r.purged ? "" : '<button data-act="purge" data-id="' + esc(r.id) + '" class="danger">Purge</button>') +
+          "</div></article>";
+      }).join("") : '<div class="empty"><h2>Nothing deleted.</h2><p>Records you delete wait here until you purge them.</p></div>';
       return;
     }
     host.innerHTML = rows.map(function (r) {
@@ -3662,6 +3767,8 @@ function palette(opts) {
     $("e-del").hidden = !state.records.some(function (r) { return r.id === state.editing.id; });
     $("e-suggest").hidden = true;
     $("e-suggest").innerHTML = "";
+    state.draftTouched = false;
+    offerDraft(state.editing);
     $("editor").hidden = false;
     $("list").hidden = true;
     $("folders").hidden = true;
@@ -3670,6 +3777,7 @@ function palette(opts) {
   }
 
   function closeEditor() {
+    if (state.draftTimer) { clearTimeout(state.draftTimer); state.draftTimer = null; saveDraft(); }
     state.editing = null;
     $("editor").hidden = true;
     $("list").hidden = state.view !== "records";
@@ -3682,7 +3790,7 @@ function palette(opts) {
     var host = $("e-links");
     if (rec.sealed) { host.innerHTML = '<span class="mut">Sealed \u2014 links are inside the cipher.</span>'; return; }
     var links = N.parseLinks(rec.body);
-    var bl = N.backlinks(state.records)[rec.id] || [];
+    var bl = (state.backlinks || {})[rec.id] || [];
     var titles = {};
     N.alive(state.records).forEach(function (r) { titles[r.title.toLowerCase()] = r; });
     var out = "";
@@ -3700,6 +3808,81 @@ function palette(opts) {
       out += (out ? "<br>" : "") + "<b>Linked from</b> " + names.join(" ");
     }
     host.innerHTML = out || '<span class="mut">Type [[Another record]] to link.</span>';
+  }
+
+  /* ---------- draft autosave ----------
+     Closing the tab with the editor open used to lose the text. The draft is
+     written to localStorage on a debounce and offered back on the next open. */
+  /* A record that is not in the vault yet has no stable id — the next "New
+     record" gets a different one — so its draft lives under one shared key. */
+  function isSaved(rec) {
+    return !!(rec && rec.id && state.records.some(function (r) { return r.id === rec.id; }));
+  }
+  function draftKey(rec) {
+    return isSaved(rec) ? "draft:" + rec.id : "draft:new";
+  }
+
+  function saveDraft() {
+    var rec = state.editing;
+    if (!rec || rec.sealed || !state.draftTouched) return;
+    var draft = {
+      id: rec.id,
+      title: $("e-title").value,
+      body: $("e-body").value,
+      folder: $("e-folder").value,
+      tags: $("e-tags").value,
+      at: new Date().toISOString()
+    };
+    var saved = isSaved(rec);
+    if (saved && draft.title === (rec.title || "") && draft.body === (rec.body || "") &&
+        draft.folder === rec.folder && N.cleanTags(draft.tags).join(",") === (rec.tags || []).join(",")) {
+      clearDraft(rec);             /* nothing to keep: it matches what is on disk */
+      return;
+    }
+    if (!saved && !draft.title.trim() && !draft.body.trim()) { clearDraft(rec); return; }
+    Loom.storage.set(draftKey(rec), draft);
+    state.draft = draft;
+  }
+
+  /* Clear by record, not by id: draftKey() needs the record to know whether it
+     is in the vault yet, and passing a bare id silently cleared the wrong key. */
+  function clearDraft(rec) {
+    var id = rec && rec.id ? rec.id : (typeof rec === "string" ? rec : null);
+    if (id) Loom.storage.remove("draft:" + id);
+    Loom.storage.remove("draft:new");
+    state.draft = null;
+    state.draftTouched = false;
+    var banner = $("e-draft");
+    if (banner) banner.hidden = true;
+  }
+
+  function offerDraft(rec) {
+    var draft = Loom.storage.get(draftKey(rec), null);
+    var banner = $("e-draft");
+    if (!draft) { banner.hidden = true; return; }
+    banner.hidden = false;
+    banner.innerHTML = "<b>Unsaved draft</b> from " + esc(String(draft.at).slice(11, 16)) +
+      ' <button id="draft-restore" class="sugg">Restore it</button>' +
+      ' <button id="draft-discard" class="sugg">Discard</button>';
+    $("draft-restore").addEventListener("click", function () {
+      $("e-title").value = draft.title || "";
+      $("e-body").value = draft.body || "";
+      $("e-folder").value = draft.folder || rec.folder;
+      $("e-tags").value = draft.tags || "";
+      banner.hidden = true;
+      state.draftTouched = true;
+      drawBacklinks();
+      say("Draft restored.", "good");
+    });
+    $("draft-discard").addEventListener("click", function () {
+      clearDraft(rec);
+      banner.hidden = true;
+    });
+  }
+
+  function scheduleDraft() {
+    if (state.draftTimer) clearTimeout(state.draftTimer);
+    state.draftTimer = setTimeout(function () { state.draftTimer = null; saveDraft(); }, 400);
   }
 
   /* ---------- filing suggestions ---------- */
@@ -3758,14 +3941,39 @@ function palette(opts) {
     });
     var v = N.validate(next);
     if (!v.ok) { say("Cannot save: " + v.errors.join("; "), "bad"); return; }
+    clearDraft(next);
     put(next).then(function () { say(t("nidhi_saved", "Saved."), "good"); closeEditor(); render(); });
   }
 
   function deleteEditor() {
     var rec = state.editing;
     if (!rec) return;
-    if (!confirm("Delete \u201c" + (rec.title || "Untitled") + "\u201d? The record is kept as a tombstone so sync can carry the deletion.")) return;
-    put(N.remove(rec)).then(function () { say(t("nidhi_deleted", "Deleted."), "good"); closeEditor(); render(); });
+    if (!confirm("Move \u201c" + (rec.title || "Untitled") + "\u201d to Recently deleted?\n\nIt stays there with its text until you purge it, and the deletion still travels to your other devices.")) return;
+    clearDraft(rec);
+    put(N.remove(rec)).then(function () {
+      say("Moved to Recently deleted. Open the folder to restore or purge it.", "good");
+      closeEditor(); render();
+    });
+  }
+
+  function restoreRecord(id) {
+    var rec = state.records.filter(function (r) { return r.id === id; })[0];
+    if (!rec) return;
+    if (rec.purged) { say("That record was purged \u2014 only the marker is left, and it cannot be restored.", "bad"); return; }
+    put(N.restore(rec)).then(function () {
+      say("Restored \u201c" + (rec.title || "Untitled") + "\u201d.", "good");
+      render();
+    });
+  }
+
+  function purgeRecord(id) {
+    var rec = state.records.filter(function (r) { return r.id === id; })[0];
+    if (!rec) return;
+    if (!confirm("Purge \u201c" + (rec.title || "Untitled") + "\u201d?\n\nThe text, tags and any cipher are erased for good. This cannot be undone.")) return;
+    put(N.purge(rec)).then(function () {
+      say("Purged. The text is gone; the deletion marker stays so it travels.", "good");
+      render();
+    });
   }
 
   /* ---------- sealing ---------- */
@@ -3901,9 +4109,19 @@ function palette(opts) {
       var b = e.target.closest("[data-folder]");
       if (!b) return;
       state.folder = b.getAttribute("data-folder");
+      state.query = "";
+      $("q").value = "";
       render();
     });
     $("list").addEventListener("click", function (e) {
+      var act = e.target.closest("[data-act]");
+      if (act) {
+        var id = act.getAttribute("data-id");
+        if (act.getAttribute("data-act") === "restore") restoreRecord(id);
+        else if (act.getAttribute("data-act") === "purge") purgeRecord(id);
+        return;
+      }
+      if (state.folder === "__deleted") return;
       var card = e.target.closest("[data-id]");
       if (!card) return;
       var rec = state.records.filter(function (r) { return r.id === card.getAttribute("data-id"); })[0];
@@ -3933,7 +4151,15 @@ function palette(opts) {
       var wrap = e.target.closest("[data-i]");
       resolveConflict(Number(wrap.getAttribute("data-i")), b.getAttribute("data-act"));
     });
-    $("e-body").addEventListener("input", drawBacklinks);
+    $("e-body").addEventListener("input", function () {
+      state.draftTouched = true;
+      drawBacklinks();
+      scheduleDraft();
+    });
+    ["e-title", "e-tags", "e-folder"].forEach(function (id) {
+      $(id).addEventListener("input", function () { state.draftTouched = true; scheduleDraft(); });
+      $(id).addEventListener("change", function () { state.draftTouched = true; scheduleDraft(); });
+    });
     $("theme").addEventListener("click", function () {
       var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       Loom.storage.set("theme", next);

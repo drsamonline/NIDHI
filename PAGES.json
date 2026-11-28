@@ -1,0 +1,13 @@
+{
+  "url": "https://drsamonline.github.io/NIDHI/",
+  "app": "https://drsamonline.github.io/NIDHI/play/",
+  "single_file": "https://drsamonline.github.io/NIDHI/dist/index.html",
+  "source": {
+    "branch": "main",
+    "path": "/"
+  },
+  "title": "Nidhi \u2014 a private record vault",
+  "description": "Records, folders, tags and links between them. Offline, one file, no account.",
+  "screenshot": "docs/shot-records.png",
+  "badge": "docs/badge.json"
+}

@@ -5,6 +5,13 @@ run it, or work on it.
 
 ## 1. Run it
 
+### Nothing at all — the hosted app
+
+Open <https://drsamonline.github.io/NIDHI/play/>. Served over https, so sealing
+works, and nothing is installed. Your records live in that browser's storage for
+that address: export a copy before you clear site data, and note that the hosted
+page and a local copy are different vaults.
+
 ### Any computer, no tools
 
 Download the repository (**Code → Download ZIP**), unpack it, and open
