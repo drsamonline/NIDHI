@@ -26,7 +26,9 @@ jobs:
           python-version: "3.12"
 
       - name: Run every check and write the report
-        run: ./tools/run-tests.sh
+        # `bash` rather than `./`: the runner must work even if the executable
+        # bit is lost in a commit, which is exactly what happened once.
+        run: bash tools/run-tests.sh
 
       - name: The report must exist and must not be empty
         run: |
