@@ -1,0 +1,289 @@
+/* nidhi — the record model.
+ *
+ * Pure, DOM-free, dependency-free. Everything here is testable in Node with no
+ * browser and no storage: the app owns persistence, this file owns the rules.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.Nidhi = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+  var FOLDERS = ["inbox", "notes", "learning", "finance", "health", "relationships"];
+  var MAX_TITLE = 200;
+  var MAX_BODY = 200000;
+
+  function nowISO(clock) {
+    return (clock ? clock() : new Date()).toISOString();
+  }
+
+  function rid(opts) {
+    opts = opts || {};
+    var r = opts.rand || Math.random;
+    var t = opts.now || Date.now();
+    return "r-" + Number(t).toString(36) + "-" + Math.floor(r() * 1679616).toString(36);
+  }
+
+  function cleanTags(tags) {
+    if (typeof tags === "string") tags = tags.split(/[,\s]+/);
+    if (!Array.isArray(tags)) return [];
+    var out = [];
+    tags.forEach(function (t) {
+      var v = String(t == null ? "" : t).trim().replace(/^#+/, "").toLowerCase();
+      if (v && v.length <= 40 && out.indexOf(v) === -1) out.push(v);
+    });
+    return out.slice(0, 32);
+  }
+
+  /* ---------- create / update ---------- */
+
+  function newRecord(input, opts) {
+    input = input || {};
+    opts = opts || {};
+    var folder = FOLDERS.indexOf(input.folder) === -1 ? "inbox" : input.folder;
+    var title = String(input.title == null ? "" : input.title).trim().slice(0, MAX_TITLE);
+    return {
+      id: input.id || opts.id || rid(opts),
+      title: title,
+      body: String(input.body == null ? "" : input.body).slice(0, MAX_BODY),
+      folder: folder,
+      tags: cleanTags(input.tags),
+      created: input.created || nowISO(opts.clock),
+      updated: input.updated || nowISO(opts.clock),
+      sealed: false,
+      cipher: null
+    };
+  }
+
+  function touch(rec, patch, clock) {
+    var out = {};
+    Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
+    Object.keys(patch || {}).forEach(function (k) {
+      if (k === "id" || k === "created") return;
+      out[k] = patch[k];
+    });
+    if (patch && patch.title != null) out.title = String(patch.title).trim().slice(0, MAX_TITLE);
+    if (patch && patch.body != null) out.body = String(patch.body).slice(0, MAX_BODY);
+    if (patch && patch.tags != null) out.tags = cleanTags(patch.tags);
+    if (patch && patch.folder != null) out.folder = FOLDERS.indexOf(patch.folder) === -1 ? out.folder : patch.folder;
+    out.updated = nowISO(clock);
+    return out;
+  }
+
+  function validate(rec) {
+    var errors = [];
+    if (!rec || typeof rec !== "object") return { ok: false, errors: ["not a record"] };
+    if (!rec.id || typeof rec.id !== "string") errors.push("missing id");
+    if (!rec.title || !String(rec.title).trim()) errors.push("title is required");
+    if (String(rec.title || "").length > MAX_TITLE) errors.push("title is too long");
+    if (FOLDERS.indexOf(rec.folder) === -1) errors.push("unknown folder: " + rec.folder);
+    if (!Array.isArray(rec.tags)) errors.push("tags must be an array");
+    if (rec.sealed) {
+      if (!rec.cipher) errors.push("a sealed record needs a cipher");
+      if (rec.body) errors.push("a sealed record must not hold plaintext");
+    }
+    return { ok: errors.length === 0, errors: errors };
+  }
+
+  /* ---------- links ---------- */
+
+  function parseLinks(body) {
+    var out = [];
+    var s = String(body == null ? "" : body);
+    var re = /\[\[([^\[\]\n]{1,200})\]\]/g;
+    var m;
+    while ((m = re.exec(s)) !== null) {
+      var t = m[1].trim();
+      if (t && out.indexOf(t) === -1) out.push(t);
+    }
+    return out;
+  }
+
+  /* title (lowercased) -> [record ids that link to it] */
+  function backlinks(records) {
+    var byTitle = {}, out = {};
+    records = alive(records);
+    (records || []).forEach(function (r) {
+      byTitle[String(r.title || "").trim().toLowerCase()] = r.id;
+    });
+    (records || []).forEach(function (r) {
+      parseLinks(r.body).forEach(function (t) {
+        var target = byTitle[t.toLowerCase()];
+        if (!target || target === r.id) return;
+        (out[target] = out[target] || []).indexOf(r.id) === -1 && out[target].push(r.id);
+      });
+    });
+    return out;
+  }
+
+  /* ---------- search (fallback; the app prefers search-kit) ---------- */
+
+  function filter(records, q) {
+    records = alive(records);
+    var terms = String(q == null ? "" : q).toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return records.slice();
+    var scored = [];
+    (records || []).forEach(function (r) {
+      var title = String(r.title || "").toLowerCase();
+      var body = String(r.sealed ? "" : r.body || "").toLowerCase();
+      var tags = (r.tags || []).join(" ").toLowerCase();
+      var score = 0, hits = 0;
+      terms.forEach(function (t) {
+        var s = 0;
+        if (title.indexOf(t) !== -1) s += 6;
+        if (tags.indexOf(t) !== -1) s += 3;
+        if (body.indexOf(t) !== -1) s += 1;
+        if (s) { score += s; hits += 1; }
+      });
+      if (hits === terms.length) scored.push({ r: r, score: score });
+    });
+    scored.sort(function (a, b) {
+      return b.score - a.score || String(b.r.updated).localeCompare(String(a.r.updated));
+    });
+    return scored.map(function (x) { return x.r; });
+  }
+
+  /* ---------- export / import ---------- */
+
+  function exportJSON(records, opts) {
+    opts = opts || {};
+    var clean = (records || []).map(function (r) {
+      var c = {};
+      Object.keys(r).forEach(function (k) {
+        if (r.sealed && k === "body") return;      /* never export sealed plaintext */
+        c[k] = r[k];
+      });
+      return c;
+    });
+    return JSON.stringify({
+      format: "nidhi/records",
+      version: 1,
+      exported: nowISO(opts.clock),
+      count: clean.length,
+      records: clean
+    }, null, 2);
+  }
+
+  /* Import never deletes and never silently overwrites. A record with the same
+     id and a newer `updated` replaces; an older one is kept as a separate copy
+     so nothing is lost. */
+  function importJSON(text, existing) {
+    var parsed;
+    try { parsed = JSON.parse(text); }
+    catch (e) { return { ok: false, error: "not valid JSON", added: [], replaced: [], kept: [] }; }
+    var incoming = Array.isArray(parsed) ? parsed : (parsed && parsed.records);
+    if (!Array.isArray(incoming)) return { ok: false, error: "no records array", added: [], replaced: [], kept: [] };
+
+    var byId = {};
+    (existing || []).forEach(function (r) { byId[r.id] = r; });
+    var added = [], replaced = [], kept = [];
+
+    incoming.forEach(function (raw) {
+      var rec = newRecord(raw, { id: raw && raw.id });
+      if (raw && raw.created) rec.created = raw.created;
+      if (raw && raw.updated) rec.updated = raw.updated;
+      if (raw && raw.sealed && raw.cipher) { rec.sealed = true; rec.cipher = raw.cipher; rec.body = ""; }
+      var v = validate(rec);
+      if (!v.ok) { kept.push({ id: rec.id, reason: v.errors.join("; ") }); return; }
+      var have = byId[rec.id];
+      if (!have) { added.push(rec); byId[rec.id] = rec; return; }
+      if (String(rec.updated) > String(have.updated)) { replaced.push(rec); byId[rec.id] = rec; }
+      else {
+        rec.id = rid({ now: Date.parse(rec.updated) || Date.now() });
+        rec.title = rec.title + " (imported copy)";
+        added.push(rec);
+        byId[rec.id] = rec;
+      }
+    });
+
+    return { ok: true, added: added, replaced: replaced, kept: kept };
+  }
+
+  /* ---------- conflict-aware merge ----------
+     Field-level, newest wins, tags unioned. Returns the merged record and the
+     list of fields that actually differed, so the app can show what changed
+     rather than pretending nothing happened. */
+  function merge(local, remote) {
+    var conflicts = [];
+    if (!local) return { record: remote, conflicts: ["remote only"] };
+    if (!remote) return { record: local, conflicts: [] };
+    if (local.id !== remote.id) return { record: local, conflicts: ["different records"] };
+    var newer = String(remote.updated) > String(local.updated) ? remote : local;
+    var older = newer === remote ? local : remote;
+    var out = {};
+    Object.keys(older).forEach(function (k) { out[k] = older[k]; });
+    Object.keys(newer).forEach(function (k) { out[k] = newer[k]; });
+    ["title", "body", "folder"].forEach(function (k) {
+      if (local[k] !== remote[k]) conflicts.push(k);
+    });
+    out.tags = cleanTags((local.tags || []).concat(remote.tags || []));
+    out.created = local.created < remote.created ? local.created : remote.created;
+    out.updated = String(local.updated) > String(remote.updated) ? local.updated : remote.updated;
+    out.sealed = !!(newer.sealed || older.sealed);
+    if (out.sealed) out.body = newer.sealed ? newer.body : "";
+    return { record: out, conflicts: conflicts };
+  }
+
+  /* ---------- deletion is a tombstone ----------
+     A deleted record is kept with a flag, because sync needs to know a record
+     was removed rather than never having existed. Every read path filters it. */
+  function remove(rec, clock) {
+    var out = {};
+    Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
+    out.deleted = true;
+    out.deletedAt = nowISO(clock);
+    out.body = "";
+    out.cipher = null;
+    out.sealed = false;
+    out.tags = [];
+    return out;
+  }
+
+  function alive(records) {
+    return (records || []).filter(function (r) { return !r.deleted; });
+  }
+
+  /* ---------- stats ---------- */
+
+  function stats(records) {
+    records = alive(records);
+    var byFolder = {};
+    FOLDERS.forEach(function (f) { byFolder[f] = 0; });
+    var tagged = 0, sealed = 0, linked = 0, orphan = 0;
+    var titles = {};
+    records.forEach(function (r) { titles[String(r.title || "").toLowerCase()] = true; });
+    records.forEach(function (r) {
+      byFolder[r.folder] = (byFolder[r.folder] || 0) + 1;
+      if ((r.tags || []).length) tagged++;
+      if (r.sealed) sealed++;
+      var links = parseLinks(r.body);
+      if (links.length) linked++;
+      var dead = links.filter(function (t) { return !titles[t.toLowerCase()]; });
+      if (!links.length || dead.length) orphan++;
+    });
+    return { count: records.length, byFolder: byFolder, tagged: tagged, sealed: sealed, linked: linked, orphan: orphan };
+  }
+
+  return {
+    VERSION: VERSION,
+    FOLDERS: FOLDERS,
+    MAX_TITLE: MAX_TITLE,
+    newRecord: newRecord,
+    touch: touch,
+    validate: validate,
+    parseLinks: parseLinks,
+    backlinks: backlinks,
+    filter: filter,
+    exportJSON: exportJSON,
+    importJSON: importJSON,
+    merge: merge,
+    remove: remove,
+    alive: alive,
+    stats: stats,
+    cleanTags: cleanTags,
+    rid: rid
+  };
+});

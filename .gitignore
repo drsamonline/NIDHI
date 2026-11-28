@@ -1,0 +1,11 @@
+# build output is committed on purpose (dist/index.html is the single-file app);
+# keep everything that is a machine's, not a person's
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+*.tmp
+*.part
+.nidhi/
+dist/*.map

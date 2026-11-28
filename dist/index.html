@@ -1,0 +1,1912 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIDHI — a private record vault</title>
+<meta name="description" content="A private record vault. Offline, no account, no telemetry. Your records stay on this device.">
+<meta name="color-scheme" content="light dark">
+<style>
+/* kits/design.css */
+/* web-kit design layer - tokens, a minimal reset, and shared keyframes.
+ *
+ * SPDX-FileCopyrightText: 2026 Dr Sohil Momin
+ * SPDX-License-Identifier: MIT
+ *
+ * This is the part of a house style that should never be re-derived per app. It is
+ * additive and opt-in: link it, or copy the parts you want. Nothing here changes a
+ * layout you already have unless you ask it to.
+ */
+
+/* ---- tokens: one set of names, shared by the store, the hub and every app ---- */
+:root {
+  --bg0:#fbf7f0; --bg1:#f4ede1; --surface:#ffffff; --line:#e3d9c8;
+  --ink:#241c14; --ink-soft:#5a4c3c; --faint:#8a7a66;
+  --accent:#7a2e2e; --accent-soft:#a4514f; --gold:#b8862b;
+  --ok:#2e7d32; --warn:#b8862b; --bad:#a4262c;
+  --radius:10px; --radius-sm:6px;
+  --step-0:.95rem; --step-1:1.1rem; --step-2:1.35rem; --step-3:1.7rem; --step-4:2.2rem;
+  --lh:1.55; --space:12px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+}
+[data-theme="dark"] {
+  --bg0:#141110; --bg1:#1d1917; --surface:#241f1c; --line:#3a322d;
+  --ink:#f4ede1; --ink-soft:#cfc3b2; --faint:#9c8d7c;
+  --accent:#e0a3a1; --accent-soft:#c47f7d; --gold:#e0c07a;
+}
+
+/* ---- reset: only what should never be re-decided ---- */
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, h3, h4, p, figure, blockquote, dl, dd { margin: 0; }
+body { background: var(--bg0); color: var(--ink); font-family: var(--sans);
+       font-size: var(--step-0); line-height: var(--lh); }
+h1 { font-size: var(--step-4); line-height: 1.15; }
+h2 { font-size: var(--step-3); line-height: 1.2; }
+h3 { font-size: var(--step-2); }
+img, svg { max-width: 100%; display: block; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+table { border-collapse: collapse; }
+.mut { color: var(--faint); }
+
+/* ---- keyframes: the console animates bespoke today; this makes it consistent ---- */
+@keyframes fade  { from { opacity: 0 } to { opacity: 1 } }
+@keyframes rise  { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+@keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .55 } }
+@keyframes shimmer { from { background-position: -200% 0 } to { background-position: 200% 0 } }
+.anim-fade  { animation: fade .3s ease both; }
+.anim-rise  { animation: rise .35s ease both; }
+.anim-pulse { animation: pulse 1.6s ease-in-out infinite; }
+.skeleton   { background: linear-gradient(90deg, var(--bg1) 25%, var(--surface) 37%, var(--bg1) 63%);
+              background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+
+/* ---- motion, respected. Not an afterthought: a page that ignores this is a page
+   that makes some people ill. ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+</style>
+<style>
+/* src/app.css */
+/* nidhi — layout and components, on top of web-kit's design tokens.
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin. */
+
+body { background: var(--bg0); }
+
+/* an id rule like #list{display:grid} beats the UA's [hidden]{display:none},
+   so hidden panels stayed on screen until this line existed */
+[hidden] { display: none !important; }
+
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px 48px; }
+
+header.top {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  padding: 12px 16px; margin: 0 -16px 14px;
+  background: color-mix(in srgb, var(--bg0) 92%, transparent);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 700; letter-spacing: .14em; font-size: var(--step-1); color: var(--accent); }
+.brand small { display: block; letter-spacing: .02em; font-weight: 400; color: var(--faint); font-size: .7rem; }
+.spacer { flex: 1 1 auto; }
+
+input[type="search"], input[type="text"], select, textarea {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 9px 11px; color: var(--ink); width: 100%;
+}
+input[type="search"] { flex: 1 1 220px; width: auto; min-width: 140px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+button {
+  flex: 0 0 auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 9px 13px; color: var(--ink);
+}
+button:hover { border-color: var(--accent-soft); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary:hover { background: var(--accent-soft); }
+button.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+
+nav#folders { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 16px; }
+.chip {
+  font-size: .82rem; padding: 6px 11px; border-radius: 999px;
+  background: var(--bg1); border: 1px solid var(--line); color: var(--ink-soft);
+}
+.chip b { color: var(--faint); font-weight: 600; margin-left: 4px; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip.on b { color: color-mix(in srgb, #fff 70%, transparent); }
+
+#list { display: grid; gap: 10px; }
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 14px 16px; cursor: pointer;
+}
+.card:hover, .card:focus-visible { border-color: var(--accent-soft); }
+.card h3 { font-size: var(--step-1); margin: 0 0 4px; }
+.card p { color: var(--ink-soft); font-size: .9rem; margin: 0 0 9px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tag {
+  font-size: .72rem; padding: 2px 8px; border-radius: 999px;
+  background: var(--bg1); border: 1px solid var(--line); color: var(--ink-soft);
+}
+.tag.seal { background: color-mix(in srgb, var(--gold) 18%, var(--bg1)); border-color: var(--gold); color: var(--ink); }
+.tag.dead { border-style: dashed; color: var(--bad); }
+.when { margin-left: auto; font-size: .75rem; color: var(--faint); }
+
+.empty { text-align: center; padding: 56px 20px; color: var(--ink-soft); }
+.empty h2 { font-size: var(--step-2); margin-bottom: 8px; color: var(--ink); }
+
+#editor { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+#editor .row { display: grid; gap: 10px; margin-bottom: 10px; }
+#editor .row.two { grid-template-columns: 1fr 1fr; }
+@media (max-width: 560px) { #editor .row.two { grid-template-columns: 1fr; } }
+#e-body { min-height: 320px; resize: vertical; font-family: var(--mono); font-size: .9rem; line-height: 1.6; }
+#e-links { font-size: .82rem; color: var(--ink-soft); margin: 4px 0 12px; min-height: 1.4em; }
+#e-links b { color: var(--ink); font-weight: 600; margin-right: 6px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+footer.foot {
+  margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between;
+  font-size: .78rem; color: var(--faint);
+}
+.stamp { font-family: var(--mono); }
+
+.toast {
+  position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 20px);
+  max-width: min(560px, 92vw); padding: 11px 15px; border-radius: var(--radius-sm);
+  background: var(--ink); color: var(--bg0); font-size: .85rem;
+  opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 40;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.good { background: var(--ok); color: #fff; }
+.toast.bad { background: var(--bad); color: #fff; }
+
+.fatal {
+  margin: 16px; padding: 12px 14px; border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--bad) 14%, var(--surface)); border: 1px solid var(--bad);
+}
+.mut { color: var(--faint); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* phones: keep the header to three rows rather than four */
+@media (max-width: 560px) {
+  header.top { gap: 7px; padding: 10px 12px; }
+  header.top button, header.top select { padding: 7px 9px; font-size: .8rem; }
+  .brand { font-size: .95rem; }
+  #q { flex-basis: 100%; }
+}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">NIDHI<small>private record vault</small></div>
+    <div class="spacer"></div>
+    <label class="visually-hidden" for="q">Search</label>
+    <input id="q" type="search" placeholder="Search titles, text and tags" autocomplete="off">
+    <button id="new" class="primary">New record</button>
+    <label class="visually-hidden" for="lang">Language</label>
+    <select id="lang" style="width:auto;flex:0 0 auto">
+      <option value="en">EN</option>
+      <option value="hi">हिं</option>
+      <option value="gu">ગુ</option>
+    </select>
+    <button id="theme" title="Toggle light and dark" aria-label="Toggle light and dark">◐</button>
+    <button id="export" title="Export every record as JSON">Export</button>
+    <label class="visually-hidden" for="import">Import</label>
+    <input id="import" type="file" accept="application/json,.json" style="display:none">
+    <button id="import-btn" title="Import a Nidhi JSON export">Import</button>
+  </header>
+
+  <nav id="folders" aria-label="Folders"></nav>
+
+  <main id="list" aria-live="polite"></main>
+
+  <section id="editor" hidden aria-label="Record editor">
+    <div class="row">
+      <label class="visually-hidden" for="e-title">Title</label>
+      <input id="e-title" type="text" placeholder="Title" maxlength="200" autocomplete="off">
+    </div>
+    <div class="row two">
+      <div>
+        <label class="visually-hidden" for="e-folder">Folder</label>
+        <select id="e-folder">
+          <option value="inbox">inbox</option>
+          <option value="notes">notes</option>
+          <option value="learning">learning</option>
+          <option value="finance">finance</option>
+          <option value="health">health</option>
+          <option value="relationships">relationships</option>
+        </select>
+      </div>
+      <div>
+        <label class="visually-hidden" for="e-tags">Tags</label>
+        <input id="e-tags" type="text" placeholder="tags, comma separated" autocomplete="off">
+      </div>
+    </div>
+    <div class="row">
+      <label class="visually-hidden" for="e-body">Text</label>
+      <textarea id="e-body" placeholder="Write. Link another record with [[Its title]]."></textarea>
+    </div>
+    <div id="e-links"></div>
+    <div class="actions">
+      <button id="e-save" class="primary">Save</button>
+      <button id="e-cancel">Close</button>
+      <button id="e-seal">Seal</button>
+      <button id="e-del" class="danger" hidden>Delete</button>
+      <span class="spacer"></span>
+      <span class="mut" style="font-size:.75rem;align-self:center">Ctrl/Cmd+S saves · Esc closes</span>
+    </div>
+  </section>
+
+  <footer class="foot" id="foot"></footer>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* kits/web-kit.js */
+/* web-kit — the shared offline-first runtime for drsamonline apps.
+ * One file. No build step. No CDN. Works from file:// and GitHub Pages.
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ *
+ * Exposes window.Loom with: storage, i18n, csv, theme, a11y, pwa, seo, ui, screen.
+ */
+(function (root) {
+  "use strict";
+  var VERSION = "1.1.0";
+  var Loom = { version: VERSION };
+
+  /* ---------- storage (localStorage + a tiny IndexedDB wrapper) ---------- */
+  Loom.storage = (function () {
+    var PREFIX = "loom:";
+    function key(k) { return PREFIX + k; }
+    function idb(dbName, store) {
+      return new Promise(function (res, rej) {
+        var req = indexedDB.open(dbName, 1);
+        req.onupgradeneeded = function () {
+          var db = req.result;
+          if (!db.objectStoreNames.contains(store)) db.createObjectStore(store);
+        };
+        req.onsuccess = function () { res(req.result); };
+        req.onerror = function () { rej(req.error); };
+      });
+    }
+    function tx(dbName, store, mode, fn) {
+      return idb(dbName, store).then(function (db) {
+        return new Promise(function (res, rej) {
+          var t = db.transaction(store, mode);
+          var out = fn(t.objectStore(store));
+          t.oncomplete = function () { res(out && out.result); };
+          t.onerror = function () { rej(t.error); };
+        });
+      });
+    }
+    return {
+      get: function (name, fallback) {
+        try { var v = localStorage.getItem(key(name)); return v == null ? fallback : JSON.parse(v); }
+        catch (e) { return fallback; }
+      },
+      set: function (name, value) {
+        try { localStorage.setItem(key(name), JSON.stringify(value)); return true; }
+        catch (e) { return false; }
+      },
+      remove: function (name) { try { localStorage.removeItem(key(name)); } catch (e) {} },
+      clear: function () {
+        try {
+          Object.keys(localStorage).filter(function (x) { return x.indexOf(PREFIX) === 0; })
+            .forEach(function (x) { localStorage.removeItem(x); });
+        } catch (e) {}
+      },
+      put: function (db, store, k, v) { return tx(db, store, "readwrite", function (s) { return s.put(v, k); }); },
+      getItem: function (db, store, k) { return tx(db, store, "readonly", function (s) { return s.get(k); }); },
+      all: function (db, store) { return tx(db, store, "readonly", function (s) { return s.getAll(); }); },
+
+      /* ---------- namespace (opt-in, default unchanged) ----------
+       * An app that already has keys under its OWN prefix cannot adopt this store
+       * without orphaning what its users have saved: every read would miss. Until
+       * now the prefix was fixed at "loom:", so three repos that vendor this kit
+       * and never call it (kent-repertory-explorer, offline-pdf-toolkit,
+       * remedy-relationship-explorer) had no way across.
+       *
+       * Call it ONCE, before the first read, and the store uses that prefix:
+       *
+       *     Loom.storage.namespace("rre").get("cases")   // reads "rre:cases"
+       *
+       * The default is untouched: an app that never calls this sees exactly the
+       * keys it saw before, which is why this is safe to ship to every consumer.
+       * Pass "" or null to go back to "loom:". The name is stripped to
+       * [A-Za-z0-9_.-] so a namespace cannot smuggle in a separator of its own.
+       */
+      namespace: function (name) {
+        if (name == null || name === "") { PREFIX = "loom:"; return this; }
+        var s = String(name).replace(/[^A-Za-z0-9_.-]/g, "");
+        PREFIX = s ? s + ":" : "loom:";
+        return this;
+      },
+      /* what prefix the store is writing under right now - so a migration script
+         can prove which key a value lives at instead of assuming */
+      prefix: function () { return PREFIX; }
+    };
+  })();
+
+  /* ---------- i18n (English / Hindi / Gujarati) ---------- */
+  Loom.i18n = (function () {
+    var dict = {
+      en: { app_ready: "Ready. Your data stays on this device.", save: "Save", cancel: "Cancel",
+            search: "Search", export: "Export", import: "Import", settings: "Settings", language: "Language" },
+      hi: { app_ready: "तैयार। आपका डेटा इस डिवाइस पर ही रहता है।", save: "सहेजें", cancel: "रद्द करें",
+            search: "खोजें", export: "निर्यात", import: "आयात", settings: "सेटिंग्स", language: "भाषा" },
+      gu: { app_ready: "તૈયાર. તમારો ડેટા આ ઉપકરણ પર જ રહે છે.", save: "સાચવો", cancel: "રદ કરો",
+            search: "શોધો", export: "નિકાસ", import: "આયાત", settings: "સેટિંગ્સ", language: "ભાષા" }
+    };
+    var lang = Loom.storage.get("lang", "en");
+    return {
+      get lang() { return lang; },
+      langs: function () { return Object.keys(dict); },
+      setLang: function (l) { if (dict[l]) { lang = l; Loom.storage.set("lang", l); try { document.documentElement.lang = l; } catch (e) {} } },
+      t: function (key, fallback) { return (dict[lang] && dict[lang][key]) || (dict.en && dict.en[key]) || fallback || key; },
+      extend: function (l, obj) { dict[l] = Object.assign(dict[l] || {}, obj); }
+    };
+  })();
+
+  /* ---------- csv ---------- */
+  Loom.csv = (function () {
+    // CSV injection guard: a leading = + - @ (or TAB/CR) is a FORMULA to Excel and
+    // Sheets. Prefix it with an apostrophe - but leave a NUMBER alone, so "-5"
+    // does not become "'-5". (The apps had this guard before the kit did.)
+    function csvSafe(v) { v = v == null ? "" : String(v); return (/^[=+\-@\t\r]/.test(v) && !/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(v)) ? "'" + v : v; }
+    function esc(v) { v = csvSafe(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    function parseLine(line) {
+      var out = [], cur = "", q = false;
+      for (var i = 0; i < line.length; i++) {
+        var ch = line[i];
+        if (q) {
+          if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else { q = false; } }
+          else { cur += ch; }
+        } else {
+          if (ch === '"') q = true;
+          else if (ch === ",") { out.push(cur); cur = ""; }
+          else cur += ch;
+        }
+      }
+      out.push(cur);
+      return out;
+    }
+    /* The whole text at once: a quoted field may contain commas, doubled quotes
+       and newlines, so a row is only ended by a newline outside quotes. */
+    function parseRows(text) {
+      var rows = [], row = [], cur = "", q = false, i, ch;
+      for (i = 0; i < text.length; i++) {
+        ch = text[i];
+        if (q) {
+          if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else { q = false; } }
+          else { cur += ch; }
+        } else if (ch === '"') { q = true; }
+        else if (ch === ",") { row.push(cur); cur = ""; }
+        else if (ch === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
+        else { cur += ch; }
+      }
+      if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+      return rows;
+    }
+    return {
+      csvSafe: csvSafe,
+      toCSV: function (rows) {
+        if (!rows || !rows.length) return "";
+        var cols = Object.keys(rows[0]);
+        return cols.map(esc).join(",") + "\n" +
+          rows.map(function (r) { return cols.map(function (c) { return esc(r[c]); }).join(","); }).join("\n");
+      },
+      fromCSV: function (text) {
+        // Split on newlines only where the newline is NOT inside a quoted field.
+        // The old version split the whole text first, so a note with a line break
+        // - which toCSV writes correctly, quoted - came back as two rows with the
+        // rest of the fields lost.
+        var rows = parseRows(String(text).replace(/\r\n?/g, "\n"));
+        if (!rows.length) return [];
+        var cols = rows[0];
+        return rows.slice(1).filter(function (r) { return !(r.length === 1 && r[0] === ""); })
+          .map(function (v) {
+            var o = {};
+            cols.forEach(function (c, i) { o[c] = v[i]; });
+            return o;
+          });
+      },
+      download: function (filename, text) {
+        var blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      }
+    };
+  })();
+
+  /* ---------- theme ---------- */
+  Loom.theme = (function () {
+    var dark = { "--bg": "#0f1115", "--card": "#171a21", "--ink": "#e7e9ee", "--mut": "#9aa3b2", "--line": "#252a34", "--acc": "#22c55e" };
+    var light = { "--bg": "#ffffff", "--card": "#f6f7f9", "--ink": "#12151b", "--mut": "#5b6472", "--line": "#e3e6ea", "--acc": "#15803d" };
+    function applyTokens(t) {
+      Object.keys(t).forEach(function (k) { document.documentElement.style.setProperty(k, t[k]); });
+    }
+    return {
+      tokens: dark,
+      apply: function (mode) {
+        mode = mode || Loom.storage.get("theme", "system");
+        var isDark = mode === "dark" ||
+          (mode === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        applyTokens(isDark ? dark : light);
+        document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+      },
+      set: function (mode) { Loom.storage.set("theme", mode); this.apply(mode); },
+      toggle: function () { this.set(Loom.storage.get("theme", "system") === "dark" ? "light" : "dark"); }
+    };
+  })();
+
+  /* ---------- a11y ---------- */
+  Loom.a11y = (function () {
+    return {
+      trapFocus: function (el) {
+        var sel = 'a[href],button:not([disabled]),textarea,input,select,[tabindex]:not([tabindex="-1"])';
+        function h(e) {
+          if (e.key !== "Tab") return;
+          var f = el.querySelectorAll(sel); if (!f.length) return;
+          var first = f[0], last = f[f.length - 1];
+          if (e.shiftKey && document.activeElement === first) { last.focus(); e.preventDefault(); }
+          else if (!e.shiftKey && document.activeElement === last) { first.focus(); e.preventDefault(); }
+        }
+        el.addEventListener("keydown", h);
+        return function () { el.removeEventListener("keydown", h); };
+      },
+      announce: function (msg) {
+        var r = document.getElementById("loom-live");
+        if (!r) {
+          r = document.createElement("div"); r.id = "loom-live";
+          r.setAttribute("aria-live", "polite");
+          r.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)";
+          document.body.appendChild(r);
+        }
+        r.textContent = msg;
+      }
+    };
+  })();
+
+  /* ---------- pwa ---------- */
+  Loom.pwa = (function () {
+    return {
+      register: function (swPath) {
+        if ("serviceWorker" in navigator && location.protocol !== "file:") {
+          navigator.serviceWorker.register(swPath || "./sw.js").catch(function () {});
+        }
+      },
+      themeColor: function (color) {
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (!m) { m = document.createElement("meta"); m.name = "theme-color"; document.head.appendChild(m); }
+        m.content = color;
+      }
+    };
+  })();
+
+  /* ---------- seo ---------- */
+  Loom.seo = (function () {
+    function meta(name, content, attr) {
+      attr = attr || "name";
+      var m = document.querySelector("meta[" + attr + '="' + name + '"]');
+      if (!m) { m = document.createElement("meta"); m.setAttribute(attr, name); document.head.appendChild(m); }
+      m.content = content;
+    }
+    return {
+      title: function (t) { document.title = t; meta("og:title", t, "property"); },
+      description: function (d) { meta("description", d); meta("og:description", d, "property"); },
+      jsonld: function (obj) {
+        var s = document.createElement("script"); s.type = "application/ld+json";
+        s.textContent = JSON.stringify(obj); document.head.appendChild(s);
+      }
+    };
+  })();
+
+  /* ---------- ui (tiny DOM helper) ---------- */
+  Loom.ui = (function () {
+    return {
+      el: function (tag, props, children) {
+        var e = document.createElement(tag);
+        if (props) {
+          for (var k in props) {
+            if (k === "class") e.className = props[k];
+            else if (k === "html") e.innerHTML = props[k];
+            else if (k === "text") e.textContent = props[k];
+            else if (k.indexOf("on") === 0 && typeof props[k] === "function") e.addEventListener(k.slice(2).toLowerCase(), props[k]);
+            else e.setAttribute(k, props[k]);
+          }
+        }
+        (children || []).forEach(function (c) {
+          e.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+        });
+        return e;
+      }
+    };
+  })();
+
+  /* ---------- screen (canvas sizing, tab visibility, wake lock, fullscreen) ----------
+     The five things every canvas app gets wrong once, and a phone game gets wrong
+     every release. Each function takes an optional `{ win }` so it can be tested
+     in Node; in a page it uses the real window.
+
+     1. THE BACKING STORE IS CSS SIZE x A CAPPED DPR. A 3x phone is nine times the
+        pixels for one and a half times the sharpness, and the frame rate is what
+        pays. Uncapped is a game that runs at 30 fps on exactly the phones that
+        have the best screens.
+     2. ASSIGNING canvas.width CLEARS THE CANVAS — even when the value is the same.
+        So `fit` writes the size only when it changed and reports `changed: true`,
+        because the caller has to redraw whatever it prerendered. The bug it
+        prevents: rotate the phone, the prerendered floor plan is blank, and the
+        game looks broken on every resize.
+     3. devicePixelRatio CHANGES WHILE THE PAGE IS OPEN — dragging the window to a
+        second monitor, or zooming. A ratio read once at boot is wrong the moment
+        the user does either, and `observe` watches the media query, not just
+        `resize`.
+     4. A HIDDEN TAB IS NOT A RUNNING GAME. `visible(cb)` says so, so the loop can
+        pause instead of burning battery and drifting.
+     5. THE WAKE LOCK IS RELEASED BY THE BROWSER WHEN THE TAB HIDES, silently. The
+        lock must be re-acquired on the way back, or the phone dims mid-run. And
+        where the API does not exist (older Safari, every desktop browser without
+        it) it reports `false` instead of throwing. */
+  Loom.screen = (function () {
+    function winOf(o) {
+      if (o && o.win) return o.win;
+      if (typeof window !== "undefined") return window;
+      return root || {};
+    }
+
+    function ratio(cap) {
+      var w = winOf();
+      var dpr = (w && w.devicePixelRatio) || 1;
+      var max = cap == null ? 2 : cap;
+      if (!(dpr > 0)) dpr = 1;
+      /* never below 1: a zoomed-out page still draws one pixel per pixel */
+      return Math.max(1, Math.min(dpr, max));
+    }
+
+    /* Size the backing store to the CSS box. Returns what it did, and whether the
+       caller must redraw. */
+    function fit(canvas, opts) {
+      var o = opts || {};
+      var w = winOf(o);
+      var dpr = o.dpr > 0 ? o.dpr : ratio(o.cap);
+      var cssW = o.width > 0 ? o.width : (canvas.clientWidth || canvas.width || 0);
+      var cssH = o.height > 0 ? o.height : (canvas.clientHeight || canvas.height || 0);
+      if (!(cssW > 0) || !(cssH > 0)) return { w: canvas.width | 0, h: canvas.height | 0, dpr: dpr, changed: false };
+      var bw = Math.round(cssW * dpr);
+      var bh = Math.round(cssH * dpr);
+      var changed = false;
+      if (canvas.width !== bw) { canvas.width = bw; changed = true; }
+      if (canvas.height !== bh) { canvas.height = bh; changed = true; }
+      if (canvas.style) {
+        canvas.style.width = cssW + "px";
+        canvas.style.height = cssH + "px";
+      }
+      if (o.scale !== false && canvas.getContext) {
+        var ctx = canvas.getContext("2d");
+        /* draw in CSS pixels; the backing store is the only thing that is bigger */
+        if (ctx && ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      return { w: bw, h: bh, dpr: dpr, changed: changed, cssW: cssW, cssH: cssH };
+    }
+
+    /* Keep a canvas fitted through resizes AND through a devicePixelRatio change.
+       Returns a function that stops watching. */
+    function observe(canvas, cb, opts) {
+      var o = opts || {};
+      var w = winOf(o);
+      var last = ratio(o.cap);
+      function run() {
+        var r = fit(canvas, o);
+        if (cb) cb(r);
+      }
+      function onResize() {
+        last = ratio(o.cap);
+        run();
+      }
+      if (w && w.addEventListener) {
+        w.addEventListener("resize", onResize);
+        w.addEventListener("orientationchange", onResize);
+      }
+      if (w && w.matchMedia) {
+        /* the dpr query fires on zoom and on a monitor change; `resize` does not */
+        var mq = w.matchMedia("(resolution: " + last + "dppx)");
+        if (mq && mq.addEventListener) mq.addEventListener("change", onResize);
+      }
+      run();
+      return function stop() {
+        if (w && w.removeEventListener) {
+          w.removeEventListener("resize", onResize);
+          w.removeEventListener("orientationchange", onResize);
+        }
+      };
+    }
+
+    /* cb(isVisible), called once immediately. Returns an unsubscribe. */
+    function visible(cb, opts) {
+      var o = opts || {};
+      var w = winOf(o);
+      var doc = o.doc || (w && w.document) || (typeof document !== "undefined" ? document : null);
+      function hidden() {
+        if (doc && typeof doc.hidden === "boolean") return doc.hidden;
+        if (doc && typeof doc.visibilityState === "string") return doc.visibilityState === "hidden";
+        return false;
+      }
+      function fire() { if (cb) cb(!hidden()); }
+      if (doc && doc.addEventListener) doc.addEventListener("visibilitychange", fire);
+      fire();
+      return function () { if (doc && doc.removeEventListener) doc.removeEventListener("visibilitychange", fire); };
+    }
+
+    var lock = null;
+    var wantLock = false;
+
+    /* Ask for a screen wake lock and keep it: re-acquired whenever the tab comes
+       back, because the browser drops it on hide. Resolves to whether one is held. */
+    function wake(opts) {
+      var o = opts || {};
+      var w = winOf(o);
+      var nav = o.navigator || (w && w.navigator) || (typeof navigator !== "undefined" ? navigator : null);
+      wantLock = true;
+      if (!nav || !nav.wakeLock || typeof nav.wakeLock.request !== "function") {
+        return Promise.resolve(false);
+      }
+      return nav.wakeLock.request("screen").then(function (sentinel) {
+        lock = sentinel || null;
+        if (lock && lock.addEventListener) {
+          lock.addEventListener("release", function () { if (lock === sentinel) lock = null; });
+        }
+        return true;
+      }).catch(function () { return false; });
+    }
+
+    function sleep() {
+      wantLock = false;
+      var l = lock;
+      lock = null;
+      if (l && l.release) { try { l.release(); } catch (e) {} }
+      return true;
+    }
+
+    /* Re-acquire after a hide: call it from the visible callback, or use `keepAwake`. */
+    function keepAwake(opts) {
+      var off = visible(function (isVisible) {
+        if (!wantLock) return;
+        if (isVisible) wake(opts);
+      }, opts);
+      wake(opts);
+      return function () { off(); sleep(); };
+    }
+
+    function fullscreen(el, opts) {
+      var o = opts || {};
+      var w = winOf(o);
+      var doc = o.doc || (w && w.document) || (typeof document !== "undefined" ? document : null);
+      var target = el || (doc && doc.documentElement);
+      if (!target || !target.requestFullscreen) return Promise.resolve(false);
+      return target.requestFullscreen().then(function () { return true; }).catch(function () { return false; });
+    }
+
+    function exitFullscreen(opts) {
+      var o = opts || {};
+      var w = winOf(o);
+      var doc = o.doc || (w && w.document) || (typeof document !== "undefined" ? document : null);
+      if (!doc || !doc.exitFullscreen) return Promise.resolve(false);
+      return doc.exitFullscreen().then(function () { return true; }).catch(function () { return false; });
+    }
+
+    return {
+      ratio: ratio,
+      fit: fit,
+      observe: observe,
+      visible: visible,
+      wake: wake,
+      sleep: sleep,
+      keepAwake: keepAwake,
+      fullscreen: fullscreen,
+      exitFullscreen: exitFullscreen
+    };
+  })();
+
+  root.Loom = Loom;
+})(typeof window !== "undefined" ? window : this);
+
+</script>
+<script>
+/* kits/search-kit.js */
+/* search-kit — small, dependency-free ranked search. Zero dependencies.
+ *
+ * The shared search behind the repertory apps, materia medica readers and notes:
+ * build an index once, then query it with prefix and fuzzy matching.
+ *
+ *   const idx = Search.index(rubrics, { keys: ["name", "remedies"] });
+ *   idx.query("head bursting", { limit: 10, fuzzy: true });
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.Search = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+  var S = { version: "0.2.0" };
+
+  function norm(s) { return String(s == null ? "" : s).toLowerCase(); }
+  function tokenise(s) {
+    return norm(s).replace(/[^a-z0-9\u0900-\u097F\u0A80-\u0AFF]+/g, " ").split(" ").filter(Boolean);
+  }
+
+  /* Levenshtein distance, capped at max (cheap early exit). */
+  function lev(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    var prev = [], i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      var cur = [i];
+      for (j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  function fieldText(item, keys) {
+    if (typeof item === "string") return item;
+    if (!keys || !keys.length) return Object.keys(item).map(function (k) { return item[k]; }).join(" ");
+    return keys.map(function (k) {
+      var v = item[k];
+      return Array.isArray(v) ? v.join(" ") : (v == null ? "" : String(v));
+    }).join(" ");
+  }
+
+  S.index = function (items, opts) {
+    opts = opts || {};
+    items = items || [];
+    var keys = opts.keys || null;
+    var postings = {};                 // token -> {doc: count}
+    var tokens = [];                   // per doc
+    items.forEach(function (item, di) {
+      var tk = tokenise(fieldText(item, keys));
+      tokens[di] = tk;
+      var seen = {};
+      tk.forEach(function (t) {
+        if (seen[t]) { postings[t][di] += 1; return; }
+        seen[t] = 1;
+        (postings[t] = postings[t] || {})[di] = 1;
+      });
+    });
+    var vocab = Object.keys(postings);
+
+    // tf-idf weighting (adopted from ml-kit): a term that appears in few documents
+    // is worth more, and a hit in a long document is worth less. So a rare, exact
+    // term outranks a common one, which is what makes ranked search feel right.
+    function idf(term) {
+      var df = postings[term] ? Object.keys(postings[term]).length : 0;
+      return Math.log((1 + items.length) / (1 + df)) + 1;
+    }
+
+    function candidates(term) {
+      var docs = {}, any = false;
+      if (postings[term]) {
+        any = true;
+        Object.keys(postings[term]).forEach(function (d) { docs[d] = (docs[d] || 0) + postings[term][d]; });
+      }
+      vocab.forEach(function (t) {
+        if (t !== term && t.indexOf(term) === 0) {
+          any = true;
+          Object.keys(postings[t]).forEach(function (d) { docs[d] = (docs[d] || 0) + postings[t][d] * 0.6; });
+        }
+      });
+      return any ? { term: term, docs: docs, weight: 1 } : null;
+    }
+    function fuzzyCandidates(term) {
+      if (term.length < 4) return null;
+      var docs = {}, any = false;
+      vocab.forEach(function (t) {
+        if (Math.abs(t.length - term.length) <= 1 && lev(t, term, 1) <= 1) {
+          any = true;
+          Object.keys(postings[t]).forEach(function (d) { docs[d] = (docs[d] || 0) + postings[t][d]; });
+        }
+      });
+      return any ? { term: term, docs: docs, weight: 0.4 } : null;
+    }
+
+    function query(q, qopts) {
+      qopts = qopts || {};
+      var terms = tokenise(q);
+      if (!terms.length) return [];
+      var scores = {};
+      terms.forEach(function (term) {
+        var c = candidates(term) || (qopts.fuzzy ? fuzzyCandidates(term) : null);
+        if (!c) return;
+        var w = c.weight * idf(term);            // tf-idf: term rarity x match quality
+        Object.keys(c.docs).forEach(function (d) {
+          var dl = (tokens[d] && tokens[d].length) || 1;
+          scores[d] = (scores[d] || 0) + (c.docs[d] / dl) * w;   // normalised tf x idf
+        });
+      });
+      var out = Object.keys(scores).map(function (d) { return { item: items[d], index: +d, score: scores[d] }; });
+      out.sort(function (a, b) { return (b.score - a.score) || (a.index - b.index); });
+      return qopts.limit ? out.slice(0, qopts.limit) : out;
+    }
+
+    return { query: query, size: items.length, vocabulary: vocab.length };
+  };
+
+  
+/* ---------------------------------------------------------------------------
+ * Frecency, a command palette, and exclusions.
+ *
+ * The idea behind zoxide: score = FREQUENCY x RECENCY, with a decay so stale hits
+ * sink, so "what I use most, most recently" floats to the top. It is an ADDITIONAL
+ * ordering - nothing that worked before stops working.
+ *
+ * The three parts are deliberately separated:
+ *   frecency(events)            a pure scorer
+ *   paletteFilter(items, q)     a pure filter - fuzzy match, frecency-ordered
+ *   palette(opts)               a small overlay that uses the filter
+ *
+ * The first two are pure so they can be TESTED. An overlay cannot be tested without
+ * a DOM, and a feature whose logic lives inside its overlay is a feature nobody
+ * checks. That is the whole reason for the split.
+ *
+ * EXCLUSIONS: ranked search must honour a user-defined ignore list - the lesson
+ * ripgrep, fd and the_silver_searcher all share. An ignore entry may be a string
+ * (substring), a RegExp, or a predicate function.
+ * ------------------------------------------------------------------------- */
+
+var DAY_MS = 86400000;
+
+// Half-life in days: after this long, a visit counts half as much. 30 makes a
+// habit beat a one-off - ten visits a month ago (10 x 0.5 = 5) outrank one visit
+// today (1 x 1 = 1). A much shorter half-life would do the opposite, which is the
+// decay test's whole point.
+var FRECENCY_HALF_LIFE_DAYS = 30;
+
+// The ignore list matches the KEY and the LABEL. A user writing /repert/i means
+// "don't show me repertory things", and what they see is the label - checking only
+// the key would silently fail on the exact rule they wrote. Found by a test that
+// asserted the right thing while the code did not.
+function _ignored(names, ignore) {
+  if (!ignore) return false;
+  var list = Array.isArray(ignore) ? ignore : [ignore];
+  var cands = Array.isArray(names) ? names : [names];
+  for (var j = 0; j < cands.length; j++) {
+    var name = cands[j];
+    if (name === undefined || name === null) continue;
+    for (var i = 0; i < list.length; i++) {
+      var rule = list[i];
+      if (rule == null) continue;
+      if (typeof rule === "function") { if (rule(name)) return true; continue; }
+      if (rule instanceof RegExp) { if (rule.test(String(name))) return true; continue; }
+      if (String(name).indexOf(String(rule)) !== -1) return true;
+    }
+  }
+  return false;
+}
+
+/* events: [{ key, at }] where `at` is a timestamp in ms, or { key, count, at } for
+ * an aggregated history. Returns an array of { key, score, visits, last }, sorted
+ * by score descending. */
+function frecency(events, opts) {
+  opts = opts || {};
+  var now = opts.now === undefined ? Date.now() : opts.now;
+  var half = opts.halfLifeDays === undefined ? FRECENCY_HALF_LIFE_DAYS : opts.halfLifeDays;
+  var ignore = opts.ignore;
+  var by = {};
+
+  (events || []).forEach(function (e) {
+    if (!e) return;
+    var key = e.key === undefined ? e.name : e.key;
+    if (key === undefined || key === null) return;
+    key = String(key);
+    if (_ignored(key, ignore)) return;
+    var at = typeof e.at === "number" ? e.at : Date.parse(e.at);
+    if (!isFinite(at)) at = now;
+    var count = e.count === undefined ? 1 : Math.max(0, e.count);
+    if (!by[key]) by[key] = { key: key, score: 0, visits: 0, last: at };
+    var ageDays = Math.max(0, (now - at) / DAY_MS);
+    // the decay: each visit is worth half as much every `half` days
+    var weight = half <= 0 ? 1 : Math.pow(0.5, ageDays / half);
+    by[key].score += count * weight;
+    by[key].visits += count;
+    if (at > by[key].last) by[key].last = at;
+  });
+
+  var out = Object.keys(by).map(function (k) { return by[k]; });
+  out.forEach(function (r) { r.score = Math.round(r.score * 1000) / 1000; });
+  out.sort(function (a, b) {
+    if (b.score !== a.score) return b.score - a.score;
+    if (b.last !== a.last) return b.last - a.last;      // a tie breaks on recency
+    return a.key < b.key ? -1 : (a.key > b.key ? 1 : 0); // then deterministically
+  });
+  return out;
+}
+
+/* A subsequence match: every character of the query appears in order. Returns
+ * { hit, score } where a tighter, earlier match scores higher. */
+function _fuzzyMatch(text, q) {
+  if (!q) return { hit: true, score: 0 };
+  var t = String(text).toLowerCase(), s = String(q).toLowerCase();
+  var ti = 0, score = 0, last = -1, streak = 0;
+  for (var i = 0; i < s.length; i++) {
+    var c = s[i];
+    var found = t.indexOf(c, ti);
+    if (found === -1) return { hit: false, score: 0 };
+    if (found === last + 1) { streak++; score += 6 + streak; } else { streak = 0; score += 2; }
+    score -= Math.min(found - ti, 20) * 0.1;      // earlier is better
+    last = found; ti = found + 1;
+  }
+  score -= Math.min(t.length, 40) * 0.05;          // a shorter candidate wins a tie
+  return { hit: true, score: score };
+}
+
+/* The palette's brain, without a palette: filter and order a list.
+ * items: [{ key, label, hint }] or plain strings.
+ * history: the same `events` frecency takes. */
+function paletteFilter(items, q, opts) {
+  opts = opts || {};
+  var ignore = opts.ignore;
+  var history = opts.history || [];
+  var scored = frecency(history, { now: opts.now, halfLifeDays: opts.halfLifeDays, ignore: ignore });
+  var bonus = {};
+  scored.forEach(function (r) { bonus[r.key] = r.score; });
+
+  var out = [];
+  (items || []).forEach(function (it) {
+    var key = typeof it === "string" ? it : (it.key === undefined ? it.label : it.key);
+    if (key === undefined || key === null) return;
+    key = String(key);
+    var label = typeof it === "string" ? it : (it.label === undefined ? key : it.label);
+    var hint = typeof it === "string" ? "" : (it.hint || "");
+    // BOTH, so a rule written against either one works
+    if (_ignored([key, label], ignore)) return;
+    var m = _fuzzyMatch(label, q);
+    if (!m.hit) return;
+    out.push({
+      key: key, label: label, hint: hint,
+      match: m.score,
+      frecency: bonus[key] || 0,
+      score: m.score + (bonus[key] || 0),
+    });
+  });
+  // With no query the frecency is the whole ordering; with a query the match leads
+  // and frecency breaks the ties. Both matter, and they matter in that order.
+  out.sort(function (a, b) {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.key < b.key ? -1 : (a.key > b.key ? 1 : 0);
+  });
+  return out;
+}
+
+/* The overlay. Small on purpose: it is a list, a box and a key handler, not a
+ * framework. Untested here - there is no DOM in node - which is exactly why the
+ * two functions above exist separately. */
+function palette(opts) {
+  opts = opts || {};
+  var doc = opts.document || (typeof document !== "undefined" ? document : null);
+  if (!doc) return { open: function () {}, close: function () {}, destroy: function () {} };
+  var items = opts.items || [];
+  var history = opts.history || [];
+  var ignore = opts.ignore;
+  var onPick = opts.onPick || function () {};
+
+  var wrap = doc.createElement("div");
+  wrap.setAttribute("role", "dialog");
+  wrap.setAttribute("aria-label", opts.label || "Command palette");
+  wrap.style.cssText = "position:fixed;inset:0;display:none;z-index:9999;background:rgba(0,0,0,.35)";
+  var box = doc.createElement("div");
+  box.style.cssText = "max-width:520px;margin:12vh auto 0;background:var(--surface,#fff);"
+    + "border:1px solid var(--line,#ddd);border-radius:var(--radius,10px);overflow:hidden";
+  var input = doc.createElement("input");
+  input.type = "search";
+  input.placeholder = opts.placeholder || "Search…";
+  input.setAttribute("aria-label", input.placeholder);
+  input.style.cssText = "width:100%;padding:12px;border:0;outline:0;font:inherit";
+  var list = doc.createElement("ul");
+  list.style.cssText = "margin:0;padding:4px 0;list-style:none;max-height:46vh;overflow:auto";
+  box.appendChild(input); box.appendChild(list); wrap.appendChild(box);
+  doc.body.appendChild(wrap);
+
+  var shown = [], active = 0;
+  function render() {
+    list.innerHTML = "";
+    shown = paletteFilter(items, input.value, { history: history, ignore: ignore, now: opts.now });
+    if (opts.limit) shown = shown.slice(0, opts.limit);
+    if (!shown.length) {
+      var li = doc.createElement("li");
+      li.textContent = "No match";
+      li.style.cssText = "padding:10px 14px;color:var(--faint,#888)";
+      list.appendChild(li);
+      return;
+    }
+    shown.forEach(function (r, i) {
+      var li = doc.createElement("li");
+      li.textContent = r.label + (r.hint ? "  " + r.hint : "");
+      li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", i === active ? "true" : "false");
+      li.style.cssText = "padding:9px 14px;cursor:pointer"
+        + (i === active ? ";background:var(--bg1,#f4ede1)" : "");
+      li.onclick = function () { pick(r); };
+      list.appendChild(li);
+    });
+  }
+  function pick(r) { close(); onPick(r); }
+  function open() { wrap.style.display = "block"; input.value = ""; active = 0; render(); input.focus(); }
+  function close() { wrap.style.display = "none"; }
+  function onKey(e) {
+    if (e.key === "Escape") { close(); }
+    else if (e.key === "ArrowDown") { active = Math.min(active + 1, shown.length - 1); render(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { active = Math.max(active - 1, 0); render(); e.preventDefault(); }
+    else if (e.key === "Enter" && shown[active]) { pick(shown[active]); e.preventDefault(); }
+  }
+  input.addEventListener("input", function () { active = 0; render(); });
+  // One handler, on the input. It used to be on the input AND on the wrapper, and
+  // a keydown on the input bubbles to the wrapper — so every arrow press moved the
+  // selection two rows and every Escape ran twice. The wrapper keeps a listener of
+  // its own for the one case the input cannot see: Escape while the focus is on
+  // the list rather than in the box.
+  input.addEventListener("keydown", onKey);
+  wrap.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+  wrap.addEventListener("click", function (e) { if (e.target === wrap) close(); });
+  // Ctrl-K / Cmd-K opens it. The handler is returned so the caller can remove it.
+  var hotkey = function (e) {
+    if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) { e.preventDefault(); open(); }
+  };
+  doc.addEventListener("keydown", hotkey);
+
+  return {
+    open: open, close: close,
+    destroy: function () {
+      doc.removeEventListener("keydown", hotkey);
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+    },
+    filter: function (q) { return paletteFilter(items, q, { history: history, ignore: ignore, now: opts.now }); },
+  };
+}
+
+/* ------------------------------------------------------------------------- */
+
+
+  // ---- frecency, the command palette, and exclusions ----------------------
+  // ADDITIONS. Nothing above changed, and the default ordering is untouched:
+  // frecency is an extra ordering you ask for, not one imposed on you.
+  S.frecency = frecency;
+  S.paletteFilter = paletteFilter;
+  S.palette = palette;
+  S.fuzzyMatch = _fuzzyMatch;
+  S.FRECENCY_HALF_LIFE_DAYS = FRECENCY_HALF_LIFE_DAYS;
+
+  return S;
+});
+
+</script>
+<script>
+/* kits/crypto-kit.js */
+/* crypto-kit — the shared crypto core for drsamonline apps.
+ *
+ * One file, no dependencies. Wraps the Web Crypto API so apps never hand-roll
+ * cryptography:
+ *
+ *   - AES-256-GCM encryption (authenticated: tampering is detected);
+ *   - passphrase keys via PBKDF2-SHA256;
+ *   - a portable "sealed" envelope (salt + iv + ciphertext) as bytes or base64;
+ *   - a one-time-view helper (seal with a random key, delete it after first open);
+ *   - byte/text/base64 helpers.
+ *
+ * Requires a secure context (https or localhost) for Web Crypto. GitHub Pages is
+ * https, so deployed apps are fine.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root) {
+  "use strict";
+  var CK = { version: "0.1.0" };
+  var subtle = (root.crypto && root.crypto.subtle) || null;
+  var DEFAULT_ITER = 250000;
+
+  function assertSecure() {
+    if (!subtle) throw new Error("crypto-kit needs a secure context (https or localhost) for Web Crypto");
+  }
+  CK.available = function () { return !!subtle; };
+
+  /* ---------- bytes ---------- */
+  var enc = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+  var dec = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
+  CK.bytes = {
+    fromText: function (s) { return enc ? enc.encode(s) : Uint8Array.from(unescape(encodeURIComponent(s)), function (c) { return c.charCodeAt(0); }); },
+    toText: function (b) { return dec ? dec.decode(b) : decodeURIComponent(escape(String.fromCharCode.apply(null, b))); },
+    toBase64: function (b) {
+      var s = "", i;
+      for (i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+      return (typeof btoa !== "undefined") ? btoa(s) : Buffer.from(b).toString("base64");
+    },
+    fromBase64: function (s) {
+      if (typeof atob !== "undefined") { var bin = atob(s), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+      return new Uint8Array(Buffer.from(s, "base64"));
+    }
+  };
+
+  CK.randomBytes = function (n) {
+    var a = new Uint8Array(n);
+    if (root.crypto && root.crypto.getRandomValues) root.crypto.getRandomValues(a);
+    else for (var i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256);
+    return a;
+  };
+
+  /* ---------- keys ---------- */
+  CK.deriveKey = function (passphrase, salt, iterations) {
+    assertSecure();
+    var iters = iterations || DEFAULT_ITER;
+    return subtle.importKey("raw", CK.bytes.fromText(passphrase), "PBKDF2", false, ["deriveKey"])
+      .then(function (base) {
+        return subtle.deriveKey(
+          { name: "PBKDF2", salt: salt, iterations: iters, hash: "SHA-256" },
+          base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+      });
+  };
+  CK.newKey = function () {
+    assertSecure();
+    return subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+  };
+  CK.exportKey = function (key) {
+    assertSecure();
+    return subtle.exportKey("raw", key).then(function (raw) { return new Uint8Array(raw); });
+  };
+  CK.importKey = function (raw) {
+    assertSecure();
+    return subtle.importKey("raw", raw, "AES-GCM", true, ["encrypt", "decrypt"]);
+  };
+
+  /* ---------- encrypt / decrypt ---------- */
+  CK.encrypt = function (key, plaintext, opts) {
+    assertSecure();
+    opts = opts || {};
+    var iv = opts.iv || CK.randomBytes(12);
+    var alg = { name: "AES-GCM", iv: iv };
+    if (opts.aad) alg.additionalData = opts.aad;
+    return subtle.encrypt(alg, key, plaintext).then(function (ct) {
+      return { iv: iv, ct: new Uint8Array(ct) };
+    });
+  };
+  CK.decrypt = function (key, box, opts) {
+    assertSecure();
+    opts = opts || {};
+    var alg = { name: "AES-GCM", iv: box.iv };
+    if (opts.aad) alg.additionalData = opts.aad;
+    return subtle.decrypt(alg, key, box.ct).then(function (pt) { return new Uint8Array(pt); });
+  };
+
+  /* ---------- sealed envelope: ver(1) iter(4) salt(16) iv(12) ct(...) ---------- */
+  var SALT = 16, IV = 12, HEAD = 1 + 4 + SALT + IV;
+  CK.seal = function (plaintext, passphrase, opts) {
+    assertSecure();
+    opts = opts || {};
+    var iters = opts.iterations || DEFAULT_ITER;
+    var salt = CK.randomBytes(SALT), iv = CK.randomBytes(IV);
+    return CK.deriveKey(passphrase, salt, iters).then(function (key) {
+      return CK.encrypt(key, plaintext, { iv: iv, aad: opts.aad });
+    }).then(function (box) {
+      var out = new Uint8Array(HEAD + box.ct.length);
+      var dv = new DataView(out.buffer);
+      out[0] = 1; dv.setUint32(1, iters); out.set(salt, 5); out.set(iv, 5 + SALT); out.set(box.ct, HEAD);
+      return out;
+    });
+  };
+  CK.open = function (envelope, passphrase, opts) {
+    assertSecure();
+    opts = opts || {};
+    if (envelope[0] !== 1) throw new Error("unknown envelope version");
+    var dv = new DataView(envelope.buffer, envelope.byteOffset, envelope.byteLength);
+    var iters = dv.getUint32(1);
+    var salt = envelope.slice(5, 5 + SALT);
+    var iv = envelope.slice(5 + SALT, HEAD);
+    var ct = envelope.slice(HEAD);
+    return CK.deriveKey(passphrase, salt, iters).then(function (key) {
+      return CK.decrypt(key, { iv: iv, ct: ct }, opts);
+    });
+  };
+
+  CK.sealString = function (text, passphrase, opts) {
+    return CK.seal(CK.bytes.fromText(text), passphrase, opts).then(function (env) { return CK.bytes.toBase64(env); });
+  };
+  CK.openString = function (b64, passphrase, opts) {
+    return CK.open(CK.bytes.fromBase64(b64), passphrase, opts).then(function (pt) { return CK.bytes.toText(pt); });
+  };
+
+  root.CryptoKit = CK;
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+</script>
+<script>
+/* src/nidhi.js */
+/* nidhi — the record model.
+ *
+ * Pure, DOM-free, dependency-free. Everything here is testable in Node with no
+ * browser and no storage: the app owns persistence, this file owns the rules.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.Nidhi = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+  var FOLDERS = ["inbox", "notes", "learning", "finance", "health", "relationships"];
+  var MAX_TITLE = 200;
+  var MAX_BODY = 200000;
+
+  function nowISO(clock) {
+    return (clock ? clock() : new Date()).toISOString();
+  }
+
+  function rid(opts) {
+    opts = opts || {};
+    var r = opts.rand || Math.random;
+    var t = opts.now || Date.now();
+    return "r-" + Number(t).toString(36) + "-" + Math.floor(r() * 1679616).toString(36);
+  }
+
+  function cleanTags(tags) {
+    if (typeof tags === "string") tags = tags.split(/[,\s]+/);
+    if (!Array.isArray(tags)) return [];
+    var out = [];
+    tags.forEach(function (t) {
+      var v = String(t == null ? "" : t).trim().replace(/^#+/, "").toLowerCase();
+      if (v && v.length <= 40 && out.indexOf(v) === -1) out.push(v);
+    });
+    return out.slice(0, 32);
+  }
+
+  /* ---------- create / update ---------- */
+
+  function newRecord(input, opts) {
+    input = input || {};
+    opts = opts || {};
+    var folder = FOLDERS.indexOf(input.folder) === -1 ? "inbox" : input.folder;
+    var title = String(input.title == null ? "" : input.title).trim().slice(0, MAX_TITLE);
+    return {
+      id: input.id || opts.id || rid(opts),
+      title: title,
+      body: String(input.body == null ? "" : input.body).slice(0, MAX_BODY),
+      folder: folder,
+      tags: cleanTags(input.tags),
+      created: input.created || nowISO(opts.clock),
+      updated: input.updated || nowISO(opts.clock),
+      sealed: false,
+      cipher: null
+    };
+  }
+
+  function touch(rec, patch, clock) {
+    var out = {};
+    Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
+    Object.keys(patch || {}).forEach(function (k) {
+      if (k === "id" || k === "created") return;
+      out[k] = patch[k];
+    });
+    if (patch && patch.title != null) out.title = String(patch.title).trim().slice(0, MAX_TITLE);
+    if (patch && patch.body != null) out.body = String(patch.body).slice(0, MAX_BODY);
+    if (patch && patch.tags != null) out.tags = cleanTags(patch.tags);
+    if (patch && patch.folder != null) out.folder = FOLDERS.indexOf(patch.folder) === -1 ? out.folder : patch.folder;
+    out.updated = nowISO(clock);
+    return out;
+  }
+
+  function validate(rec) {
+    var errors = [];
+    if (!rec || typeof rec !== "object") return { ok: false, errors: ["not a record"] };
+    if (!rec.id || typeof rec.id !== "string") errors.push("missing id");
+    if (!rec.title || !String(rec.title).trim()) errors.push("title is required");
+    if (String(rec.title || "").length > MAX_TITLE) errors.push("title is too long");
+    if (FOLDERS.indexOf(rec.folder) === -1) errors.push("unknown folder: " + rec.folder);
+    if (!Array.isArray(rec.tags)) errors.push("tags must be an array");
+    if (rec.sealed) {
+      if (!rec.cipher) errors.push("a sealed record needs a cipher");
+      if (rec.body) errors.push("a sealed record must not hold plaintext");
+    }
+    return { ok: errors.length === 0, errors: errors };
+  }
+
+  /* ---------- links ---------- */
+
+  function parseLinks(body) {
+    var out = [];
+    var s = String(body == null ? "" : body);
+    var re = /\[\[([^\[\]\n]{1,200})\]\]/g;
+    var m;
+    while ((m = re.exec(s)) !== null) {
+      var t = m[1].trim();
+      if (t && out.indexOf(t) === -1) out.push(t);
+    }
+    return out;
+  }
+
+  /* title (lowercased) -> [record ids that link to it] */
+  function backlinks(records) {
+    var byTitle = {}, out = {};
+    records = alive(records);
+    (records || []).forEach(function (r) {
+      byTitle[String(r.title || "").trim().toLowerCase()] = r.id;
+    });
+    (records || []).forEach(function (r) {
+      parseLinks(r.body).forEach(function (t) {
+        var target = byTitle[t.toLowerCase()];
+        if (!target || target === r.id) return;
+        (out[target] = out[target] || []).indexOf(r.id) === -1 && out[target].push(r.id);
+      });
+    });
+    return out;
+  }
+
+  /* ---------- search (fallback; the app prefers search-kit) ---------- */
+
+  function filter(records, q) {
+    records = alive(records);
+    var terms = String(q == null ? "" : q).toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return records.slice();
+    var scored = [];
+    (records || []).forEach(function (r) {
+      var title = String(r.title || "").toLowerCase();
+      var body = String(r.sealed ? "" : r.body || "").toLowerCase();
+      var tags = (r.tags || []).join(" ").toLowerCase();
+      var score = 0, hits = 0;
+      terms.forEach(function (t) {
+        var s = 0;
+        if (title.indexOf(t) !== -1) s += 6;
+        if (tags.indexOf(t) !== -1) s += 3;
+        if (body.indexOf(t) !== -1) s += 1;
+        if (s) { score += s; hits += 1; }
+      });
+      if (hits === terms.length) scored.push({ r: r, score: score });
+    });
+    scored.sort(function (a, b) {
+      return b.score - a.score || String(b.r.updated).localeCompare(String(a.r.updated));
+    });
+    return scored.map(function (x) { return x.r; });
+  }
+
+  /* ---------- export / import ---------- */
+
+  function exportJSON(records, opts) {
+    opts = opts || {};
+    var clean = (records || []).map(function (r) {
+      var c = {};
+      Object.keys(r).forEach(function (k) {
+        if (r.sealed && k === "body") return;      /* never export sealed plaintext */
+        c[k] = r[k];
+      });
+      return c;
+    });
+    return JSON.stringify({
+      format: "nidhi/records",
+      version: 1,
+      exported: nowISO(opts.clock),
+      count: clean.length,
+      records: clean
+    }, null, 2);
+  }
+
+  /* Import never deletes and never silently overwrites. A record with the same
+     id and a newer `updated` replaces; an older one is kept as a separate copy
+     so nothing is lost. */
+  function importJSON(text, existing) {
+    var parsed;
+    try { parsed = JSON.parse(text); }
+    catch (e) { return { ok: false, error: "not valid JSON", added: [], replaced: [], kept: [] }; }
+    var incoming = Array.isArray(parsed) ? parsed : (parsed && parsed.records);
+    if (!Array.isArray(incoming)) return { ok: false, error: "no records array", added: [], replaced: [], kept: [] };
+
+    var byId = {};
+    (existing || []).forEach(function (r) { byId[r.id] = r; });
+    var added = [], replaced = [], kept = [];
+
+    incoming.forEach(function (raw) {
+      var rec = newRecord(raw, { id: raw && raw.id });
+      if (raw && raw.created) rec.created = raw.created;
+      if (raw && raw.updated) rec.updated = raw.updated;
+      if (raw && raw.sealed && raw.cipher) { rec.sealed = true; rec.cipher = raw.cipher; rec.body = ""; }
+      var v = validate(rec);
+      if (!v.ok) { kept.push({ id: rec.id, reason: v.errors.join("; ") }); return; }
+      var have = byId[rec.id];
+      if (!have) { added.push(rec); byId[rec.id] = rec; return; }
+      if (String(rec.updated) > String(have.updated)) { replaced.push(rec); byId[rec.id] = rec; }
+      else {
+        rec.id = rid({ now: Date.parse(rec.updated) || Date.now() });
+        rec.title = rec.title + " (imported copy)";
+        added.push(rec);
+        byId[rec.id] = rec;
+      }
+    });
+
+    return { ok: true, added: added, replaced: replaced, kept: kept };
+  }
+
+  /* ---------- conflict-aware merge ----------
+     Field-level, newest wins, tags unioned. Returns the merged record and the
+     list of fields that actually differed, so the app can show what changed
+     rather than pretending nothing happened. */
+  function merge(local, remote) {
+    var conflicts = [];
+    if (!local) return { record: remote, conflicts: ["remote only"] };
+    if (!remote) return { record: local, conflicts: [] };
+    if (local.id !== remote.id) return { record: local, conflicts: ["different records"] };
+    var newer = String(remote.updated) > String(local.updated) ? remote : local;
+    var older = newer === remote ? local : remote;
+    var out = {};
+    Object.keys(older).forEach(function (k) { out[k] = older[k]; });
+    Object.keys(newer).forEach(function (k) { out[k] = newer[k]; });
+    ["title", "body", "folder"].forEach(function (k) {
+      if (local[k] !== remote[k]) conflicts.push(k);
+    });
+    out.tags = cleanTags((local.tags || []).concat(remote.tags || []));
+    out.created = local.created < remote.created ? local.created : remote.created;
+    out.updated = String(local.updated) > String(remote.updated) ? local.updated : remote.updated;
+    out.sealed = !!(newer.sealed || older.sealed);
+    if (out.sealed) out.body = newer.sealed ? newer.body : "";
+    return { record: out, conflicts: conflicts };
+  }
+
+  /* ---------- deletion is a tombstone ----------
+     A deleted record is kept with a flag, because sync needs to know a record
+     was removed rather than never having existed. Every read path filters it. */
+  function remove(rec, clock) {
+    var out = {};
+    Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
+    out.deleted = true;
+    out.deletedAt = nowISO(clock);
+    out.body = "";
+    out.cipher = null;
+    out.sealed = false;
+    out.tags = [];
+    return out;
+  }
+
+  function alive(records) {
+    return (records || []).filter(function (r) { return !r.deleted; });
+  }
+
+  /* ---------- stats ---------- */
+
+  function stats(records) {
+    records = alive(records);
+    var byFolder = {};
+    FOLDERS.forEach(function (f) { byFolder[f] = 0; });
+    var tagged = 0, sealed = 0, linked = 0, orphan = 0;
+    var titles = {};
+    records.forEach(function (r) { titles[String(r.title || "").toLowerCase()] = true; });
+    records.forEach(function (r) {
+      byFolder[r.folder] = (byFolder[r.folder] || 0) + 1;
+      if ((r.tags || []).length) tagged++;
+      if (r.sealed) sealed++;
+      var links = parseLinks(r.body);
+      if (links.length) linked++;
+      var dead = links.filter(function (t) { return !titles[t.toLowerCase()]; });
+      if (!links.length || dead.length) orphan++;
+    });
+    return { count: records.length, byFolder: byFolder, tagged: tagged, sealed: sealed, linked: linked, orphan: orphan };
+  }
+
+  return {
+    VERSION: VERSION,
+    FOLDERS: FOLDERS,
+    MAX_TITLE: MAX_TITLE,
+    newRecord: newRecord,
+    touch: touch,
+    validate: validate,
+    parseLinks: parseLinks,
+    backlinks: backlinks,
+    filter: filter,
+    exportJSON: exportJSON,
+    importJSON: importJSON,
+    merge: merge,
+    remove: remove,
+    alive: alive,
+    stats: stats,
+    cleanTags: cleanTags,
+    rid: rid
+  };
+});
+
+</script>
+<script>
+/* src/app.js */
+/* nidhi — the app shell.
+ *
+ * Everything below the surface is a fleet kit: web-kit for storage, theme and
+ * language; search-kit for ranked search; crypto-kit for sealing. This file is
+ * only the wiring and the views.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function () {
+  "use strict";
+
+  var BUILD = "0.1.0";
+  var BUILT = "2026-11-28T06:15:00Z";
+  var DB = "nidhi-db", STORE = "records";
+  var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
+
+  var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit;
+
+  /* web-kit's theme module writes its own token names over design.css's warm
+     palette, so persistence only: data-theme is what design.css reads. */
+  function applyTheme(mode) {
+    var dark = mode === "dark" || (mode === "system" && window.matchMedia &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  }
+
+  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en" };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function say(msg, kind) {
+    var el = $("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.className = "toast show " + (kind || "");
+    clearTimeout(say._t);
+    say._t = setTimeout(function () { el.className = "toast"; }, 4200);
+  }
+
+  /* ---------- i18n ---------- */
+  function initLang() {
+    if (!Loom || !Loom.i18n) return;
+    Loom.i18n.extend("en", { nidhi_records: "records", nidhi_new: "New record", nidhi_empty: "Nothing here yet.",
+      nidhi_empty_hint: "Press New record to write the first one.", nidhi_saved: "Saved.",
+      nidhi_deleted: "Deleted.", nidhi_search_hint: "Search titles, text and tags",
+      nidhi_offline: "Ready. Everything stays on this device." });
+    Loom.i18n.extend("hi", { nidhi_records: "रिकॉर्ड", nidhi_new: "नया रिकॉर्ड", nidhi_empty: "अभी कुछ नहीं है।",
+      nidhi_empty_hint: "पहला रिकॉर्ड लिखने के लिए नया रिकॉर्ड दबाएँ।", nidhi_saved: "सहेजा गया।",
+      nidhi_deleted: "हटाया गया।", nidhi_search_hint: "शीर्षक, पाठ और टैग खोजें",
+      nidhi_offline: "तैयार। सब कुछ इसी डिवाइस पर रहता है।" });
+    Loom.i18n.extend("gu", { nidhi_records: "રેકોર્ડ", nidhi_new: "નવો રેકોર્ડ", nidhi_empty: "હજી કંઈ નથી.",
+      nidhi_empty_hint: "પહેલો રેકોર્ડ લખવા નવો રેકોર્ડ દબાવો.", nidhi_saved: "સાચવ્યું.",
+      nidhi_deleted: "કાઢી નાખ્યું.", nidhi_search_hint: "શીર્ષક, લખાણ અને ટૅગ શોધો",
+      nidhi_offline: "તૈયાર. બધું આ જ ઉપકરણ પર રહે છે." });
+    state.lang = Loom.storage.get("lang", "en");
+    Loom.i18n.setLang(state.lang);
+  }
+  function t(k, f) { return (Loom && Loom.i18n) ? Loom.i18n.t(k, f) : (f || k); }
+
+  /* ---------- persistence ---------- */
+  function loadAll() {
+    return Loom.storage.all(DB, STORE).then(function (rows) {
+      state.records = (rows || []).filter(function (r) { return r && r.id; });
+      rebuildIndex();
+    }).catch(function (e) {
+      state.records = Loom.storage.get("records-cache", []) || [];
+      rebuildIndex();
+      say("Could not open the local database; running from the last saved copy. " + e.message, "bad");
+    });
+  }
+
+  function put(rec) {
+    var at = -1;
+    for (var i = 0; i < state.records.length; i++) if (state.records[i].id === rec.id) { at = i; break; }
+    if (at === -1) state.records.push(rec); else state.records[at] = rec;
+    rebuildIndex();
+    Loom.storage.set("records-cache", N.alive(state.records).slice(0, 200));
+    return Loom.storage.put(DB, STORE, rec.id, rec).catch(function (e) {
+      say("Saved on this device only \u2014 the database refused the write: " + e.message, "bad");
+    });
+  }
+
+  function rebuildIndex() {
+    var live = N.alive(state.records);
+    try {
+      state.index = (Search && Search.index) ? Search.index(live, { keys: ["title", "body", "tags"] }) : null;
+    } catch (e) { state.index = null; }
+  }
+
+  /* ---------- rendering ---------- */
+  function visible() {
+    var live = N.alive(state.records);
+    if (state.folder !== "all") live = live.filter(function (r) { return r.folder === state.folder; });
+    if (!state.query.trim()) {
+      return live.slice().sort(function (a, b) { return String(b.updated).localeCompare(String(a.updated)); });
+    }
+    if (state.index) {
+      try {
+        return state.index.query(state.query, { fuzzy: true }).map(function (h) { return h.item; });
+      } catch (e) { /* fall through to the model's own filter */ }
+    }
+    return N.filter(live, state.query);
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function snippet(rec) {
+    if (rec.sealed) return "\u25a0 sealed \u2014 passphrase required";
+    var body = String(rec.body || "").replace(/[#>*_`]/g, " ").replace(/\s+/g, " ").trim();
+    return body.slice(0, 160) || "no text yet";
+  }
+
+  function renderNav() {
+    var s = N.stats(state.records);
+    var total = s.count;
+    var html = '<button class="chip' + (state.folder === "all" ? " on" : "") + '" data-folder="all">all <b>' + total + "</b></button>";
+    N.FOLDERS.forEach(function (f) {
+      html += '<button class="chip' + (state.folder === f ? " on" : "") + '" data-folder="' + f + '">' + f +
+        " <b>" + (s.byFolder[f] || 0) + "</b></button>";
+    });
+    $("folders").innerHTML = html;
+  }
+
+  function renderList() {
+    var rows = visible();
+    var host = $("list");
+    if (!rows.length) {
+      host.innerHTML = '<div class="empty"><h2>' + esc(t("nidhi_empty", "Nothing here yet.")) + "</h2><p>" +
+        esc(state.query ? "No record matches \u201c" + state.query + "\u201d." : t("nidhi_empty_hint", "Press New record to write the first one.")) + "</p></div>";
+      return;
+    }
+    host.innerHTML = rows.map(function (r) {
+      return '<article class="card" data-id="' + esc(r.id) + '" tabindex="0" role="button">' +
+        '<h3>' + esc(r.title || "Untitled") + (r.sealed ? ' <span class="tag seal">sealed</span>' : "") + "</h3>" +
+        "<p>" + esc(snippet(r)) + "</p>" +
+        '<div class="meta"><span class="tag">' + esc(r.folder) + "</span>" +
+        (r.tags || []).slice(0, 4).map(function (g) { return '<span class="tag">#' + esc(g) + "</span>"; }).join("") +
+        '<span class="when">' + esc(String(r.updated).slice(0, 10)) + "</span></div></article>";
+    }).join("");
+  }
+
+  function renderFooter() {
+    var s = N.stats(state.records);
+    $("foot").innerHTML = "<span>" + s.count + " " + esc(t("nidhi_records", "records")) +
+      " \u00b7 " + s.tagged + " tagged \u00b7 " + s.orphan + " with no working links" +
+      (s.sealed ? " \u00b7 " + s.sealed + " sealed" : "") + '</span><span class="stamp">' + esc(STAMP) + "</span>";
+  }
+
+  function render() { renderNav(); renderList(); renderFooter(); }
+
+  /* ---------- editor ---------- */
+  function openEditor(rec) {
+    state.editing = rec || N.newRecord({ folder: state.folder === "all" ? "inbox" : state.folder });
+    $("e-title").value = state.editing.title || "";
+    $("e-body").value = state.editing.body || "";
+    $("e-folder").value = state.editing.folder;
+    $("e-tags").value = (state.editing.tags || []).join(", ");
+    $("e-title").disabled = !!state.editing.sealed;
+    $("e-body").disabled = !!state.editing.sealed;
+    $("e-seal").textContent = state.editing.sealed ? "Unseal" : "Seal";
+    $("e-del").hidden = !state.records.some(function (r) { return r.id === state.editing.id; });
+    $("editor").hidden = false;
+    $("list").hidden = true;
+    $("e-title").focus();
+    drawBacklinks();
+  }
+
+  function closeEditor() {
+    state.editing = null;
+    $("editor").hidden = true;
+    $("list").hidden = false;
+  }
+
+  function drawBacklinks() {
+    var rec = state.editing;
+    if (!rec) return;
+    var host = $("e-links");
+    if (rec.sealed) { host.innerHTML = '<span class="mut">Sealed \u2014 links are inside the cipher.</span>'; return; }
+    var links = N.parseLinks(rec.body);
+    var bl = N.backlinks(state.records)[rec.id] || [];
+    var titles = {};
+    N.alive(state.records).forEach(function (r) { titles[r.title.toLowerCase()] = r; });
+    var out = "";
+    if (links.length) {
+      out += "<b>Links out</b> " + links.map(function (l) {
+        var target = titles[l.toLowerCase()];
+        return target ? '<span class="tag">' + esc(l) + "</span>" : '<span class="tag dead">' + esc(l) + " \u2014 missing</span>";
+      }).join(" ");
+    }
+    if (bl.length) {
+      var names = bl.map(function (id) {
+        var r = state.records.filter(function (x) { return x.id === id; })[0];
+        return '<span class="tag">' + esc(r ? r.title : id) + "</span>";
+      });
+      out += (out ? "<br>" : "") + "<b>Linked from</b> " + names.join(" ");
+    }
+    host.innerHTML = out || '<span class="mut">Type [[Another record]] to link.</span>';
+  }
+
+  function saveEditor() {
+    var rec = state.editing;
+    if (!rec) return;
+    if (rec.sealed) { closeEditor(); render(); return; }
+    var next = N.touch(rec, {
+      title: $("e-title").value,
+      body: $("e-body").value,
+      folder: $("e-folder").value,
+      tags: $("e-tags").value
+    });
+    var v = N.validate(next);
+    if (!v.ok) { say("Cannot save: " + v.errors.join("; "), "bad"); return; }
+    put(next).then(function () { say(t("nidhi_saved", "Saved."), "good"); closeEditor(); render(); });
+  }
+
+  function deleteEditor() {
+    var rec = state.editing;
+    if (!rec) return;
+    if (!confirm("Delete \u201c" + (rec.title || "Untitled") + "\u201d? The record is kept as a tombstone so sync can carry the deletion.")) return;
+    put(N.remove(rec)).then(function () { say(t("nidhi_deleted", "Deleted."), "good"); closeEditor(); render(); });
+  }
+
+  /* ---------- sealing ---------- */
+  function toggleSeal() {
+    var rec = state.editing;
+    if (!rec) return;
+    if (!CK || !CK.available()) {
+      say("Sealing needs a secure context: open the app over https or from localhost. From a plain file:// path the browser withholds Web Crypto.", "bad");
+      return;
+    }
+    var pass = prompt(rec.sealed ? "Passphrase to unseal:" : "Passphrase to seal this record with:");
+    if (!pass) return;
+    if (rec.sealed) {
+      CK.openString(rec.cipher, pass).then(function (text) {
+        var open = N.touch(rec, { body: text });
+        open.sealed = false; open.cipher = null;
+        return put(open).then(function () { say("Unsealed. Seal it again when you are done.", "good"); openEditor(open); render(); });
+      }).catch(function () { say("That passphrase does not open this record.", "bad"); });
+      return;
+    }
+    var body = $("e-body").value;
+    if (!body.trim()) { say("There is nothing to seal yet.", "bad"); return; }
+    CK.sealString(body, pass).then(function (b64) {
+      var sealed = N.touch(rec, { title: $("e-title").value, body: "" });
+      sealed.sealed = true; sealed.cipher = b64;
+      sealed.tags = N.cleanTags($("e-tags").value);
+      sealed.folder = $("e-folder").value;
+      return put(sealed).then(function () { say("Sealed. The plaintext is gone from this device.", "good"); openEditor(sealed); render(); });
+    }).catch(function (e) { say("Sealing failed: " + e.message, "bad"); });
+  }
+
+  /* ---------- export / import ---------- */
+  function download(name, text) {
+    try {
+      var blob = new Blob([text], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      say("Exported " + name, "good");
+    } catch (e) { say("Export failed: " + e.message, "bad"); }
+  }
+
+  function doImport(file) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var res;
+      try { res = N.importJSON(String(fr.result), state.records); }
+      catch (e) { say("Could not read that file: " + e.message, "bad"); return; }
+      if (!res.ok) { say("Import refused: " + res.error, "bad"); return; }
+      var all = res.added.concat(res.replaced);
+      Promise.all(all.map(put)).then(function () {
+        render();
+        say("Imported: " + res.added.length + " added, " + res.replaced.length + " replaced, " +
+          res.kept.length + " skipped.", res.kept.length ? "" : "good");
+      });
+    };
+    fr.onerror = function () { say("Could not open that file.", "bad"); };
+    fr.readAsText(file);
+  }
+
+  /* ---------- events ---------- */
+  function wire() {
+    $("q").addEventListener("input", function (e) { state.query = e.target.value; renderList(); });
+    $("new").addEventListener("click", function () { openEditor(null); });
+    $("folders").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-folder]");
+      if (!b) return;
+      state.folder = b.getAttribute("data-folder");
+      render();
+    });
+    $("list").addEventListener("click", function (e) {
+      var card = e.target.closest("[data-id]");
+      if (!card) return;
+      var rec = state.records.filter(function (r) { return r.id === card.getAttribute("data-id"); })[0];
+      if (rec) openEditor(rec);
+    });
+    $("list").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      var card = e.target.closest("[data-id]");
+      if (!card) return;
+      e.preventDefault();
+      card.click();
+    });
+    $("e-save").addEventListener("click", saveEditor);
+    $("e-cancel").addEventListener("click", function () { closeEditor(); render(); });
+    $("e-del").addEventListener("click", deleteEditor);
+    $("e-seal").addEventListener("click", toggleSeal);
+    $("e-body").addEventListener("input", drawBacklinks);
+    $("theme").addEventListener("click", function () {
+      var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      Loom.storage.set("theme", next);
+      applyTheme(next);
+    });
+    $("lang").addEventListener("change", function (e) {
+      Loom.i18n.setLang(e.target.value);
+      state.lang = e.target.value;
+      render();
+      say(t("nidhi_offline", "Ready."), "good");
+    });
+    $("export").addEventListener("click", function () {
+      download("nidhi-" + new Date().toISOString().slice(0, 10) + ".json", N.exportJSON(state.records));
+    });
+    $("import").addEventListener("change", function (e) {
+      if (e.target.files && e.target.files[0]) doImport(e.target.files[0]);
+      e.target.value = "";
+    });
+    document.addEventListener("keydown", function (e) {
+      var mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); $("q").focus(); $("q").select(); }
+      else if (mod && e.key.toLowerCase() === "s" && state.editing) { e.preventDefault(); saveEditor(); }
+      else if (e.key === "Escape" && state.editing) { closeEditor(); render(); }
+      else if (e.key === "/" && document.activeElement !== $("q") && !state.editing) { e.preventDefault(); $("q").focus(); }
+    });
+  }
+
+  /* ---------- boot ---------- */
+  function boot() {
+    try {
+      Loom.storage.namespace("nidhi");
+      initLang();
+      applyTheme(Loom.storage.get("theme", "system"));
+      $("lang").value = state.lang;
+      $("q").placeholder = t("nidhi_search_hint", "Search titles, text and tags");
+      $("new").textContent = t("nidhi_new", "New record");
+      wire();
+      loadAll().then(function () {
+        render();
+        if (!CK || !CK.available()) {
+          say("Sealing is unavailable here: this page is not a secure context. Everything else works offline.", "");
+        }
+      });
+    } catch (e) {
+      document.body.insertAdjacentHTML("afterbegin",
+        '<div class="fatal">Nidhi could not start: ' + esc(e.message) + "</div>");
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+
+  window.__nidhi = { state: state, build: BUILD, built: BUILT };
+})();
+
+</script>
+<script>
+  /* the Import button opens the hidden file input; kept out of app.js so the
+     button and the input can never drift apart */
+  document.getElementById("import-btn").addEventListener("click", function () {
+    document.getElementById("import").click();
+  });
+</script>
+</body>
+</html>

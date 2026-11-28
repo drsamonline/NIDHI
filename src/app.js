@@ -1,0 +1,367 @@
+/* nidhi — the app shell.
+ *
+ * Everything below the surface is a fleet kit: web-kit for storage, theme and
+ * language; search-kit for ranked search; crypto-kit for sealing. This file is
+ * only the wiring and the views.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function () {
+  "use strict";
+
+  var BUILD = "0.1.0";
+  var BUILT = "2026-11-28T06:15:00Z";
+  var DB = "nidhi-db", STORE = "records";
+  var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
+
+  var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit;
+
+  /* web-kit's theme module writes its own token names over design.css's warm
+     palette, so persistence only: data-theme is what design.css reads. */
+  function applyTheme(mode) {
+    var dark = mode === "dark" || (mode === "system" && window.matchMedia &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  }
+
+  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en" };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function say(msg, kind) {
+    var el = $("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.className = "toast show " + (kind || "");
+    clearTimeout(say._t);
+    say._t = setTimeout(function () { el.className = "toast"; }, 4200);
+  }
+
+  /* ---------- i18n ---------- */
+  function initLang() {
+    if (!Loom || !Loom.i18n) return;
+    Loom.i18n.extend("en", { nidhi_records: "records", nidhi_new: "New record", nidhi_empty: "Nothing here yet.",
+      nidhi_empty_hint: "Press New record to write the first one.", nidhi_saved: "Saved.",
+      nidhi_deleted: "Deleted.", nidhi_search_hint: "Search titles, text and tags",
+      nidhi_offline: "Ready. Everything stays on this device." });
+    Loom.i18n.extend("hi", { nidhi_records: "रिकॉर्ड", nidhi_new: "नया रिकॉर्ड", nidhi_empty: "अभी कुछ नहीं है।",
+      nidhi_empty_hint: "पहला रिकॉर्ड लिखने के लिए नया रिकॉर्ड दबाएँ।", nidhi_saved: "सहेजा गया।",
+      nidhi_deleted: "हटाया गया।", nidhi_search_hint: "शीर्षक, पाठ और टैग खोजें",
+      nidhi_offline: "तैयार। सब कुछ इसी डिवाइस पर रहता है।" });
+    Loom.i18n.extend("gu", { nidhi_records: "રેકોર્ડ", nidhi_new: "નવો રેકોર્ડ", nidhi_empty: "હજી કંઈ નથી.",
+      nidhi_empty_hint: "પહેલો રેકોર્ડ લખવા નવો રેકોર્ડ દબાવો.", nidhi_saved: "સાચવ્યું.",
+      nidhi_deleted: "કાઢી નાખ્યું.", nidhi_search_hint: "શીર્ષક, લખાણ અને ટૅગ શોધો",
+      nidhi_offline: "તૈયાર. બધું આ જ ઉપકરણ પર રહે છે." });
+    state.lang = Loom.storage.get("lang", "en");
+    Loom.i18n.setLang(state.lang);
+  }
+  function t(k, f) { return (Loom && Loom.i18n) ? Loom.i18n.t(k, f) : (f || k); }
+
+  /* ---------- persistence ---------- */
+  function loadAll() {
+    return Loom.storage.all(DB, STORE).then(function (rows) {
+      state.records = (rows || []).filter(function (r) { return r && r.id; });
+      rebuildIndex();
+    }).catch(function (e) {
+      state.records = Loom.storage.get("records-cache", []) || [];
+      rebuildIndex();
+      say("Could not open the local database; running from the last saved copy. " + e.message, "bad");
+    });
+  }
+
+  function put(rec) {
+    var at = -1;
+    for (var i = 0; i < state.records.length; i++) if (state.records[i].id === rec.id) { at = i; break; }
+    if (at === -1) state.records.push(rec); else state.records[at] = rec;
+    rebuildIndex();
+    Loom.storage.set("records-cache", N.alive(state.records).slice(0, 200));
+    return Loom.storage.put(DB, STORE, rec.id, rec).catch(function (e) {
+      say("Saved on this device only \u2014 the database refused the write: " + e.message, "bad");
+    });
+  }
+
+  function rebuildIndex() {
+    var live = N.alive(state.records);
+    try {
+      state.index = (Search && Search.index) ? Search.index(live, { keys: ["title", "body", "tags"] }) : null;
+    } catch (e) { state.index = null; }
+  }
+
+  /* ---------- rendering ---------- */
+  function visible() {
+    var live = N.alive(state.records);
+    if (state.folder !== "all") live = live.filter(function (r) { return r.folder === state.folder; });
+    if (!state.query.trim()) {
+      return live.slice().sort(function (a, b) { return String(b.updated).localeCompare(String(a.updated)); });
+    }
+    if (state.index) {
+      try {
+        return state.index.query(state.query, { fuzzy: true }).map(function (h) { return h.item; });
+      } catch (e) { /* fall through to the model's own filter */ }
+    }
+    return N.filter(live, state.query);
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function snippet(rec) {
+    if (rec.sealed) return "\u25a0 sealed \u2014 passphrase required";
+    var body = String(rec.body || "").replace(/[#>*_`]/g, " ").replace(/\s+/g, " ").trim();
+    return body.slice(0, 160) || "no text yet";
+  }
+
+  function renderNav() {
+    var s = N.stats(state.records);
+    var total = s.count;
+    var html = '<button class="chip' + (state.folder === "all" ? " on" : "") + '" data-folder="all">all <b>' + total + "</b></button>";
+    N.FOLDERS.forEach(function (f) {
+      html += '<button class="chip' + (state.folder === f ? " on" : "") + '" data-folder="' + f + '">' + f +
+        " <b>" + (s.byFolder[f] || 0) + "</b></button>";
+    });
+    $("folders").innerHTML = html;
+  }
+
+  function renderList() {
+    var rows = visible();
+    var host = $("list");
+    if (!rows.length) {
+      host.innerHTML = '<div class="empty"><h2>' + esc(t("nidhi_empty", "Nothing here yet.")) + "</h2><p>" +
+        esc(state.query ? "No record matches \u201c" + state.query + "\u201d." : t("nidhi_empty_hint", "Press New record to write the first one.")) + "</p></div>";
+      return;
+    }
+    host.innerHTML = rows.map(function (r) {
+      return '<article class="card" data-id="' + esc(r.id) + '" tabindex="0" role="button">' +
+        '<h3>' + esc(r.title || "Untitled") + (r.sealed ? ' <span class="tag seal">sealed</span>' : "") + "</h3>" +
+        "<p>" + esc(snippet(r)) + "</p>" +
+        '<div class="meta"><span class="tag">' + esc(r.folder) + "</span>" +
+        (r.tags || []).slice(0, 4).map(function (g) { return '<span class="tag">#' + esc(g) + "</span>"; }).join("") +
+        '<span class="when">' + esc(String(r.updated).slice(0, 10)) + "</span></div></article>";
+    }).join("");
+  }
+
+  function renderFooter() {
+    var s = N.stats(state.records);
+    $("foot").innerHTML = "<span>" + s.count + " " + esc(t("nidhi_records", "records")) +
+      " \u00b7 " + s.tagged + " tagged \u00b7 " + s.orphan + " with no working links" +
+      (s.sealed ? " \u00b7 " + s.sealed + " sealed" : "") + '</span><span class="stamp">' + esc(STAMP) + "</span>";
+  }
+
+  function render() { renderNav(); renderList(); renderFooter(); }
+
+  /* ---------- editor ---------- */
+  function openEditor(rec) {
+    state.editing = rec || N.newRecord({ folder: state.folder === "all" ? "inbox" : state.folder });
+    $("e-title").value = state.editing.title || "";
+    $("e-body").value = state.editing.body || "";
+    $("e-folder").value = state.editing.folder;
+    $("e-tags").value = (state.editing.tags || []).join(", ");
+    $("e-title").disabled = !!state.editing.sealed;
+    $("e-body").disabled = !!state.editing.sealed;
+    $("e-seal").textContent = state.editing.sealed ? "Unseal" : "Seal";
+    $("e-del").hidden = !state.records.some(function (r) { return r.id === state.editing.id; });
+    $("editor").hidden = false;
+    $("list").hidden = true;
+    $("e-title").focus();
+    drawBacklinks();
+  }
+
+  function closeEditor() {
+    state.editing = null;
+    $("editor").hidden = true;
+    $("list").hidden = false;
+  }
+
+  function drawBacklinks() {
+    var rec = state.editing;
+    if (!rec) return;
+    var host = $("e-links");
+    if (rec.sealed) { host.innerHTML = '<span class="mut">Sealed \u2014 links are inside the cipher.</span>'; return; }
+    var links = N.parseLinks(rec.body);
+    var bl = N.backlinks(state.records)[rec.id] || [];
+    var titles = {};
+    N.alive(state.records).forEach(function (r) { titles[r.title.toLowerCase()] = r; });
+    var out = "";
+    if (links.length) {
+      out += "<b>Links out</b> " + links.map(function (l) {
+        var target = titles[l.toLowerCase()];
+        return target ? '<span class="tag">' + esc(l) + "</span>" : '<span class="tag dead">' + esc(l) + " \u2014 missing</span>";
+      }).join(" ");
+    }
+    if (bl.length) {
+      var names = bl.map(function (id) {
+        var r = state.records.filter(function (x) { return x.id === id; })[0];
+        return '<span class="tag">' + esc(r ? r.title : id) + "</span>";
+      });
+      out += (out ? "<br>" : "") + "<b>Linked from</b> " + names.join(" ");
+    }
+    host.innerHTML = out || '<span class="mut">Type [[Another record]] to link.</span>';
+  }
+
+  function saveEditor() {
+    var rec = state.editing;
+    if (!rec) return;
+    if (rec.sealed) { closeEditor(); render(); return; }
+    var next = N.touch(rec, {
+      title: $("e-title").value,
+      body: $("e-body").value,
+      folder: $("e-folder").value,
+      tags: $("e-tags").value
+    });
+    var v = N.validate(next);
+    if (!v.ok) { say("Cannot save: " + v.errors.join("; "), "bad"); return; }
+    put(next).then(function () { say(t("nidhi_saved", "Saved."), "good"); closeEditor(); render(); });
+  }
+
+  function deleteEditor() {
+    var rec = state.editing;
+    if (!rec) return;
+    if (!confirm("Delete \u201c" + (rec.title || "Untitled") + "\u201d? The record is kept as a tombstone so sync can carry the deletion.")) return;
+    put(N.remove(rec)).then(function () { say(t("nidhi_deleted", "Deleted."), "good"); closeEditor(); render(); });
+  }
+
+  /* ---------- sealing ---------- */
+  function toggleSeal() {
+    var rec = state.editing;
+    if (!rec) return;
+    if (!CK || !CK.available()) {
+      say("Sealing needs a secure context: open the app over https or from localhost. From a plain file:// path the browser withholds Web Crypto.", "bad");
+      return;
+    }
+    var pass = prompt(rec.sealed ? "Passphrase to unseal:" : "Passphrase to seal this record with:");
+    if (!pass) return;
+    if (rec.sealed) {
+      CK.openString(rec.cipher, pass).then(function (text) {
+        var open = N.touch(rec, { body: text });
+        open.sealed = false; open.cipher = null;
+        return put(open).then(function () { say("Unsealed. Seal it again when you are done.", "good"); openEditor(open); render(); });
+      }).catch(function () { say("That passphrase does not open this record.", "bad"); });
+      return;
+    }
+    var body = $("e-body").value;
+    if (!body.trim()) { say("There is nothing to seal yet.", "bad"); return; }
+    CK.sealString(body, pass).then(function (b64) {
+      var sealed = N.touch(rec, { title: $("e-title").value, body: "" });
+      sealed.sealed = true; sealed.cipher = b64;
+      sealed.tags = N.cleanTags($("e-tags").value);
+      sealed.folder = $("e-folder").value;
+      return put(sealed).then(function () { say("Sealed. The plaintext is gone from this device.", "good"); openEditor(sealed); render(); });
+    }).catch(function (e) { say("Sealing failed: " + e.message, "bad"); });
+  }
+
+  /* ---------- export / import ---------- */
+  function download(name, text) {
+    try {
+      var blob = new Blob([text], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      say("Exported " + name, "good");
+    } catch (e) { say("Export failed: " + e.message, "bad"); }
+  }
+
+  function doImport(file) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var res;
+      try { res = N.importJSON(String(fr.result), state.records); }
+      catch (e) { say("Could not read that file: " + e.message, "bad"); return; }
+      if (!res.ok) { say("Import refused: " + res.error, "bad"); return; }
+      var all = res.added.concat(res.replaced);
+      Promise.all(all.map(put)).then(function () {
+        render();
+        say("Imported: " + res.added.length + " added, " + res.replaced.length + " replaced, " +
+          res.kept.length + " skipped.", res.kept.length ? "" : "good");
+      });
+    };
+    fr.onerror = function () { say("Could not open that file.", "bad"); };
+    fr.readAsText(file);
+  }
+
+  /* ---------- events ---------- */
+  function wire() {
+    $("q").addEventListener("input", function (e) { state.query = e.target.value; renderList(); });
+    $("new").addEventListener("click", function () { openEditor(null); });
+    $("folders").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-folder]");
+      if (!b) return;
+      state.folder = b.getAttribute("data-folder");
+      render();
+    });
+    $("list").addEventListener("click", function (e) {
+      var card = e.target.closest("[data-id]");
+      if (!card) return;
+      var rec = state.records.filter(function (r) { return r.id === card.getAttribute("data-id"); })[0];
+      if (rec) openEditor(rec);
+    });
+    $("list").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      var card = e.target.closest("[data-id]");
+      if (!card) return;
+      e.preventDefault();
+      card.click();
+    });
+    $("e-save").addEventListener("click", saveEditor);
+    $("e-cancel").addEventListener("click", function () { closeEditor(); render(); });
+    $("e-del").addEventListener("click", deleteEditor);
+    $("e-seal").addEventListener("click", toggleSeal);
+    $("e-body").addEventListener("input", drawBacklinks);
+    $("theme").addEventListener("click", function () {
+      var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      Loom.storage.set("theme", next);
+      applyTheme(next);
+    });
+    $("lang").addEventListener("change", function (e) {
+      Loom.i18n.setLang(e.target.value);
+      state.lang = e.target.value;
+      render();
+      say(t("nidhi_offline", "Ready."), "good");
+    });
+    $("export").addEventListener("click", function () {
+      download("nidhi-" + new Date().toISOString().slice(0, 10) + ".json", N.exportJSON(state.records));
+    });
+    $("import").addEventListener("change", function (e) {
+      if (e.target.files && e.target.files[0]) doImport(e.target.files[0]);
+      e.target.value = "";
+    });
+    document.addEventListener("keydown", function (e) {
+      var mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); $("q").focus(); $("q").select(); }
+      else if (mod && e.key.toLowerCase() === "s" && state.editing) { e.preventDefault(); saveEditor(); }
+      else if (e.key === "Escape" && state.editing) { closeEditor(); render(); }
+      else if (e.key === "/" && document.activeElement !== $("q") && !state.editing) { e.preventDefault(); $("q").focus(); }
+    });
+  }
+
+  /* ---------- boot ---------- */
+  function boot() {
+    try {
+      Loom.storage.namespace("nidhi");
+      initLang();
+      applyTheme(Loom.storage.get("theme", "system"));
+      $("lang").value = state.lang;
+      $("q").placeholder = t("nidhi_search_hint", "Search titles, text and tags");
+      $("new").textContent = t("nidhi_new", "New record");
+      wire();
+      loadAll().then(function () {
+        render();
+        if (!CK || !CK.available()) {
+          say("Sealing is unavailable here: this page is not a secure context. Everything else works offline.", "");
+        }
+      });
+    } catch (e) {
+      document.body.insertAdjacentHTML("afterbegin",
+        '<div class="fatal">Nidhi could not start: ' + esc(e.message) + "</div>");
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+
+  window.__nidhi = { state: state, build: BUILD, built: BUILT };
+})();

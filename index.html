@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIDHI — a private record vault</title>
+<meta name="description" content="A private record vault. Offline, no account, no telemetry. Your records stay on this device.">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="kits/design.css">
+<link rel="stylesheet" href="src/app.css?v=0.1.0">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">NIDHI<small>private record vault</small></div>
+    <div class="spacer"></div>
+    <label class="visually-hidden" for="q">Search</label>
+    <input id="q" type="search" placeholder="Search titles, text and tags" autocomplete="off">
+    <button id="new" class="primary">New record</button>
+    <label class="visually-hidden" for="lang">Language</label>
+    <select id="lang" style="width:auto;flex:0 0 auto">
+      <option value="en">EN</option>
+      <option value="hi">हिं</option>
+      <option value="gu">ગુ</option>
+    </select>
+    <button id="theme" title="Toggle light and dark" aria-label="Toggle light and dark">◐</button>
+    <button id="export" title="Export every record as JSON">Export</button>
+    <label class="visually-hidden" for="import">Import</label>
+    <input id="import" type="file" accept="application/json,.json" style="display:none">
+    <button id="import-btn" title="Import a Nidhi JSON export">Import</button>
+  </header>
+
+  <nav id="folders" aria-label="Folders"></nav>
+
+  <main id="list" aria-live="polite"></main>
+
+  <section id="editor" hidden aria-label="Record editor">
+    <div class="row">
+      <label class="visually-hidden" for="e-title">Title</label>
+      <input id="e-title" type="text" placeholder="Title" maxlength="200" autocomplete="off">
+    </div>
+    <div class="row two">
+      <div>
+        <label class="visually-hidden" for="e-folder">Folder</label>
+        <select id="e-folder">
+          <option value="inbox">inbox</option>
+          <option value="notes">notes</option>
+          <option value="learning">learning</option>
+          <option value="finance">finance</option>
+          <option value="health">health</option>
+          <option value="relationships">relationships</option>
+        </select>
+      </div>
+      <div>
+        <label class="visually-hidden" for="e-tags">Tags</label>
+        <input id="e-tags" type="text" placeholder="tags, comma separated" autocomplete="off">
+      </div>
+    </div>
+    <div class="row">
+      <label class="visually-hidden" for="e-body">Text</label>
+      <textarea id="e-body" placeholder="Write. Link another record with [[Its title]]."></textarea>
+    </div>
+    <div id="e-links"></div>
+    <div class="actions">
+      <button id="e-save" class="primary">Save</button>
+      <button id="e-cancel">Close</button>
+      <button id="e-seal">Seal</button>
+      <button id="e-del" class="danger" hidden>Delete</button>
+      <span class="spacer"></span>
+      <span class="mut" style="font-size:.75rem;align-self:center">Ctrl/Cmd+S saves · Esc closes</span>
+    </div>
+  </section>
+
+  <footer class="foot" id="foot"></footer>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="kits/web-kit.js?v=1.1.0"></script>
+<script src="kits/search-kit.js?v=1.0.0"></script>
+<script src="kits/crypto-kit.js?v=1.0.0"></script>
+<script src="src/nidhi.js?v=0.1.0"></script>
+<script src="src/app.js?v=0.1.0"></script>
+<script>
+  /* the Import button opens the hidden file input; kept out of app.js so the
+     button and the input can never drift apart */
+  document.getElementById("import-btn").addEventListener("click", function () {
+    document.getElementById("import").click();
+  });
+</script>
+</body>
+</html>
