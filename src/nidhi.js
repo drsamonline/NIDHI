@@ -331,6 +331,60 @@
     return (records || []).filter(function (r) { return !r.deleted; });
   }
 
+  /* ---------- attachments ----------
+     A record can carry files. The metadata lives on the record (so it exports,
+     merges and syncs with it); the bytes live beside the vault in IndexedDB,
+     because a 2 MB photograph inside a JSON record would make every export and
+     every sync payload useless. */
+
+  var MAX_FILES = 10;                     /* per record */
+  var MAX_FILE_BYTES = 8 * 1024 * 1024;   /* per file */
+  var MAX_TOTAL_BYTES = 24 * 1024 * 1024; /* per record */
+
+  function fileId(rand) {
+    var r = rand || Math.random;
+    return "f-" + Date.now().toString(36) + "-" + Math.floor(r() * 1e6).toString(36);
+  }
+
+  /* Attach a file to a record. Returns {ok, record, error} — the caller stores
+     the bytes; this only decides whether they may be stored at all. */
+  function attach(rec, file, opts) {
+    opts = opts || {};
+    var list = (rec.files || []).slice();
+    if (list.length >= MAX_FILES) return { ok: false, record: rec, error: "too many files" };
+    var size = Math.round(Number(file && file.size) || 0);
+    if (!size) return { ok: false, record: rec, error: "empty file" };
+    if (size > MAX_FILE_BYTES) return { ok: false, record: rec, error: "file is larger than 8 MB" };
+    var total = list.reduce(function (a, f) { return a + (Number(f.size) || 0); }, 0);
+    if (total + size > MAX_TOTAL_BYTES) return { ok: false, record: rec, error: "this record has no room left" };
+
+    var meta = {
+      id: file.id || fileId(opts.rand),
+      name: String(file.name || "file").slice(0, 120),
+      type: String(file.type || "application/octet-stream").slice(0, 100),
+      size: size,
+      added: opts.clock ? opts.clock().toISOString() : new Date().toISOString()
+    };
+    list.push(meta);
+    return { ok: true, record: touch(rec, { files: list }, opts.clock), error: null, file: meta };
+  }
+
+  function detach(rec, id, clock) {
+    var list = (rec.files || []).filter(function (f) { return f.id !== id; });
+    if (list.length === (rec.files || []).length) return { ok: false, record: rec, error: "no such file" };
+    return { ok: true, record: touch(rec, { files: list }, clock), error: null };
+  }
+
+  /* Which attachment ids a set of records refers to — used by the sweep that
+     clears orphans out of the file store. */
+  function fileIds(records) {
+    var out = {};
+    (records || []).forEach(function (r) {
+      (r.files || []).forEach(function (f) { if (f && f.id) out[f.id] = true; });
+    });
+    return Object.keys(out);
+  }
+
   /* ---------- tags and bulk edits ---------- */
 
   /* Every tag in use, with how many live records carry it. Sorted by count, then
@@ -466,6 +520,12 @@
     alive: alive,
     stats: stats,
     tagCounts: tagCounts,
+    attach: attach,
+    detach: detach,
+    fileIds: fileIds,
+    fileId: fileId,
+    MAX_FILES: MAX_FILES,
+    MAX_FILE_BYTES: MAX_FILE_BYTES,
     renameTag: renameTag,
     highlightParts: highlightParts,
     applyToMany: applyToMany,

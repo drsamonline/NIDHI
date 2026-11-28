@@ -151,7 +151,7 @@
     return new Uint8Array(out);
   }
 
-  /* files: [{path, text}] -> Uint8Array of a valid .zip */
+  /* files: [{path, text}] or [{path, bytes}] -> Uint8Array of a valid .zip */
   function zip(files, opts) {
     opts = opts || {};
     var now = new Date(opts.now == null ? Date.now() : opts.now);
@@ -164,7 +164,7 @@
 
     (files || []).forEach(function (f) {
       var name = utf8(f.path);
-      var data = utf8(f.text || "");
+      var data = f.bytes ? new Uint8Array(f.bytes) : utf8(f.text || "");
       var crc = crc32(data);
 
       var local = new Uint8Array(30 + name.length);
@@ -227,8 +227,17 @@
     return out;
   }
 
+  /* Where an attachment belongs in the bundle: beside its record, in a folder
+     named after it, so a photograph is never orphaned from the note it belongs to. */
+  function attachmentPath(rec, file) {
+    var dir = slug(rec.title, rec.id);
+    var name = String(file.name || file.id || "file").replace(/[^\w.\- ]/g, "_").slice(0, 80);
+    return "attachments/" + dir + "/" + name;
+  }
+
   return {
     VERSION: VERSION,
+    attachmentPath: attachmentPath,
     slug: slug,
     stamp: stamp,
     frontmatter: frontmatter,

@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.16.0";
-  var BUILT = "2026-11-28T15:05:00Z";
+  var BUILD = "0.17.0";
+  var BUILT = "2026-11-28T15:45:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -168,7 +168,7 @@
       "new": "action.new", "export": "action.export", "import-btn": "action.import",
       "e-save": "action.save", "e-cancel": "action.close", "e-suggest-btn": "action.suggest",
       "e-del": "action.delete", "tx-post": "action.post", "sync-connect": "action.connect",
-      "bulk-cancel": "action.cancelSelect"
+      "bulk-cancel": "action.cancelSelect", "e-attach-btn": "file.attach"
     };
     Object.keys(labels).forEach(function (id) {
       var el = $(id);
@@ -1073,6 +1073,7 @@
     $("e-body").hidden = false;
     $("e-preview-btn").textContent = t("editor.preview", "Preview");
     drawEditorState();
+    drawFiles();
     drawLmButton();
     offerDraft(state.editing);
     $("editor").hidden = false;
@@ -1351,6 +1352,168 @@
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
   }
 
+  /* ---------- attachments ----------
+     The bytes go into IndexedDB beside the records; the record keeps only the
+     metadata, so an export and a sync payload stay small. Removing a file removes
+     the row it points at, and a sweep at boot clears rows nothing points to. */
+  /* web-kit's storage helper opens the database at version 1 and creates only
+     the store it is asked for, so a second store in the same database can never
+     appear — the open is a no-op upgrade and the transaction throws
+     NotFoundError. This opens at version 2 and creates "files" on the way up. */
+  var FILE_DB = "nidhi-files", FILE_STORE = "files";
+  var fileDb = null;
+
+  function openFiles() {
+    if (fileDb) return Promise.resolve(fileDb);
+    return new Promise(function (res, rej) {
+      var req = indexedDB.open(FILE_DB, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(FILE_STORE)) db.createObjectStore(FILE_STORE);
+      };
+      req.onsuccess = function () { fileDb = req.result; res(fileDb); };
+      req.onerror = function () { rej(req.error); };
+    });
+  }
+
+  function fileTx(mode, fn) {
+    return openFiles().then(function (db) {
+      return new Promise(function (res, rej) {
+        var t = db.transaction(FILE_STORE, mode);
+        var out = fn(t.objectStore(FILE_STORE));
+        t.oncomplete = function () { res(out && out.result); };
+        t.onerror = function () { rej(t.error); };
+        t.onabort = function () { rej(t.error); };
+      });
+    });
+  }
+
+  function putFile(id, blob) {
+    return fileTx("readwrite", function (s) { return s.put(blob, id); });
+  }
+  function getFile(id) {
+    return fileTx("readonly", function (s) { return s.get(id); });
+  }
+  function deleteFile(id) {
+    return fileTx("readwrite", function (s) { return s.delete(id); });
+  }
+  function allFileKeys() {
+    return fileTx("readonly", function (s) { return s.getAllKeys(); });
+  }
+
+  function addFiles(fileList) {
+    var rec = state.editing;
+    if (!rec) return Promise.resolve(0);
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+    var current = rec, added = [], refused = null;
+
+    files.forEach(function (f) {
+      var res = N.attach(current, f);
+      if (!res.ok) { refused = res.error; return; }
+      current = res.record;
+      added.push({ meta: res.file, blob: f });
+    });
+
+    if (!added.length) {
+      say(refused === "too many files" ? tf("file.tooMany", { n: N.MAX_FILES })
+        : refused === "file is larger than 8 MB" ? t("file.tooBig", "That file is larger than 8 MB.")
+        : tf("file.failed", { error: refused || "" }), "bad");
+      return Promise.resolve(0);
+    }
+    state.editing = current;
+    return Promise.all(added.map(function (a) {
+      return a.blob.arrayBuffer().then(function (buf) { return putFile(a.meta.id, buf); });
+    }))
+      .then(function () {
+        drawFiles();
+        say(added.length === 1 ? tf("file.attached", { name: added[0].meta.name })
+                               : tf("file.attached", { name: added.length + " files" }), "good");
+        return added.length;
+      })
+      .catch(function (e) {
+        say(tf("file.failed", { error: e.message }), "bad");
+        return 0;
+      });
+  }
+
+  function removeFile(id) {
+    var rec = state.editing;
+    if (!rec) return;
+    var res = N.detach(rec, id);
+    if (!res.ok) return;
+    var name = ((rec.files || []).filter(function (f) { return f.id === id; })[0] || {}).name || "";
+    state.editing = res.record;
+    deleteFile(id).catch(function () {});
+    drawFiles();
+    say(tf("file.detached", { name: name }), "good");
+  }
+
+  function openFile(id) {
+    getFile(id).then(function (buf) {
+      if (!buf) { say(tf("file.failed", { error: "not found" }), "bad"); return; }
+      var meta = ((state.editing.files || []).filter(function (f) { return f.id === id; })[0] || {});
+      var blob = new Blob([buf], { type: meta.type || "application/octet-stream" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.target = "_blank"; a.rel = "noopener";
+      if (meta.name) a.download = meta.name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 20000);
+    });
+  }
+
+  function humanSize(bytes) {
+    var b = Number(bytes) || 0;
+    if (b < 1024) return b + " B";
+    if (b < 1024 * 1024) return Math.round(b / 1024) + " KB";
+    return (b / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  function drawFiles() {
+    var host = $("e-files");
+    if (!host) return;
+    var rec = state.editing;
+    if (!rec) { host.innerHTML = ""; return; }
+    var files = rec.files || [];
+    var sealedNote = rec.sealed ? '<p class="mut" style="font-size:.74rem;margin:6px 0 0">' +
+      esc(t("file.sealed", "")) + "</p>" : "";
+    if (!files.length) {
+      host.innerHTML = '<p class="mut" style="font-size:.76rem;margin:0">' +
+        esc(t("file.none", "No files attached.")) + "</p>" + sealedNote;
+      return;
+    }
+    host.innerHTML = '<div class="filelist">' + files.map(function (f) {
+      var thumb = f.type && f.type.indexOf("image/") === 0
+        ? '<img data-thumb="' + esc(f.id) + '" alt="">' : "";
+      return '<div class="fileitem">' + thumb +
+        '<span class="fname" title="' + esc(f.name) + '">' + esc(f.name) + "</span>" +
+        '<span class="fsize">' + esc(humanSize(f.size)) + "</span>" +
+        '<button data-file="open" data-id="' + esc(f.id) + '">' + esc(t("file.open", "Open")) + "</button>" +
+        '<button class="x" data-file="remove" data-id="' + esc(f.id) + '">' + esc(t("file.remove", "Remove")) + "</button>" +
+        "</div>";
+    }).join("") + "</div>" + sealedNote;
+
+    /* thumbnails last, and only for images, so a big file does not block the form */
+    files.filter(function (f) { return f.type && f.type.indexOf("image/") === 0; }).forEach(function (f) {
+      getFile(f.id).then(function (buf) {
+        if (!buf) return;
+        var img = host.querySelector('[data-thumb="' + f.id + '"]');
+        if (img) img.src = URL.createObjectURL(new Blob([buf], { type: f.type }));
+      }).catch(function () {});
+    });
+  }
+
+  /* Rows in the file store that no record points at — a record deleted while the
+     tab was closed leaves them behind. */
+  function sweepFiles() {
+    var live = N.fileIds(state.records);
+    return allFileKeys().then(function (keys) {
+      var orphans = (keys || []).filter(function (k) { return live.indexOf(k) === -1; });
+      return Promise.all(orphans.map(deleteFile)).then(function () { return orphans.length; });
+    }).catch(function () { return 0; });
+  }
+
   /* ---------- the model (optional) ----------
      Off unless someone turns it on, and the draft button does not exist until
      they do. Every provider states what leaves the device, in the sheet, before
@@ -1512,14 +1675,30 @@
   }
 
   function exportMarkdown() {
-    if (!Xp) { say(t("toast.exportFailed", "Export failed"), "bad"); return; }
-    var files = Xp.markdownBundle(N.alive(state.records).concat(N.deleted(state.records)));
+    if (!Xp) { say(tf("toast.exportFailed", { error: "" }), "bad"); return; }
+    var all = N.alive(state.records).concat(N.deleted(state.records));
+    var files = Xp.markdownBundle(all);
     var name = "nidhi-" + new Date().toISOString().slice(0, 10) + ".zip";
-    var bytes = Xp.zip(files);
-    if (downloadBlob(name, bytes, "application/zip")) {
-      say(tf("toast.exportedZip", { name: name, n: files.length }), "good");
-    }
-    closeSheet("export-sheet");
+
+    /* attachments ride along, beside their record, so the bundle is a real copy
+       of the vault and not a copy of its text */
+    var wanted = [];
+    all.forEach(function (rec) {
+      (rec.files || []).forEach(function (f) { wanted.push({ rec: rec, file: f }); });
+    });
+
+    Promise.all(wanted.map(function (w) {
+      return getFile(w.file.id).then(function (buf) {
+        return buf ? { path: Xp.attachmentPath(w.rec, w.file), bytes: new Uint8Array(buf) } : null;
+      }).catch(function () { return null; });
+    })).then(function (extra) {
+      var got = extra.filter(Boolean);
+      var bytes = Xp.zip(files.concat(got));
+      if (downloadBlob(name, bytes, "application/zip")) {
+        say(tf("toast.exportedZip", { name: name, n: files.length + got.length }), "good");
+      }
+      closeSheet("export-sheet");
+    });
   }
 
   function exportCSV() {
@@ -1752,6 +1931,21 @@
     $("e-suggest-btn").addEventListener("click", runSuggest);
     $("e-preview-btn").addEventListener("click", togglePreview);
     $("e-draft-btn").addEventListener("click", draftFromText);
+    $("e-attach-btn").addEventListener("click", function () { $("e-file-input").click(); });
+    /* The input is cleared only once the bytes are read. Clearing it first
+       invalidates the File handles, and `arrayBuffer()` on one of those never
+       settles — the attachment then silently never lands. */
+    $("e-file-input").addEventListener("change", function (e) {
+      var input = e.target;
+      var files = Array.prototype.slice.call(input.files || []);
+      addFiles(files).then(function () { input.value = ""; });
+    });
+    $("e-files").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-file]");
+      if (!b) return;
+      if (b.getAttribute("data-file") === "open") openFile(b.getAttribute("data-id"));
+      else removeFile(b.getAttribute("data-id"));
+    });
     $("model-btn").addEventListener("click", function (e) { openModel(e.currentTarget); });
     $("lm-close").addEventListener("click", function () { closeSheet("model-sheet"); });
     $("lm-provider").addEventListener("change", drawLmProviderNote);
@@ -1869,6 +2063,7 @@
       wire();
       registerWorker();
       checkQuota();
+      sweepFiles();
       loadAll().then(function () {
         state.syncLog = Loom.storage.get("sync-log", []) || [];
         loadPendingConflicts();
@@ -1886,5 +2081,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 
-  window.__nidhi = { state: state, build: BUILD, built: BUILT, put: put };
+  window.__nidhi = { state: state, build: BUILD, built: BUILT, put: put, putFile: putFile, getFile: getFile };
 })();

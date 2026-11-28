@@ -28,7 +28,13 @@ drift apart.
 
 ## P0 — Correctness and honesty
 
-- [ ] **R01 · Attachments.** The README said "you attach the image and type the
+- [x] **R01 · Attachments.** *(done in v0.17.0 — metadata on the record, bytes in a
+      separate IndexedDB database beside it, capped at 10 files / 8 MB each / 24 MB
+      per record. Attachments ride along in the Markdown zip, beside their record.
+      Three real bugs came out of it: web-kit's storage helper cannot create a
+      second object store in an existing database; a `File` handle from an `<input>`
+      is invalidated when the input is cleared, and `arrayBuffer()` on one never
+      settles; and the input was being cleared before the bytes were read.)* The README said "you attach the image and type the
       figure"; there was no attachment feature. The wording is corrected, but the
       gap is real. Add an `attachments` field to a record, store blobs in IndexedDB
       beside `records`, render image thumbnails and a download link, and include

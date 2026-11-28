@@ -314,3 +314,17 @@ button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78re
 .txform input, .txform select { width: auto; padding: 5px 8px; font-size: .82rem; }
 .txform input#txe-amount { max-width: 110px; }
 .txform button { font-size: .78rem; padding: 5px 10px; }
+
+/* attachments */
+#e-files { margin: 4px 0 10px; }
+.filelist { display: flex; flex-wrap: wrap; gap: 8px; }
+.fileitem {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface);
+  font-size: .8rem; max-width: 100%;
+}
+.fileitem img { width: 34px; height: 34px; object-fit: cover; border-radius: 4px; display: block; }
+.fileitem .fname { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fileitem .fsize { color: var(--faint); font-family: var(--mono); font-size: .72rem; }
+.fileitem button { padding: 2px 7px; font-size: .72rem; }
+.fileitem .x { color: var(--accent); }

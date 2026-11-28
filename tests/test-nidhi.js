@@ -301,6 +301,31 @@ const FIXED = () => new Date("2026-11-28T06:00:00.000Z");
   eq("M20 the caller's array is untouched", recs[0].tags, ["sugar", "log"]);
 }
 
+/* M21 — attachments: metadata on the record, with limits that are refused early */
+{
+  const rec = N.newRecord({ title: "Photo note" }, { id: "r-1", clock: FIXED });
+  const one = N.attach(rec, { name: "shot.jpg", type: "image/jpeg", size: 2048 }, { clock: FIXED });
+  ok("M21 a file attaches", one.ok, JSON.stringify(one.error));
+  eq("M21 the metadata is on the record", one.record.files.length, 1);
+  eq("M21 the name is kept", one.record.files[0].name, "shot.jpg");
+  eq("M21 the type is kept", one.record.files[0].type, "image/jpeg");
+  eq("M21 the caller's record is untouched", rec.files, undefined);
+  ok("M21 an id is given", /^f-/.test(one.record.files[0].id), one.record.files[0].id);
+
+  ok("M21 a file over the cap is refused", !N.attach(rec, { name: "big.bin", size: N.MAX_FILE_BYTES + 1 }).ok);
+  ok("M21 an empty file is refused", !N.attach(rec, { name: "zero.bin", size: 0 }).ok);
+
+  let many = rec;
+  for (let i = 0; i < N.MAX_FILES; i++) many = N.attach(many, { name: "f" + i + ".txt", size: 10 }).record;
+  const over = N.attach(many, { name: "one-too-many.txt", size: 10 });
+  ok("M21 the count is capped", !over.ok && over.error === "too many files", over.error);
+
+  const gone = N.detach(one.record, one.record.files[0].id, FIXED);
+  ok("M21 detaching removes it", gone.ok && gone.record.files.length === 0);
+  ok("M21 detaching something absent is refused", !N.detach(one.record, "f-nope").ok);
+  eq("M21 the ids a vault refers to", N.fileIds([one.record, rec]).length, 1);
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi record model — " + (pass + fail) + " checks");

@@ -327,6 +327,16 @@
     "lm.demoNote": "This is the demo checkpoint. It returns valid JSON whose values are mostly wrong — that is the honest result at 1.08 M parameters.",
     "lm.saved": "Model saved.",
     "lm.demoRan": "Ran in {ms} ms, in this tab, with no network.",
+    "file.attach": "Attach",
+    "file.none": "No files attached.",
+    "file.remove": "Remove",
+    "file.open": "Open",
+    "file.tooMany": "A record can hold {n} files.",
+    "file.tooBig": "That file is larger than 8 MB.",
+    "file.failed": "Could not attach that file: {error}",
+    "file.attached": "Attached {name}.",
+    "file.detached": "Removed {name}.",
+    "file.sealed": "Attachments are not encrypted by sealing — only the text is.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -627,6 +637,16 @@
     "lm.demoNote": "यह डेमो चेकपॉइंट है। यह मान्य JSON देता है जिसके मान अधिकतर गलत हैं — 1.08 M पैरामीटर पर यही ईमानदार नतीजा है।",
     "lm.saved": "मॉडल सहेजा गया।",
     "lm.demoRan": "{ms} मि.से. में चला, इसी टैब में, बिना नेटवर्क।",
+    "file.attach": "जोड़ें",
+    "file.none": "कोई फ़ाइल नहीं जुड़ी।",
+    "file.remove": "हटाएँ",
+    "file.open": "खोलें",
+    "file.tooMany": "एक अभिलेख में {n} फ़ाइलें रखी जा सकती हैं।",
+    "file.tooBig": "वह फ़ाइल 8 MB से बड़ी है।",
+    "file.failed": "वह फ़ाइल नहीं जुड़ सकी: {error}",
+    "file.attached": "{name} जुड़ी।",
+    "file.detached": "{name} हटाई।",
+    "file.sealed": "सील करने से केवल पाठ सुरक्षित होता है, फ़ाइलें नहीं।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -927,6 +947,16 @@
     "lm.demoNote": "આ ડેમો ચેકપોઈન્ટ છે. તે માન્ય JSON આપે છે જેનાં મૂલ્યો મોટે ભાગે ખોટાં છે — 1.08 M પેરામીટર પર આ જ પ્રામાણિક પરિણામ છે.",
     "lm.saved": "મોડેલ સાચવ્યું.",
     "lm.demoRan": "{ms} મિ.સે.માં ચાલ્યું, આ જ ટેબમાં, નેટવર્ક વિના.",
+    "file.attach": "જોડો",
+    "file.none": "કોઈ ફાઇલ જોડાયેલી નથી.",
+    "file.remove": "દૂર કરો",
+    "file.open": "ખોલો",
+    "file.tooMany": "એક રેકોર્ડમાં {n} ફાઇલો રાખી શકાય.",
+    "file.tooBig": "તે ફાઇલ 8 MB થી મોટી છે.",
+    "file.failed": "તે ફાઇલ જોડાઈ શકી નહીં: {error}",
+    "file.attached": "{name} જોડાઈ.",
+    "file.detached": "{name} દૂર થઈ.",
+    "file.sealed": "સીલ કરવાથી ફક્ત લખાણ સુરક્ષિત થાય છે, ફાઇલો નહીં.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

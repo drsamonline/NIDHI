@@ -69,6 +69,7 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| A file attaches to a record, with limits that are refused before anything is stored | `M21` |
 | The model is off unless it is turned on, and nothing is sent when it is off | `P01`, `P04` |
 | A model that answers with prose, or an invented folder, changes nothing | `P02`, `P03`, `P06` |
 | No key means no request | `P05` |
@@ -130,6 +131,9 @@ are listed here so the distinction is visible rather than implied:
 - the lm-kit demo checkpoint running in the tab with no network
 - a stubbed local model filling the title, tags and folder, and prose filling nothing
 - turning the model off again from the same sheet
+- a file attached, its bytes stored beside the vault and not inside the record,
+  and both surviving a reload
+- removing an attachment clearing both the list and the reference
 
 ## What is not claimed
 
@@ -142,8 +146,8 @@ are listed here so the distinction is visible rather than implied:
 - **A private room.** The host's PIN gates posting, not reading: the event
   stream is open to anyone who can reach the host. lan-kit is built that way and
   the app says so rather than implying the room is sealed.
-- **OCR, and attachments.** Neither is implemented. A receipt is typed into the ledger
-  form; there is no way to attach the image to a record yet.
+- **OCR.** Not implemented. A receipt image can now be attached to a record, but
+  nothing reads it — you type the figure into the ledger form yourself.
 - **A neural interface.** Not implemented, and not planned.
 - **Any percentage of uptime, integrity or recovery.** No such figure is measured
   here, so none is published.
