@@ -321,9 +321,39 @@ nav#tags:empty { display: none; }
 }
 .toast #toast-undo:hover { background: color-mix(in srgb, var(--bg0) 18%, transparent); }
 
+/* skip link — visible only when it has focus */
+.skip {
+  position: absolute; left: 8px; top: -48px; z-index: 60;
+  background: var(--accent); color: #fff; padding: 9px 14px; border-radius: 0 0 6px 6px;
+  text-decoration: none; font-size: .86rem; transition: top .15s ease;
+}
+.skip:focus { top: 0; }
+
+/* the help sheet */
+.sheet {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--ink) 45%, transparent); padding: 20px;
+}
+.sheet-in {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 20px 22px; max-width: 520px; width: 100%; max-height: 86vh; overflow: auto;
+  box-shadow: 0 30px 60px -30px rgba(36,28,20,.6);
+}
+.sheet-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+.sheet-head h2 { font-size: var(--step-2); margin: 0; flex: 1; }
+.sheet dl { display: grid; grid-template-columns: auto 1fr; gap: 9px 16px; margin: 0 0 14px; font-size: .88rem; }
+.sheet dt { text-align: right; }
+.sheet dd { margin: 0; color: var(--ink-soft); }
+.sheet kbd {
+  font-family: var(--mono); font-size: .76rem; padding: 2px 7px; border-radius: 4px;
+  border: 1px solid var(--line); border-bottom-width: 2px; background: var(--bg1); color: var(--ink);
+}
+.sheet #help-note { font-size: .78rem; margin: 0; }
+
 </style>
 </head>
 <body>
+<a class="skip" href="#list" id="skip-link">Skip to the records</a>
 <div class="wrap">
 
   <header class="top">
@@ -339,6 +369,7 @@ nav#tags:empty { display: none; }
       <option value="gu">ગુ</option>
     </select>
     <button id="theme" title="Toggle light and dark" aria-label="Toggle light and dark">◐</button>
+    <button id="help-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
     <button id="select-btn" title="Select several records">Select</button>
     <button id="export" title="Export every record as JSON">Export</button>
     <label class="visually-hidden" for="import">Import</label>
@@ -454,6 +485,17 @@ nav#tags:empty { display: none; }
   </section>
 
   <footer class="foot" id="foot"></footer>
+</div>
+
+<div id="help" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h2 id="help-title">Keyboard shortcuts</h2>
+      <button id="help-close">Close</button>
+    </div>
+    <dl id="help-list"></dl>
+    <p class="mut" id="help-note"></p>
+  </div>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite">
@@ -1999,6 +2041,17 @@ function palette(opts) {
     "toast.undoFailed": "Could not undo: {error}",
     "toast.nothingSelected": "Nothing is selected.",
     "dialog.bulkDelete": "Move {n} record(s) to Recently deleted? They keep their text until you purge them.",
+    "a11y.skip": "Skip to the records",
+    "help.title": "Keyboard shortcuts",
+    "help.close": "Close",
+    "help.search": "Focus the search box",
+    "help.newRecord": "New record",
+    "help.views": "Switch view (1 to 5)",
+    "help.save": "Save the record",
+    "help.escape": "Close the editor, the help, or a panel",
+    "help.help": "This list",
+    "help.slash": "Focus the search box",
+    "help.note": "Shortcuts are ignored while you are typing in a field.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2223,6 +2276,17 @@ function palette(opts) {
     "toast.undoFailed": "वापस नहीं ला सके: {error}",
     "toast.nothingSelected": "कुछ भी चुना नहीं गया।",
     "dialog.bulkDelete": "{n} अभिलेख हाल में हटाए गए में भेजें? मिटाने तक उनका पाठ बना रहता है।",
+    "a11y.skip": "सीधे अभिलेखों पर जाएँ",
+    "help.title": "कीबोर्ड शॉर्टकट",
+    "help.close": "बंद करें",
+    "help.search": "खोज बॉक्स पर जाएँ",
+    "help.newRecord": "नया अभिलेख",
+    "help.views": "दृश्य बदलें (1 से 5)",
+    "help.save": "अभिलेख सहेजें",
+    "help.escape": "संपादक, मदद या पैनल बंद करें",
+    "help.help": "यह सूची",
+    "help.slash": "खोज बॉक्स पर जाएँ",
+    "help.note": "किसी फ़ील्ड में लिखते समय शॉर्टकट काम नहीं करते।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -2447,6 +2511,17 @@ function palette(opts) {
     "toast.undoFailed": "પાછું લાવી શક્યા નહીં: {error}",
     "toast.nothingSelected": "કંઈ પસંદ કર્યું નથી.",
     "dialog.bulkDelete": "{n} રેકોર્ડ તાજેતરમાં કાઢેલામાં મોકલવા? મિટાવે ત્યાં સુધી તેમનું લખાણ રહે છે.",
+    "a11y.skip": "સીધા રેકોર્ડ પર જાઓ",
+    "help.title": "કીબોર્ડ શોર્ટકટ",
+    "help.close": "બંધ કરો",
+    "help.search": "શોધ બોક્સ પર જાઓ",
+    "help.newRecord": "નવો રેકોર્ડ",
+    "help.views": "દૃશ્ય બદલો (1 થી 5)",
+    "help.save": "રેકોર્ડ સાચવો",
+    "help.escape": "સંપાદક, મદદ કે પેનલ બંધ કરો",
+    "help.help": "આ યાદી",
+    "help.slash": "શોધ બોક્સ પર જાઓ",
+    "help.note": "કોઈ ફીલ્ડમાં લખતી વખતે શોર્ટકટ કામ કરતા નથી.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -4178,8 +4253,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.8.0";
-  var BUILT = "2026-11-28T10:05:00Z";
+  var BUILD = "0.9.0";
+  var BUILT = "2026-11-28T10:40:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -4216,6 +4291,45 @@ function palette(opts) {
     el.className = "toast show " + (kind || "");
     clearTimeout(say._t);
     say._t = setTimeout(function () { el.className = "toast"; hideUndo(); }, 4200);
+  }
+
+  /* ---------- the help sheet ----------
+     A modal that traps Tab, closes on Escape, and hands focus back to whatever
+     opened it. web-kit supplies the trap; this supplies the order of operations,
+     which is the part people get wrong. */
+  var HELP = [
+    { keys: "Ctrl / Cmd + K", key: "help.search" },
+    { keys: "N", key: "help.newRecord" },
+    { keys: "1 – 5", key: "help.views" },
+    { keys: "Ctrl / Cmd + S", key: "help.save" },
+    { keys: "Esc", key: "help.escape" },
+    { keys: "/", key: "help.slash" },
+    { keys: "?", key: "help.help" }
+  ];
+
+  function openHelp(opener) {
+    var sheet = $("help");
+    state.helpOpener = opener || document.activeElement;
+    $("help-title").textContent = t("help.title", "Keyboard shortcuts");
+    $("help-close").textContent = t("help.close", "Close");
+    $("help-note").textContent = t("help.note", "");
+    $("help-list").innerHTML = HELP.map(function (h) {
+      return "<dt><kbd>" + esc(h.keys) + "</kbd></dt><dd>" + esc(t(h.key, h.key)) + "</dd>";
+    }).join("");
+    sheet.hidden = false;
+    $("help-close").focus();
+    state.helpTrap = (Loom && Loom.a11y && Loom.a11y.trapFocus) ? Loom.a11y.trapFocus(sheet) : null;
+  }
+
+  function closeHelp() {
+    var sheet = $("help");
+    if (sheet.hidden) return false;
+    sheet.hidden = true;
+    if (state.helpTrap) { try { state.helpTrap(); } catch (e) {} state.helpTrap = null; }
+    var back = state.helpOpener;
+    state.helpOpener = null;
+    if (back && back.focus && document.contains(back)) back.focus();
+    return true;
   }
 
   /* ---------- undo ----------
@@ -4320,6 +4434,8 @@ function palette(opts) {
     $("theme").setAttribute("aria-label", t("theme.toggle", "Toggle light and dark"));
     $("lang").setAttribute("aria-label", t("lang.label", "Language"));
     $("editor-hint").textContent = t("editor.hint", "Ctrl/Cmd+S saves");
+    $("skip-link").textContent = t("a11y.skip", "Skip to the records");
+    $("help-btn").setAttribute("title", t("help.title", "Keyboard shortcuts"));
     $("e-title").placeholder = t("editor.title", "Title");
     $("e-tags").placeholder = t("editor.tags", "tags");
     $("e-body").placeholder = t("editor.body", "Write.");
@@ -4627,7 +4743,9 @@ function palette(opts) {
     state.view = v;
     state.reviewOpen = false;
     [].forEach.call($("views").children, function (b) {
-      b.classList.toggle("on", b.getAttribute("data-view") === v);
+      var on = b.getAttribute("data-view") === v;
+      b.classList.toggle("on", on);
+      if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
     $("folders").hidden = v !== "records";
     $("list").hidden = v !== "records" || !!state.editing;
@@ -4655,6 +4773,16 @@ function palette(opts) {
     else if (state.view === "money") renderMoney();
     else if (state.view === "sync") renderSync();
     renderFooter();
+    restoreFocus();
+  }
+
+  function restoreFocus() {
+    if (!state.pendingFocusId) return;
+    var id = state.pendingFocusId;
+    state.pendingFocusId = null;
+    var card = document.querySelector('.card[data-id="' + id + '"]');
+    if (card && card.focus) card.focus();
+    else if ($("q")) $("q").focus();
   }
 
   /* ---------- review (srs-kit) ---------- */
@@ -4943,7 +5071,9 @@ function palette(opts) {
   }
 
   /* ---------- editor ---------- */
-  function openEditor(rec) {
+  function openEditor(rec, opener) {
+    state.editorOpener = opener || document.activeElement;
+    state.editorOpenerId = (opener && opener.dataset && opener.dataset.id) || null;
     state.editing = rec || N.newRecord({ folder: state.folder === "all" ? "inbox" : state.folder });
     $("e-title").value = state.editing.title || "";
     $("e-body").value = state.editing.body || "";
@@ -4966,6 +5096,12 @@ function palette(opts) {
 
   function closeEditor() {
     if (state.draftTimer) { clearTimeout(state.draftTimer); state.draftTimer = null; saveDraft(); }
+    /* Remember where to put focus, but do not move it yet: the list is about to
+       be re-rendered, and focusing a node that render() then throws away leaves
+       focus on the body. */
+    state.pendingFocusId = state.editorOpenerId;
+    state.editorOpener = null;
+    state.editorOpenerId = null;
     state.editing = null;
     $("editor").hidden = true;
     $("list").hidden = state.view !== "records";
@@ -5369,7 +5505,7 @@ function palette(opts) {
       }
       if (!card) return;
       var rec = state.records.filter(function (r) { return r.id === card.getAttribute("data-id"); })[0];
-      if (rec) openEditor(rec);
+      if (rec) openEditor(rec, card);
     });
     $("list").addEventListener("keydown", function (e) {
       if (e.key !== "Enter" && e.key !== " ") return;
@@ -5423,11 +5559,32 @@ function palette(opts) {
       if (e.target.files && e.target.files[0]) doImport(e.target.files[0]);
       e.target.value = "";
     });
+    $("help-btn").addEventListener("click", function (e) { openHelp(e.currentTarget); });
+    $("help-close").addEventListener("click", closeHelp);
+    $("help").addEventListener("click", function (e) { if (e.target.id === "help") closeHelp(); });
+
     document.addEventListener("keydown", function (e) {
       var mod = e.ctrlKey || e.metaKey;
+      /* Escape closes the topmost thing first: the help, then the editor. */
+      if (e.key === "Escape") {
+        if (closeHelp()) { e.preventDefault(); return; }
+        if (state.editing) { e.preventDefault(); closeEditor(); render(); }
+        return;
+      }
+      if (!mod && !inField() && e.key === "?") { e.preventDefault(); openHelp($("help-btn")); return; }
+      if (!mod && !inField() && !state.editing && /^[1-5]$/.test(e.key)) {
+        e.preventDefault();
+        switchView(VIEWS[Number(e.key) - 1]);
+        return;
+      }
+      if (!mod && !inField() && !state.editing && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        switchView("records");
+        openEditor(null);
+        return;
+      }
       if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); $("q").focus(); $("q").select(); }
       else if (mod && e.key.toLowerCase() === "s" && state.editing) { e.preventDefault(); saveEditor(); }
-      else if (e.key === "Escape" && state.editing) { closeEditor(); render(); }
       else if (e.key === "/" && !inField() && !state.editing) { e.preventDefault(); $("q").focus(); }
     });
   }

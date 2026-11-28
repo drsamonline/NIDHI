@@ -153,16 +153,24 @@ drift apart.
       *Done when:* matches are highlighted in the list and the query is echoed in
       the empty state with a create shortcut.
 
-- [ ] **R19 · A help overlay.** The shortcuts (Ctrl/Cmd+K, Ctrl/Cmd+S, Esc, `/`) are
+- [x] **R19 · A help overlay.** *(done in v0.9.0 — `?` opens a sheet listing seven
+      shortcuts, built from the dictionary so it is translated like everything
+      else.)* The shortcuts (Ctrl/Cmd+K, Ctrl/Cmd+S, Esc, `/`) are
       undiscoverable.
       *Done when:* `?` opens a shortcut list, and every shortcut in it works.
 
-- [ ] **R20 · Focus management.** Opening the editor focuses the title but closing
+- [x] **R20 · Focus management.** *(done in v0.9.0 — a skip link, a focus trap in
+      the help sheet via web-kit, and the editor returning focus to the record it
+      came from. That last one needed the focus to be restored *after* the render,
+      by id: the first version focused a node that render() then threw away.)* Opening the editor focuses the title but closing
       it drops focus to `<body>`; there is no focus trap and no skip link.
       *Done when:* closing the editor returns focus to the record it came from, and
       Tab cannot leave an open modal.
 
-- [ ] **R21 · Keyboard navigation between views.** The five views are mouse-only.
+- [x] **R21 · Keyboard navigation between views.** *(done in v0.9.0 — 1–5 switch
+      views and set `aria-current`; N opens a new record; every shortcut is
+      ignored while the cursor is in a field, which is the bug that made a host
+      address into "http:" once.)* The five views are mouse-only.
       *Done when:* `1`–`5` or Alt+arrow switch views, with `aria-current` on the
       active tab.
 

@@ -251,6 +251,17 @@
     "toast.undoFailed": "Could not undo: {error}",
     "toast.nothingSelected": "Nothing is selected.",
     "dialog.bulkDelete": "Move {n} record(s) to Recently deleted? They keep their text until you purge them.",
+    "a11y.skip": "Skip to the records",
+    "help.title": "Keyboard shortcuts",
+    "help.close": "Close",
+    "help.search": "Focus the search box",
+    "help.newRecord": "New record",
+    "help.views": "Switch view (1 to 5)",
+    "help.save": "Save the record",
+    "help.escape": "Close the editor, the help, or a panel",
+    "help.help": "This list",
+    "help.slash": "Focus the search box",
+    "help.note": "Shortcuts are ignored while you are typing in a field.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -475,6 +486,17 @@
     "toast.undoFailed": "वापस नहीं ला सके: {error}",
     "toast.nothingSelected": "कुछ भी चुना नहीं गया।",
     "dialog.bulkDelete": "{n} अभिलेख हाल में हटाए गए में भेजें? मिटाने तक उनका पाठ बना रहता है।",
+    "a11y.skip": "सीधे अभिलेखों पर जाएँ",
+    "help.title": "कीबोर्ड शॉर्टकट",
+    "help.close": "बंद करें",
+    "help.search": "खोज बॉक्स पर जाएँ",
+    "help.newRecord": "नया अभिलेख",
+    "help.views": "दृश्य बदलें (1 से 5)",
+    "help.save": "अभिलेख सहेजें",
+    "help.escape": "संपादक, मदद या पैनल बंद करें",
+    "help.help": "यह सूची",
+    "help.slash": "खोज बॉक्स पर जाएँ",
+    "help.note": "किसी फ़ील्ड में लिखते समय शॉर्टकट काम नहीं करते।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -699,6 +721,17 @@
     "toast.undoFailed": "પાછું લાવી શક્યા નહીં: {error}",
     "toast.nothingSelected": "કંઈ પસંદ કર્યું નથી.",
     "dialog.bulkDelete": "{n} રેકોર્ડ તાજેતરમાં કાઢેલામાં મોકલવા? મિટાવે ત્યાં સુધી તેમનું લખાણ રહે છે.",
+    "a11y.skip": "સીધા રેકોર્ડ પર જાઓ",
+    "help.title": "કીબોર્ડ શોર્ટકટ",
+    "help.close": "બંધ કરો",
+    "help.search": "શોધ બોક્સ પર જાઓ",
+    "help.newRecord": "નવો રેકોર્ડ",
+    "help.views": "દૃશ્ય બદલો (1 થી 5)",
+    "help.save": "રેકોર્ડ સાચવો",
+    "help.escape": "સંપાદક, મદદ કે પેનલ બંધ કરો",
+    "help.help": "આ યાદી",
+    "help.slash": "શોધ બોક્સ પર જાઓ",
+    "help.note": "કોઈ ફીલ્ડમાં લખતી વખતે શોર્ટકટ કામ કરતા નથી.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

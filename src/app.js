@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.8.0";
-  var BUILT = "2026-11-28T10:05:00Z";
+  var BUILD = "0.9.0";
+  var BUILT = "2026-11-28T10:40:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -47,6 +47,45 @@
     el.className = "toast show " + (kind || "");
     clearTimeout(say._t);
     say._t = setTimeout(function () { el.className = "toast"; hideUndo(); }, 4200);
+  }
+
+  /* ---------- the help sheet ----------
+     A modal that traps Tab, closes on Escape, and hands focus back to whatever
+     opened it. web-kit supplies the trap; this supplies the order of operations,
+     which is the part people get wrong. */
+  var HELP = [
+    { keys: "Ctrl / Cmd + K", key: "help.search" },
+    { keys: "N", key: "help.newRecord" },
+    { keys: "1 – 5", key: "help.views" },
+    { keys: "Ctrl / Cmd + S", key: "help.save" },
+    { keys: "Esc", key: "help.escape" },
+    { keys: "/", key: "help.slash" },
+    { keys: "?", key: "help.help" }
+  ];
+
+  function openHelp(opener) {
+    var sheet = $("help");
+    state.helpOpener = opener || document.activeElement;
+    $("help-title").textContent = t("help.title", "Keyboard shortcuts");
+    $("help-close").textContent = t("help.close", "Close");
+    $("help-note").textContent = t("help.note", "");
+    $("help-list").innerHTML = HELP.map(function (h) {
+      return "<dt><kbd>" + esc(h.keys) + "</kbd></dt><dd>" + esc(t(h.key, h.key)) + "</dd>";
+    }).join("");
+    sheet.hidden = false;
+    $("help-close").focus();
+    state.helpTrap = (Loom && Loom.a11y && Loom.a11y.trapFocus) ? Loom.a11y.trapFocus(sheet) : null;
+  }
+
+  function closeHelp() {
+    var sheet = $("help");
+    if (sheet.hidden) return false;
+    sheet.hidden = true;
+    if (state.helpTrap) { try { state.helpTrap(); } catch (e) {} state.helpTrap = null; }
+    var back = state.helpOpener;
+    state.helpOpener = null;
+    if (back && back.focus && document.contains(back)) back.focus();
+    return true;
   }
 
   /* ---------- undo ----------
@@ -151,6 +190,8 @@
     $("theme").setAttribute("aria-label", t("theme.toggle", "Toggle light and dark"));
     $("lang").setAttribute("aria-label", t("lang.label", "Language"));
     $("editor-hint").textContent = t("editor.hint", "Ctrl/Cmd+S saves");
+    $("skip-link").textContent = t("a11y.skip", "Skip to the records");
+    $("help-btn").setAttribute("title", t("help.title", "Keyboard shortcuts"));
     $("e-title").placeholder = t("editor.title", "Title");
     $("e-tags").placeholder = t("editor.tags", "tags");
     $("e-body").placeholder = t("editor.body", "Write.");
@@ -458,7 +499,9 @@
     state.view = v;
     state.reviewOpen = false;
     [].forEach.call($("views").children, function (b) {
-      b.classList.toggle("on", b.getAttribute("data-view") === v);
+      var on = b.getAttribute("data-view") === v;
+      b.classList.toggle("on", on);
+      if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
     $("folders").hidden = v !== "records";
     $("list").hidden = v !== "records" || !!state.editing;
@@ -486,6 +529,16 @@
     else if (state.view === "money") renderMoney();
     else if (state.view === "sync") renderSync();
     renderFooter();
+    restoreFocus();
+  }
+
+  function restoreFocus() {
+    if (!state.pendingFocusId) return;
+    var id = state.pendingFocusId;
+    state.pendingFocusId = null;
+    var card = document.querySelector('.card[data-id="' + id + '"]');
+    if (card && card.focus) card.focus();
+    else if ($("q")) $("q").focus();
   }
 
   /* ---------- review (srs-kit) ---------- */
@@ -774,7 +827,9 @@
   }
 
   /* ---------- editor ---------- */
-  function openEditor(rec) {
+  function openEditor(rec, opener) {
+    state.editorOpener = opener || document.activeElement;
+    state.editorOpenerId = (opener && opener.dataset && opener.dataset.id) || null;
     state.editing = rec || N.newRecord({ folder: state.folder === "all" ? "inbox" : state.folder });
     $("e-title").value = state.editing.title || "";
     $("e-body").value = state.editing.body || "";
@@ -797,6 +852,12 @@
 
   function closeEditor() {
     if (state.draftTimer) { clearTimeout(state.draftTimer); state.draftTimer = null; saveDraft(); }
+    /* Remember where to put focus, but do not move it yet: the list is about to
+       be re-rendered, and focusing a node that render() then throws away leaves
+       focus on the body. */
+    state.pendingFocusId = state.editorOpenerId;
+    state.editorOpener = null;
+    state.editorOpenerId = null;
     state.editing = null;
     $("editor").hidden = true;
     $("list").hidden = state.view !== "records";
@@ -1200,7 +1261,7 @@
       }
       if (!card) return;
       var rec = state.records.filter(function (r) { return r.id === card.getAttribute("data-id"); })[0];
-      if (rec) openEditor(rec);
+      if (rec) openEditor(rec, card);
     });
     $("list").addEventListener("keydown", function (e) {
       if (e.key !== "Enter" && e.key !== " ") return;
@@ -1254,11 +1315,32 @@
       if (e.target.files && e.target.files[0]) doImport(e.target.files[0]);
       e.target.value = "";
     });
+    $("help-btn").addEventListener("click", function (e) { openHelp(e.currentTarget); });
+    $("help-close").addEventListener("click", closeHelp);
+    $("help").addEventListener("click", function (e) { if (e.target.id === "help") closeHelp(); });
+
     document.addEventListener("keydown", function (e) {
       var mod = e.ctrlKey || e.metaKey;
+      /* Escape closes the topmost thing first: the help, then the editor. */
+      if (e.key === "Escape") {
+        if (closeHelp()) { e.preventDefault(); return; }
+        if (state.editing) { e.preventDefault(); closeEditor(); render(); }
+        return;
+      }
+      if (!mod && !inField() && e.key === "?") { e.preventDefault(); openHelp($("help-btn")); return; }
+      if (!mod && !inField() && !state.editing && /^[1-5]$/.test(e.key)) {
+        e.preventDefault();
+        switchView(VIEWS[Number(e.key) - 1]);
+        return;
+      }
+      if (!mod && !inField() && !state.editing && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        switchView("records");
+        openEditor(null);
+        return;
+      }
       if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); $("q").focus(); $("q").select(); }
       else if (mod && e.key.toLowerCase() === "s" && state.editing) { e.preventDefault(); saveEditor(); }
-      else if (e.key === "Escape" && state.editing) { closeEditor(); render(); }
       else if (e.key === "/" && !inField() && !state.editing) { e.preventDefault(); $("q").focus(); }
     });
   }

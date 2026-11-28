@@ -87,6 +87,11 @@ are listed here so the distinction is visible rather than implied:
 - filtering the list by a tag, and clearing it
 - selecting several records and moving or tagging them
 - undo putting a move, a tag or a delete back
+- ? opening the shortcut list, focus moving into it, Escape closing it and focus
+  returning to the button that opened it
+- 1–5 switching views, with aria-current following
+- a digit typed into a field not being treated as a shortcut
+- closing the editor putting focus back on the record it came from
 
 ## What is not claimed
 
