@@ -387,6 +387,14 @@ mark { background: color-mix(in srgb, var(--gold) 40%, transparent); color: inhe
 .more { text-align: center; padding: 8px 0 4px; }
 .more button { font-size: .84rem; }
 
+/* the transaction list */
+.txacts { text-align: right; }
+button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78rem; color: var(--accent); text-decoration: underline; }
+.txform { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.txform input, .txform select { width: auto; padding: 5px 8px; font-size: .82rem; }
+.txform input#txe-amount { max-width: 110px; }
+.txform button { font-size: .78rem; padding: 5px 10px; }
+
 </style>
 </head>
 <body>
@@ -2162,6 +2170,15 @@ function palette(opts) {
     "toast.previewUnavailable": "The preview did not load.",
     "list.more": "Show {n} more",
     "toast.quota": "This browser is {pct}% full. Export a copy before it refuses the next write.",
+    "money.recent": "Recent",
+    "money.date": "Date",
+    "money.closing": "Closing",
+    "money.edit": "Edit",
+    "money.saveTx": "Save",
+    "money.cancelTx": "Cancel",
+    "toast.txUpdated": "Transaction updated.",
+    "toast.txDeleted": "Transaction removed. The record is in Recently deleted.",
+    "money.note": "What for",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2435,6 +2452,15 @@ function palette(opts) {
     "toast.previewUnavailable": "झलक लोड नहीं हुई।",
     "list.more": "{n} और दिखाएँ",
     "toast.quota": "यह ब्राउज़र {pct}% भर गया है। अगली बार लिखने से मना करने से पहले एक प्रति निर्यात करें।",
+    "money.recent": "हाल के",
+    "money.date": "तारीख",
+    "money.closing": "शेष",
+    "money.edit": "बदलें",
+    "money.saveTx": "सहेजें",
+    "money.cancelTx": "रद्द करें",
+    "toast.txUpdated": "लेन-देन बदला गया।",
+    "toast.txDeleted": "लेन-देन हटाया गया। अभिलेख हाल में हटाए गए में है।",
+    "money.note": "किस लिए",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -2708,6 +2734,15 @@ function palette(opts) {
     "toast.previewUnavailable": "ઝલક લોડ થઈ નહીં.",
     "list.more": "{n} વધુ બતાવો",
     "toast.quota": "આ બ્રાઉઝર {pct}% ભરાઈ ગયું છે. આગલી વખતે લખવાનું નકારે તે પહેલાં એક નકલ નિકાસ કરો.",
+    "money.recent": "તાજેતરના",
+    "money.date": "તારીખ",
+    "money.closing": "બાકી",
+    "money.edit": "બદલો",
+    "money.saveTx": "સાચવો",
+    "money.cancelTx": "રદ કરો",
+    "toast.txUpdated": "વ્યવહાર બદલાયો.",
+    "toast.txDeleted": "વ્યવહાર દૂર થયો. રેકોર્ડ તાજેતરમાં કાઢેલામાં છે.",
+    "money.note": "શેના માટે",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -4510,25 +4545,44 @@ function palette(opts) {
     var total = 0;
     Object.keys(b).forEach(function (a) {
       var t = typeOf(a, accounts);
-      if (t === "asset") total += b[a];
-      else if (t === "liability") total -= b[a];
+      /* a liability's balance is already negative when money is owed, so it is
+         added like an asset — subtracting it counted the debt twice */
+      if (t === "asset" || t === "liability") total += b[a];
     });
     return total;
   }
 
-  /* Money in and out per calendar month, from the expense and income accounts. */
+  /* Money in and out per calendar month, and the closing balance at the end of
+     each month — the number a person wants and the one a flow table never gives. */
   function byMonth(records) {
     var accounts = accountsOf(records);
     var months = {};
-    (records || []).filter(isTxRecord).forEach(function (r) {
+    var running = 0;
+
+    (records || []).filter(isTxRecord).slice().sort(function (a, b) {
+      return String(a.tx.date || "").localeCompare(String(b.tx.date || ""));
+    }).forEach(function (r) {
       var t = r.tx;
       var amount = Math.round(Number(t.amount) || 0);
-      var day = String(t.date || "").slice(0, 7) || "undated";
-      months[day] = months[day] || { month: day, in: 0, out: 0, count: 0 };
-      months[day].count++;
-      if (typeOf(t.from, accounts) === "income") months[day].in += amount;
-      if (typeOf(t.to, accounts) === "expense") months[day].out += amount;
+      var key = String(t.date || "").slice(0, 7) || "undated";
+      months[key] = months[key] || { month: key, in: 0, out: 0, count: 0, closing: 0 };
+
+      var fromType = typeOf(t.from, accounts);
+      var toType = typeOf(t.to, accounts);
+      if (fromType === "income") months[key].in += amount;
+      if (toType === "expense") months[key].out += amount;
+      months[key].count++;
+
+      /* balances are credit-negative, so a credit to any balance-sheet account
+         (asset or liability) takes value away and a debit puts it back — the
+         same sign for both, which is the point of double entry */
+      var delta = 0;
+      if (fromType === "asset" || fromType === "liability") delta -= amount;
+      if (toType === "asset" || toType === "liability") delta += amount;
+      running += delta;
+      months[key].closing = running;
     });
+
     return Object.keys(months).sort().map(function (k) { return months[k]; });
   }
 
@@ -4559,7 +4613,24 @@ function palette(opts) {
     return rupeesPart * 100 + paisePart;
   }
 
+  /* Revise a posted transaction. A change goes through the same rule as a new
+     one: an edit that would unbalance the books is refused, not applied and then
+     noticed. */
+  function revise(record, patch, accounts) {
+    if (!record || !record.tx) return { ok: false, errors: ["not a transaction"], record: null };
+    var next = {};
+    Object.keys(record).forEach(function (k) { next[k] = record[k]; });
+    next.tx = {};
+    Object.keys(record.tx).forEach(function (k) { next.tx[k] = record.tx[k]; });
+    Object.keys(patch || {}).forEach(function (k) { next.tx[k] = patch[k]; });
+
+    var check = validate(next.tx, accounts || DEFAULT_ACCOUNTS);
+    if (!check.ok) return { ok: false, errors: check.errors, record: null };
+    return { ok: true, errors: [], record: next };
+  }
+
   return {
+    revise: revise,
     VERSION: VERSION,
     FOLDER: FOLDER,
     TYPES: TYPES,
@@ -4907,8 +4978,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.14.0";
-  var BUILT = "2026-11-28T13:35:00Z";
+  var BUILD = "0.15.0";
+  var BUILT = "2026-11-28T14:10:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -5724,12 +5795,44 @@ function palette(opts) {
     } else {
       html += "<h3>" + esc(t("money.byMonth", "By month")) + "</h3><table><thead><tr><th>" + esc(t("money.month", "Month")) +
         "</th><th class='num'>" + esc(t("money.in", "In")) + "</th><th class='num'>" + esc(t("money.out", "Out")) +
-        "</th><th class='num'>" + esc(t("money.net", "Net")) + "</th></tr></thead><tbody>" +
+        "</th><th class='num'>" + esc(t("money.net", "Net")) + "</th><th class='num'>" +
+        esc(t("money.closing", "Closing")) + "</th></tr></thead><tbody>" +
         months.map(function (m) {
           var net = m.in - m.out;
           return "<tr><td>" + esc(Dt ? Dt.formatMonth(m.month, state.lang) : m.month) + '</td><td class="num pos">₹' + Lg.rupees(m.in) + '</td><td class="num neg">₹' +
-            Lg.rupees(m.out) + '</td><td class="num ' + (net < 0 ? "neg" : "") + '">₹' + Lg.rupees(net) + "</td></tr>";
+            Lg.rupees(m.out) + '</td><td class="num ' + (net < 0 ? "neg" : "") + '">₹' + Lg.rupees(net) +
+            '</td><td class="num ' + (m.closing < 0 ? "neg" : "") + '">₹' + Lg.rupees(m.closing) + "</td></tr>";
         }).join("") + "</tbody></table>";
+      /* the individual transactions, so a wrong one can be found and fixed */
+      var txs = state.records.filter(function (r) { return r.tx && !r.deleted && !r.purged; })
+        .sort(function (a, b) { return String(b.tx.date || "").localeCompare(String(a.tx.date || "")); })
+        .slice(0, 20);
+      if (txs.length) {
+        html += "<h3>" + esc(t("money.recent", "Recent")) + "</h3><table><thead><tr><th>" +
+          esc(t("money.date", "Date")) + "</th><th>" + esc(t("money.note", "What for")) +
+          "</th><th class='num'>" + esc(t("money.total", "Total")) + "</th><th></th></tr></thead><tbody>" +
+          txs.map(function (r) {
+            if (state.editingTx === r.id) {
+              return '<tr class="txedit"><td colspan="4"><div class="txform">' +
+                '<input id="txe-amount" inputmode="decimal" value="' + esc((r.tx.amount / 100).toFixed(2)) + '" aria-label="' + esc(t("money.amount", "Amount")) + '">' +
+                '<select id="txe-from">' + names.map(function (a) {
+                  return '<option value="' + esc(a) + '"' + (a === r.tx.from ? " selected" : "") + ">" + esc(a) + "</option>";
+                }).join("") + "</select>" +
+                '<select id="txe-to">' + names.map(function (a) {
+                  return '<option value="' + esc(a) + '"' + (a === r.tx.to ? " selected" : "") + ">" + esc(a) + "</option>";
+                }).join("") + "</select>" +
+                '<input id="txe-note" value="' + esc(r.tx.note || "") + '" aria-label="' + esc(t("money.note", "What for")) + '">' +
+                '<button data-tx="save" data-id="' + esc(r.id) + '" class="primary">' + esc(t("money.saveTx", "Save")) + "</button>" +
+                '<button data-tx="cancel">' + esc(t("money.cancelTx", "Cancel")) + "</button></div></td></tr>";
+            }
+            return "<tr><td>" + esc(r.tx.date || "") + "</td><td>" + esc(r.tx.note || r.title || "") +
+              '</td><td class="num">₹' + Lg.rupees(r.tx.amount) + "</td>" +
+              '<td class="txacts"><button data-tx="edit" data-id="' + esc(r.id) + '" class="linkish">' +
+              esc(t("money.edit", "Edit")) + "</button>" +
+              ' <button data-tx="del" data-id="' + esc(r.id) + '" class="linkish danger">' +
+              esc(t("action.delete", "Delete")) + "</button></td></tr>";
+          }).join("") + "</tbody></table>";
+      }
       if (spend.length) {
         html += "<h3>" + esc(t("money.spendByAccount", "Spend by account")) + "</h3><table><thead><tr><th>" +
           esc(t("money.account", "Account")) + "</th><th class='num'>" + esc(t("money.total", "Total")) + "</th></tr></thead><tbody>" +
@@ -5855,6 +5958,42 @@ function palette(opts) {
     state.sync = null;
     syncNote(t("sync.disconnected", "disconnected"));
     renderSync();
+  }
+
+  function editTx(e) {
+    var b = e.target.closest("[data-tx]");
+    if (!b) return;
+    var what = b.getAttribute("data-tx");
+    if (what === "cancel") { state.editingTx = null; renderMoney(); return; }
+    if (what === "edit") { state.editingTx = b.getAttribute("data-id"); renderMoney(); return; }
+    if (what === "del") {
+      var gone = state.records.filter(function (r) { return r.id === b.getAttribute("data-id"); })[0];
+      if (!gone || !confirm(tf("dialog.delete", { title: gone.title || gone.tx.note || "" }))) return;
+      put(N.remove(gone)).then(function () {
+        say(t("toast.txDeleted", "Transaction removed."), "good");
+        offerUndo("delete", function () { return put(gone); });
+        render();
+      });
+      return;
+    }
+    if (what !== "save") return;
+
+    var rec = state.records.filter(function (r) { return r.id === b.getAttribute("data-id"); })[0];
+    if (!rec) return;
+    var paise = Lg.toPaise($("txe-amount").value);
+    if (paise == null) { say(t("toast.notAnAmount", "That is not an amount."), "bad"); return; }
+    var res = Lg.revise(rec, {
+      amount: paise, from: $("txe-from").value, to: $("txe-to").value,
+      note: $("txe-note").value
+    });
+    if (!res.ok) { say(tf("toast.cannotPost", { errors: res.errors.join("; ") }), "bad"); return; }
+    var next = N.touch(rec, { tx: res.record.tx });
+    state.editingTx = null;
+    put(next).then(function () {
+      say(t("toast.txUpdated", "Transaction updated."), "good");
+      offerUndo("tx", function () { return put(rec); });
+      render();
+    });
   }
 
   function postTransaction(e) {
@@ -6418,6 +6557,7 @@ function palette(opts) {
       if (g) gradeCurrent(Number(g.getAttribute("data-grade")));
     });
     $("tx-form").addEventListener("submit", postTransaction);
+    $("money-body").addEventListener("click", editTx);
     $("sync-form").addEventListener("submit", connectSync);
     $("sync-stop").addEventListener("click", stopSync);
     ["tx-from", "tx-to"].forEach(function (id) {

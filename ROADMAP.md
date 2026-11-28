@@ -266,7 +266,10 @@ drift apart.
 
 **Ledger**
 
-- [ ] **R31 · Edit a posted transaction.** You can post and delete; you cannot
+- [x] **R31 · Edit a posted transaction.** *(done in v0.15.0 — the money view gained
+      the transaction list it never had, with edit and delete per row. An edit goes
+      through `Lg.revise()`, which revalidates, so a change that would unbalance the
+      books is refused rather than applied and noticed later.)* You can post and delete; you cannot
       correct a typo in an amount. Editing means deleting and retyping.
       *Done when:* a transaction can be edited, and the edit keeps the double-entry
       invariant.
@@ -280,7 +283,11 @@ drift apart.
 - [ ] **R34 · Currency.** Rupees only, implicitly. State it, or support more.
       *Done when:* either the README says "rupees only, by design" or an account
       carries a currency and totals do not mix.
-- [ ] **R35 · Closing balances.** The month table shows flows, not what you had at
+- [x] **R35 · Closing balances.** *(done in v0.15.0 — each month carries the running
+      balance, and the last one equals net worth by construction, which is now
+      asserted. Writing it found a real bug: net worth subtracted a liability's
+      balance although balances are credit-negative, so a debt was counted twice
+      and a card in credit was treated as debt.)* The month table shows flows, not what you had at
       the end of the month.
       *Done when:* each month row shows opening and closing balance per account.
 

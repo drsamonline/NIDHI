@@ -306,3 +306,11 @@ mark { background: color-mix(in srgb, var(--gold) 40%, transparent); color: inhe
 /* the rest of a long list */
 .more { text-align: center; padding: 8px 0 4px; }
 .more button { font-size: .84rem; }
+
+/* the transaction list */
+.txacts { text-align: right; }
+button.linkish { background: none; border: 0; padding: 2px 4px; font-size: .78rem; color: var(--accent); text-decoration: underline; }
+.txform { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.txform input, .txform select { width: auto; padding: 5px 8px; font-size: .82rem; }
+.txform input#txe-amount { max-width: 110px; }
+.txform button { font-size: .78rem; padding: 5px 10px; }

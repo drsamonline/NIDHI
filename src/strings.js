@@ -300,6 +300,15 @@
     "toast.previewUnavailable": "The preview did not load.",
     "list.more": "Show {n} more",
     "toast.quota": "This browser is {pct}% full. Export a copy before it refuses the next write.",
+    "money.recent": "Recent",
+    "money.date": "Date",
+    "money.closing": "Closing",
+    "money.edit": "Edit",
+    "money.saveTx": "Save",
+    "money.cancelTx": "Cancel",
+    "toast.txUpdated": "Transaction updated.",
+    "toast.txDeleted": "Transaction removed. The record is in Recently deleted.",
+    "money.note": "What for",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -573,6 +582,15 @@
     "toast.previewUnavailable": "झलक लोड नहीं हुई।",
     "list.more": "{n} और दिखाएँ",
     "toast.quota": "यह ब्राउज़र {pct}% भर गया है। अगली बार लिखने से मना करने से पहले एक प्रति निर्यात करें।",
+    "money.recent": "हाल के",
+    "money.date": "तारीख",
+    "money.closing": "शेष",
+    "money.edit": "बदलें",
+    "money.saveTx": "सहेजें",
+    "money.cancelTx": "रद्द करें",
+    "toast.txUpdated": "लेन-देन बदला गया।",
+    "toast.txDeleted": "लेन-देन हटाया गया। अभिलेख हाल में हटाए गए में है।",
+    "money.note": "किस लिए",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -846,6 +864,15 @@
     "toast.previewUnavailable": "ઝલક લોડ થઈ નહીં.",
     "list.more": "{n} વધુ બતાવો",
     "toast.quota": "આ બ્રાઉઝર {pct}% ભરાઈ ગયું છે. આગલી વખતે લખવાનું નકારે તે પહેલાં એક નકલ નિકાસ કરો.",
+    "money.recent": "તાજેતરના",
+    "money.date": "તારીખ",
+    "money.closing": "બાકી",
+    "money.edit": "બદલો",
+    "money.saveTx": "સાચવો",
+    "money.cancelTx": "રદ કરો",
+    "toast.txUpdated": "વ્યવહાર બદલાયો.",
+    "toast.txDeleted": "વ્યવહાર દૂર થયો. રેકોર્ડ તાજેતરમાં કાઢેલામાં છે.",
+    "money.note": "શેના માટે",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

@@ -159,8 +159,11 @@ const DAY = 86400000;
   const b = L.balances(recs);
   eq("L03 bank balance", b.bank, 500000 - 45000 - 20000);
   eq("L03 expense balance", b.expense, 45000);
-  eq("L03 card is a liability", b.card, 20000);
-  eq("L03 net worth is assets minus liabilities", L.netWorth(recs), (500000 - 45000 - 20000) - 20000);
+  /* 20,000 paid *to* the card with nothing owed on it leaves a credit, and a
+     credit is an asset. The old assertion subtracted it as if it were debt —
+     net worth is the sum of the balance-sheet balances, whatever their sign. */
+  eq("L03 a card paid with nothing owed is in credit", b.card, 20000);
+  eq("L03 net worth counts the credit as an asset", L.netWorth(recs), 435000 + 20000);
 }
 
 /* L04 — deleted transactions do not count */
@@ -207,6 +210,40 @@ const DAY = 86400000;
   const s = L.spendByAccount(recs);
   eq("L07 one expense account", s.length, 1);
   eq("L07 totals", s[0].paise, 100000);
+}
+
+/* L08 — closing balance carries forward, and matches net worth at the end */
+{
+  const recs = [
+    { id: "t1", tx: { amount: 100000, from: "income", to: "bank", date: "2026-10-05" } },
+    { id: "t2", tx: { amount: 30000, from: "bank", to: "expense", date: "2026-10-20" } },
+    { id: "t3", tx: { amount: 20000, from: "bank", to: "expense", date: "2026-11-03" } },
+    { id: "t4", tx: { amount: 5000, from: "card", to: "expense", date: "2026-11-10" } }
+  ];
+  const m = L.byMonth(recs);
+  eq("L08 two months", m.map(x => x.month), ["2026-10", "2026-11"]);
+  eq("L08 October closes at 700", m[0].closing, 70000);
+  eq("L08 November closes at 450", m[1].closing, 45000);
+  eq("L08 the last closing equals net worth", m[1].closing, L.netWorth(recs));
+  eq("L08 a liability reduces the closing", m[1].closing - m[0].closing, -25000);
+}
+
+/* L09 — an edit is revalidated like a new posting */
+{
+  const rec = { id: "t1", title: "x", tx: { amount: 30000, from: "bank", to: "expense", date: "2026-10-20" } };
+  const good = L.revise(rec, { amount: 25000 });
+  ok("L09 a valid edit is accepted", good.ok, JSON.stringify(good.errors));
+  eq("L09 the amount changed", good.record.tx.amount, 25000);
+  eq("L09 the rest is kept", [good.record.tx.from, good.record.tx.to], ["bank", "expense"]);
+  eq("L09 the original record is untouched", rec.tx.amount, 30000);
+  const zero = L.revise(rec, { amount: 0 });
+  ok("L09 an unbalanced edit is refused", !zero.ok, "accepted");
+  const same = L.revise(rec, { to: "bank" });
+  ok("L09 from and to cannot become the same account", !same.ok);
+  ok("L09 the reason is named", /different accounts/.test(same.errors.join(" ")), JSON.stringify(same.errors));
+  ok("L09 a non-transaction is refused", !L.revise({ id: "x" }, { amount: 1 }).ok);
+  ok("L09 a fractional amount is refused, as a new posting would be",
+     !L.revise(rec, { amount: 25000.4 }).ok);
 }
 
 /* report */

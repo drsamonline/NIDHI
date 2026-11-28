@@ -123,25 +123,44 @@
     var total = 0;
     Object.keys(b).forEach(function (a) {
       var t = typeOf(a, accounts);
-      if (t === "asset") total += b[a];
-      else if (t === "liability") total -= b[a];
+      /* a liability's balance is already negative when money is owed, so it is
+         added like an asset — subtracting it counted the debt twice */
+      if (t === "asset" || t === "liability") total += b[a];
     });
     return total;
   }
 
-  /* Money in and out per calendar month, from the expense and income accounts. */
+  /* Money in and out per calendar month, and the closing balance at the end of
+     each month — the number a person wants and the one a flow table never gives. */
   function byMonth(records) {
     var accounts = accountsOf(records);
     var months = {};
-    (records || []).filter(isTxRecord).forEach(function (r) {
+    var running = 0;
+
+    (records || []).filter(isTxRecord).slice().sort(function (a, b) {
+      return String(a.tx.date || "").localeCompare(String(b.tx.date || ""));
+    }).forEach(function (r) {
       var t = r.tx;
       var amount = Math.round(Number(t.amount) || 0);
-      var day = String(t.date || "").slice(0, 7) || "undated";
-      months[day] = months[day] || { month: day, in: 0, out: 0, count: 0 };
-      months[day].count++;
-      if (typeOf(t.from, accounts) === "income") months[day].in += amount;
-      if (typeOf(t.to, accounts) === "expense") months[day].out += amount;
+      var key = String(t.date || "").slice(0, 7) || "undated";
+      months[key] = months[key] || { month: key, in: 0, out: 0, count: 0, closing: 0 };
+
+      var fromType = typeOf(t.from, accounts);
+      var toType = typeOf(t.to, accounts);
+      if (fromType === "income") months[key].in += amount;
+      if (toType === "expense") months[key].out += amount;
+      months[key].count++;
+
+      /* balances are credit-negative, so a credit to any balance-sheet account
+         (asset or liability) takes value away and a debit puts it back — the
+         same sign for both, which is the point of double entry */
+      var delta = 0;
+      if (fromType === "asset" || fromType === "liability") delta -= amount;
+      if (toType === "asset" || toType === "liability") delta += amount;
+      running += delta;
+      months[key].closing = running;
     });
+
     return Object.keys(months).sort().map(function (k) { return months[k]; });
   }
 
@@ -172,7 +191,24 @@
     return rupeesPart * 100 + paisePart;
   }
 
+  /* Revise a posted transaction. A change goes through the same rule as a new
+     one: an edit that would unbalance the books is refused, not applied and then
+     noticed. */
+  function revise(record, patch, accounts) {
+    if (!record || !record.tx) return { ok: false, errors: ["not a transaction"], record: null };
+    var next = {};
+    Object.keys(record).forEach(function (k) { next[k] = record[k]; });
+    next.tx = {};
+    Object.keys(record.tx).forEach(function (k) { next.tx[k] = record.tx[k]; });
+    Object.keys(patch || {}).forEach(function (k) { next.tx[k] = patch[k]; });
+
+    var check = validate(next.tx, accounts || DEFAULT_ACCOUNTS);
+    if (!check.ok) return { ok: false, errors: check.errors, record: null };
+    return { ok: true, errors: [], record: next };
+  }
+
   return {
+    revise: revise,
     VERSION: VERSION,
     FOLDER: FOLDER,
     TYPES: TYPES,

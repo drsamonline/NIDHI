@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.14.0";
-  var BUILT = "2026-11-28T13:35:00Z";
+  var BUILD = "0.15.0";
+  var BUILT = "2026-11-28T14:10:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -826,12 +826,44 @@
     } else {
       html += "<h3>" + esc(t("money.byMonth", "By month")) + "</h3><table><thead><tr><th>" + esc(t("money.month", "Month")) +
         "</th><th class='num'>" + esc(t("money.in", "In")) + "</th><th class='num'>" + esc(t("money.out", "Out")) +
-        "</th><th class='num'>" + esc(t("money.net", "Net")) + "</th></tr></thead><tbody>" +
+        "</th><th class='num'>" + esc(t("money.net", "Net")) + "</th><th class='num'>" +
+        esc(t("money.closing", "Closing")) + "</th></tr></thead><tbody>" +
         months.map(function (m) {
           var net = m.in - m.out;
           return "<tr><td>" + esc(Dt ? Dt.formatMonth(m.month, state.lang) : m.month) + '</td><td class="num pos">₹' + Lg.rupees(m.in) + '</td><td class="num neg">₹' +
-            Lg.rupees(m.out) + '</td><td class="num ' + (net < 0 ? "neg" : "") + '">₹' + Lg.rupees(net) + "</td></tr>";
+            Lg.rupees(m.out) + '</td><td class="num ' + (net < 0 ? "neg" : "") + '">₹' + Lg.rupees(net) +
+            '</td><td class="num ' + (m.closing < 0 ? "neg" : "") + '">₹' + Lg.rupees(m.closing) + "</td></tr>";
         }).join("") + "</tbody></table>";
+      /* the individual transactions, so a wrong one can be found and fixed */
+      var txs = state.records.filter(function (r) { return r.tx && !r.deleted && !r.purged; })
+        .sort(function (a, b) { return String(b.tx.date || "").localeCompare(String(a.tx.date || "")); })
+        .slice(0, 20);
+      if (txs.length) {
+        html += "<h3>" + esc(t("money.recent", "Recent")) + "</h3><table><thead><tr><th>" +
+          esc(t("money.date", "Date")) + "</th><th>" + esc(t("money.note", "What for")) +
+          "</th><th class='num'>" + esc(t("money.total", "Total")) + "</th><th></th></tr></thead><tbody>" +
+          txs.map(function (r) {
+            if (state.editingTx === r.id) {
+              return '<tr class="txedit"><td colspan="4"><div class="txform">' +
+                '<input id="txe-amount" inputmode="decimal" value="' + esc((r.tx.amount / 100).toFixed(2)) + '" aria-label="' + esc(t("money.amount", "Amount")) + '">' +
+                '<select id="txe-from">' + names.map(function (a) {
+                  return '<option value="' + esc(a) + '"' + (a === r.tx.from ? " selected" : "") + ">" + esc(a) + "</option>";
+                }).join("") + "</select>" +
+                '<select id="txe-to">' + names.map(function (a) {
+                  return '<option value="' + esc(a) + '"' + (a === r.tx.to ? " selected" : "") + ">" + esc(a) + "</option>";
+                }).join("") + "</select>" +
+                '<input id="txe-note" value="' + esc(r.tx.note || "") + '" aria-label="' + esc(t("money.note", "What for")) + '">' +
+                '<button data-tx="save" data-id="' + esc(r.id) + '" class="primary">' + esc(t("money.saveTx", "Save")) + "</button>" +
+                '<button data-tx="cancel">' + esc(t("money.cancelTx", "Cancel")) + "</button></div></td></tr>";
+            }
+            return "<tr><td>" + esc(r.tx.date || "") + "</td><td>" + esc(r.tx.note || r.title || "") +
+              '</td><td class="num">₹' + Lg.rupees(r.tx.amount) + "</td>" +
+              '<td class="txacts"><button data-tx="edit" data-id="' + esc(r.id) + '" class="linkish">' +
+              esc(t("money.edit", "Edit")) + "</button>" +
+              ' <button data-tx="del" data-id="' + esc(r.id) + '" class="linkish danger">' +
+              esc(t("action.delete", "Delete")) + "</button></td></tr>";
+          }).join("") + "</tbody></table>";
+      }
       if (spend.length) {
         html += "<h3>" + esc(t("money.spendByAccount", "Spend by account")) + "</h3><table><thead><tr><th>" +
           esc(t("money.account", "Account")) + "</th><th class='num'>" + esc(t("money.total", "Total")) + "</th></tr></thead><tbody>" +
@@ -957,6 +989,42 @@
     state.sync = null;
     syncNote(t("sync.disconnected", "disconnected"));
     renderSync();
+  }
+
+  function editTx(e) {
+    var b = e.target.closest("[data-tx]");
+    if (!b) return;
+    var what = b.getAttribute("data-tx");
+    if (what === "cancel") { state.editingTx = null; renderMoney(); return; }
+    if (what === "edit") { state.editingTx = b.getAttribute("data-id"); renderMoney(); return; }
+    if (what === "del") {
+      var gone = state.records.filter(function (r) { return r.id === b.getAttribute("data-id"); })[0];
+      if (!gone || !confirm(tf("dialog.delete", { title: gone.title || gone.tx.note || "" }))) return;
+      put(N.remove(gone)).then(function () {
+        say(t("toast.txDeleted", "Transaction removed."), "good");
+        offerUndo("delete", function () { return put(gone); });
+        render();
+      });
+      return;
+    }
+    if (what !== "save") return;
+
+    var rec = state.records.filter(function (r) { return r.id === b.getAttribute("data-id"); })[0];
+    if (!rec) return;
+    var paise = Lg.toPaise($("txe-amount").value);
+    if (paise == null) { say(t("toast.notAnAmount", "That is not an amount."), "bad"); return; }
+    var res = Lg.revise(rec, {
+      amount: paise, from: $("txe-from").value, to: $("txe-to").value,
+      note: $("txe-note").value
+    });
+    if (!res.ok) { say(tf("toast.cannotPost", { errors: res.errors.join("; ") }), "bad"); return; }
+    var next = N.touch(rec, { tx: res.record.tx });
+    state.editingTx = null;
+    put(next).then(function () {
+      say(t("toast.txUpdated", "Transaction updated."), "good");
+      offerUndo("tx", function () { return put(rec); });
+      render();
+    });
   }
 
   function postTransaction(e) {
@@ -1520,6 +1588,7 @@
       if (g) gradeCurrent(Number(g.getAttribute("data-grade")));
     });
     $("tx-form").addEventListener("submit", postTransaction);
+    $("money-body").addEventListener("click", editTx);
     $("sync-form").addEventListener("submit", connectSync);
     $("sync-stop").addEventListener("click", stopSync);
     ["tx-from", "tx-to"].forEach(function (id) {

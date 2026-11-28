@@ -69,6 +69,8 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| Each month reports the closing balance, and the last one equals net worth | `L08` |
+| An edit to a posted transaction is revalidated like a new posting | `L09` |
 | Tags are ranked by how many live records carry them, and tombstones do not count | `M17` |
 | One patch can be applied to many records, and nothing else is touched | `M18` |
 | Bulk tagging adds and removes, never duplicates, and cleans the tag like the editor | `M19` |
@@ -118,6 +120,8 @@ are listed here so the distinction is visible rather than implied:
 - the preview replacing the textarea, and the word count and saved/unsaved state
 - a 400-record vault rendering one page of cards, with a count of what is left
 - saving a record not building the search index, and searching building it once
+- editing a posted transaction in place, with the books still balancing
+- an edit that cannot balance being refused
 
 ## What is not claimed
 
