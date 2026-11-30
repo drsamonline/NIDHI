@@ -448,6 +448,20 @@ ul.hardest { margin: 0 0 0 18px; padding: 0; font-size: .82rem; }
 ul.hardest li { margin: 3px 0; }
 .leech { border: 1px solid var(--warn, #b45309); background: var(--warn-tint, #fffbeb); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0 0 12px; font-size: .82rem; }
 
+/* the link map */
+svg.map { display: block; width: 100%; height: auto; max-height: 62vh; }
+svg.map line.edge { stroke: var(--line); stroke-width: 1; }
+svg.map g.node circle { fill: var(--muted); stroke: var(--surface); stroke-width: 1.5; cursor: pointer; }
+svg.map g.node:hover circle, svg.map g.node:focus circle { stroke: var(--accent); stroke-width: 2.5; outline: none; }
+svg.map g.node.orphan circle { fill: var(--surface); stroke: var(--faint); stroke-dasharray: 2 2; }
+svg.map g.node.f0 circle { fill: var(--accent); }
+svg.map g.node.f2 circle { fill: #2e7d32; }
+svg.map g.node.f3 circle { fill: #b45309; }
+svg.map g.node.f4 circle { fill: #1d4ed8; }
+svg.map g.node.f5 circle { fill: #6d28d9; }
+svg.map text.label { font-size: 9px; fill: var(--muted); text-anchor: middle; font-family: var(--mono); pointer-events: none; }
+svg.map circle.orphan-ring { fill: none; stroke: var(--line); stroke-dasharray: 3 5; stroke-width: 1; }
+
 </style>
 </head>
 <body>
@@ -467,6 +481,7 @@ ul.hardest li { margin: 3px 0; }
       <option value="gu">ગુ</option>
     </select>
     <button id="theme" title="Toggle light and dark" aria-label="Toggle light and dark">◐</button>
+    <button id="map-btn" title="Map the links" aria-label="Map the links">&#9673;</button>
     <button id="help-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
     <button id="model-btn" title="Model (optional)" aria-label="Model">✦</button>
     <button id="select-btn" title="Select several records">Select</button>
@@ -702,6 +717,17 @@ ul.hardest li { margin: 3px 0; }
 </div>
 
 <input id="e-file-input" type="file" multiple hidden>
+
+<div id="map-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="map-title">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h2 id="map-title">Map</h2>
+      <button id="map-close">Close</button>
+    </div>
+    <p class="mut" id="map-note" style="font-size:.82rem"></p>
+    <div id="map-body"></div>
+  </div>
+</div>
 
 <div id="help" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
   <div class="sheet-in">
@@ -2391,6 +2417,12 @@ function palette(opts) {
     "review.reviews": "{n} reviews",
     "review.hardest": "Keeps coming back",
     "review.lapseCount": "{n} lapses",
+    "map.title": "Map",
+    "map.note": "{n} records, {e} links, {orphans} with no links at all.",
+    "map.empty": "No records to map yet.",
+    "map.degree": "{n} links",
+    "map.alt": "A map of {n} records and the {e} links between them",
+    "map.dangling": "{n} link(s) point at a record nobody has written yet.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2749,6 +2781,12 @@ function palette(opts) {
     "review.reviews": "{n} दोहराव",
     "review.hardest": "बार-बार लौटने वाले",
     "review.lapseCount": "{n} चूक",
+    "map.title": "नक्शा",
+    "map.note": "{n} अभिलेख, {e} कड़ियाँ, {orphans} बिना किसी कड़ी के।",
+    "map.empty": "नक्शे के लिए कोई अभिलेख नहीं।",
+    "map.degree": "{n} कड़ियाँ",
+    "map.alt": "{n} अभिलेखों और उनके बीच की {e} कड़ियों का नक्शा",
+    "map.dangling": "{n} कड़ियाँ ऐसे अभिलेख की ओर हैं जो अभी लिखा नहीं गया।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -3107,6 +3145,12 @@ function palette(opts) {
     "review.reviews": "{n} પુનરાવર્તન",
     "review.hardest": "વારંવાર પાછાં આવતાં",
     "review.lapseCount": "{n} ચૂક",
+    "map.title": "નકશો",
+    "map.note": "{n} રેકોર્ડ, {e} કડીઓ, {orphans} કોઈ કડી વગરના.",
+    "map.empty": "નકશા માટે કોઈ રેકોર્ડ નથી.",
+    "map.degree": "{n} કડીઓ",
+    "map.alt": "{n} રેકોર્ડ અને તેમની વચ્ચેની {e} કડીઓનો નકશો",
+    "map.dangling": "{n} કડીઓ એવા રેકોર્ડ તરફ છે જે હજી લખાયો નથી.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -4251,6 +4295,180 @@ function palette(opts) {
     entries: entries,
     plain: plain,
     report: report
+  };
+});
+
+</script>
+<script>
+/* ../src/graph.js */
+/* nidhi — the shape of the vault.
+ *
+ * Records and the [[links]] between them, laid out so the structure is visible:
+ * what clusters, what links to what, and what nothing points at and points nowhere.
+ * An orphan is not a defect — a vault of loose notes is a legitimate way to keep
+ * one — but it is worth seeing.
+ *
+ * The layout is a small force simulation, deterministic on purpose: the same vault
+ * draws the same picture every time, so a change on screen means a change in the
+ * records rather than a change in the random seed.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiGraph = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+
+  /* Nodes and edges from live records. A link to a title nobody has is not an edge
+     and not an error — it is how you write a note about something you have not
+     written yet — so it is counted separately and drawn as nothing. */
+  function build(records, opts) {
+    opts = opts || {};
+    var parseLinks = opts.parseLinks || function (body) {
+      var out = [], re = /\[\[([^\[\]\n]{1,200})\]\]/g, m;
+      var s = String(body || "");
+      while ((m = re.exec(s)) !== null) {
+        var t = m[1].trim();
+        if (t && out.indexOf(t) === -1) out.push(t);
+      }
+      return out;
+    };
+
+    var live = (records || []).filter(function (r) { return r && !r.deleted && !r.purged && r.id; });
+    var byTitle = {};
+    live.forEach(function (r) { byTitle[String(r.title || "").trim().toLowerCase()] = r; });
+
+    var nodes = {}, edges = [], dangling = [];
+    live.forEach(function (r) {
+      nodes[r.id] = { id: r.id, title: r.title || "", folder: r.folder || "", out: 0, in: 0 };
+    });
+
+    var seen = {};
+    live.forEach(function (r) {
+      parseLinks(r.body).forEach(function (t) {
+        var target = byTitle[t.toLowerCase()];
+        if (!target) { dangling.push({ from: r.id, title: t }); return; }
+        if (target.id === r.id) return;
+        var key = r.id + "\u0000" + target.id;
+        if (seen[key]) return;
+        seen[key] = 1;
+        edges.push({ from: r.id, to: target.id });
+        nodes[r.id].out++;
+        nodes[target.id].in++;
+      });
+    });
+
+    var list = Object.keys(nodes).map(function (k) {
+      var n = nodes[k];
+      n.degree = n.in + n.out;
+      n.orphan = n.degree === 0;
+      return n;
+    }).sort(function (a, b) { return b.degree - a.degree || a.title.localeCompare(b.title); });
+
+    return {
+      nodes: list,
+      edges: edges,
+      dangling: dangling,
+      orphans: list.filter(function (n) { return n.orphan; }).length
+    };
+  }
+
+  /* Where to put the dots.
+   *
+   * Not a force simulation. I tried one: at this size the repulsion pushes every
+   * unlinked note to a corner, which draws a border with a few lines across the
+   * middle — a layout, and no use to anyone. What actually reads well is the
+   * structure itself:
+   *
+   *   - a connected group occupies one arc of the circle, so its links are short
+   *     chords and its members sit together;
+   *   - inside the group, the busiest note is nearest the centre;
+   *   - a note with one link sits further out, and a note with none sits on the
+   *     outer ring, where it belongs.
+   *
+   * It is deterministic, which a force layout with any jitter is not: the same
+   * vault draws the same picture, so a change on screen means a change in the
+   * records.
+   */
+  function layout(graph) {
+    var nodes = graph.nodes.slice();
+    var n = nodes.length;
+    if (!n) return [];
+    if (n === 1) return [{ id: nodes[0].id, x: 0.5, y: 0.5, degree: nodes[0].degree, orphan: nodes[0].orphan }];
+
+    var index = {}, adj = {};
+    nodes.forEach(function (node) { index[node.id] = node; adj[node.id] = []; });
+    graph.edges.forEach(function (e) {
+      if (!index[e.from] || !index[e.to]) return;
+      adj[e.from].push(e.to);
+      adj[e.to].push(e.from);
+    });
+
+    /* connected groups, biggest first */
+    var seen = {}, groups = [];
+    nodes.forEach(function (node) {
+      if (seen[node.id]) return;
+      var group = [], queue = [node.id];
+      seen[node.id] = true;
+      while (queue.length) {
+        var id = queue.shift();
+        group.push(id);
+        adj[id].forEach(function (next) {
+          if (!seen[next]) { seen[next] = true; queue.push(next); }
+        });
+      }
+      groups.push(group);
+    });
+    groups.sort(function (a, b) {
+      if (a.length !== b.length) return b.length - a.length;
+      return String(index[a[0]].title).localeCompare(String(index[b[0]].title));
+    });
+
+    var out = [], cursor = 0;
+    groups.forEach(function (group) {
+      group.sort(function (a, b) {
+        var da = index[a].degree, db = index[b].degree;
+        if (da !== db) return db - da;
+        return String(index[a].title).localeCompare(String(index[b].title));
+      });
+      group.forEach(function (id) {
+        var node = index[id];
+        var angle = (cursor / n) * Math.PI * 2 - Math.PI / 2;
+        cursor++;
+        /* orphans live on the outer ring; the more connected, the closer in */
+        var radius = node.orphan ? 0.42 : (node.degree === 1 ? 0.30 : 0.18);
+        out.push({
+          id: id,
+          x: 0.5 + Math.cos(angle) * radius,
+          y: 0.5 + Math.sin(angle) * radius,
+          degree: node.degree,
+          orphan: node.orphan
+        });
+      });
+    });
+
+    return out;
+  }
+
+  /* A colour per folder, stable across sessions, so the same folder is the same
+     colour in every picture. */
+  var FOLDER_ORDER = ["notes", "books", "health", "finance", "learning", "case", "journal"];
+  function folderIndex(folder) {
+    var i = FOLDER_ORDER.indexOf(folder);
+    if (i !== -1) return i;
+    var h = 0, s = String(folder || "");
+    for (var j = 0; j < s.length; j++) h = (h * 31 + s.charCodeAt(j)) % 997;
+    return FOLDER_ORDER.length + (h % 4);
+  }
+
+  return {
+    VERSION: VERSION,
+    build: build,
+    layout: layout,
+    folderIndex: folderIndex
   };
 });
 
@@ -6417,15 +6635,15 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.26.0";
-  var BUILT = "2026-11-30T07:15:00Z";
+  var BUILD = "0.27.0";
+  var BUILT = "2026-11-30T08:20:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
   var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM,
-      St = window.NidhiStatement, Cl = window.NidhiClinician;
+      St = window.NidhiStatement, Cl = window.NidhiClinician, Gr = window.NidhiGraph;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -8007,6 +8225,79 @@ function palette(opts) {
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
   }
 
+  /* ---------- the map ----------
+     Records as dots, links as lines. It answers a question the list cannot: what
+     is connected to what, and what is connected to nothing. */
+  function drawMap() {
+    if (!Gr) return;
+    var graph = Gr.build(state.records, { parseLinks: N.parseLinks });
+    var placed = Gr.layout(graph, { iterations: 220 });
+    var byId = {};
+    graph.nodes.forEach(function (n) { byId[n.id] = n; });
+
+    $("map-note").textContent = tf("map.note", {
+      n: graph.nodes.length, e: graph.edges.length, orphans: graph.orphans
+    });
+
+    if (!graph.nodes.length) {
+      $("map-body").innerHTML = '<p class="mut">' + esc(t("map.empty", "No records to map yet.")) + "</p>";
+      return;
+    }
+
+    var W = 720, H = 460, pad = 18;
+    var px = function (x) { return pad + x * (W - pad * 2); };
+    var py = function (y) { return pad + y * (H - pad * 2); };
+    var pos = {};
+    placed.forEach(function (p) { pos[p.id] = p; });
+
+    var edges = graph.edges.map(function (e) {
+      var a = pos[e.from], b = pos[e.to];
+      if (!a || !b) return "";
+      return '<line class="edge" x1="' + px(a.x).toFixed(1) + '" y1="' + py(a.y).toFixed(1) +
+        '" x2="' + px(b.x).toFixed(1) + '" y2="' + py(b.y).toFixed(1) + '"></line>';
+    }).join("");
+
+    var labelled = 0;
+    var dots = placed.map(function (p) {
+      var node = byId[p.id];
+      var r = 4 + Math.min(7, node.degree * 1.6);
+      var cx = px(p.x).toFixed(1), cy = py(p.y).toFixed(1);
+      /* a label for anything with a link, capped so a large vault does not turn
+         into a wall of text */
+      var label = (node.degree >= 1 && labelled < 14) && (labelled++, true)
+        ? '<text class="label" x="' + cx + '" y="' + (Number(cy) - r - 6).toFixed(1) + '">' +
+          esc(String(node.title || "").slice(0, 22)) + "</text>"
+        : "";
+      return '<g class="node f' + Gr.folderIndex(node.folder) + (node.orphan ? " orphan" : "") + '"' +
+        ' data-open="' + esc(node.id) + '" tabindex="0" role="button" aria-label="' +
+        esc(node.title + " · " + tf("map.degree", { n: node.degree })) + '">' +
+        '<circle cx="' + cx + '" cy="' + cy + '" r="' + r.toFixed(1) + '"></circle>' + label +
+        '<title>' + esc(node.title + " · " + tf("map.degree", { n: node.degree })) + "</title>" +
+        "</g>";
+    }).join("");
+
+    /* where the unlinked notes sit, so "nothing points here" is visible */
+    var ring = graph.orphans
+      ? '<circle class="orphan-ring" cx="' + (W / 2) + '" cy="' + (H / 2) + '" r="' +
+        (0.42 * (W - pad * 2)).toFixed(1) + '"></circle>'
+      : "";
+
+    $("map-body").innerHTML = '<svg class="map" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' +
+      esc(tf("map.alt", { n: graph.nodes.length, e: graph.edges.length })) + '">' + ring + edges + dots + "</svg>" +
+      (graph.dangling.length
+        ? '<p class="mut" style="font-size:.76rem;margin:8px 0 0">' +
+          esc(tf("map.dangling", { n: graph.dangling.length })) + "</p>" : "");
+  }
+
+  function openMap(opener) {
+    state.sheetOpener = opener || document.activeElement;
+    $("map-title").textContent = t("map.title", "Map");
+    $("map-close").textContent = t("action.close", "Close");
+    drawMap();
+    $("map-sheet").hidden = false;
+    $("map-close").focus();
+  }
+
   /* ---------- the clinician summary ----------
      A file the person can hand to somebody else. It is generated in the page and
      downloaded, so nothing leaves the device to produce it. */
@@ -8773,6 +9064,16 @@ function palette(opts) {
     $("e-preview-btn").addEventListener("click", togglePreview);
     $("e-draft-btn").addEventListener("click", draftFromText);
     $("clinician-btn").addEventListener("click", clinicianSummary);
+    $("map-btn").addEventListener("click", function (e) { openMap(e.currentTarget); });
+    $("map-close").addEventListener("click", function () { $("map-sheet").hidden = true; });
+    $("map-body").addEventListener("click", function (e) {
+      var g = e.target.closest("[data-open]");
+      if (!g) return;
+      var rec = state.records.filter(function (r) { return r.id === g.getAttribute("data-open"); })[0];
+      if (!rec) return;
+      $("map-sheet").hidden = true;
+      openEditor(rec);
+    });
     $("statement-open").addEventListener("click", openStatement);
     $("statement-close").addEventListener("click", function () {
       $("statement-panel").hidden = true;
@@ -8878,6 +9179,7 @@ function palette(opts) {
       var mod = e.ctrlKey || e.metaKey;
       /* Escape closes the topmost thing first: the help, then the editor. */
       if (e.key === "Escape") {
+        if (closeSheet("map-sheet")) { e.preventDefault(); return; }
         if (closeSheet("model-sheet")) { e.preventDefault(); return; }
         if (closeSheet("export-sheet")) { e.preventDefault(); return; }
         if (!$("import-sheet").hidden) { cancelImport(); e.preventDefault(); return; }

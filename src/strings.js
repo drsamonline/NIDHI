@@ -385,6 +385,12 @@
     "review.reviews": "{n} reviews",
     "review.hardest": "Keeps coming back",
     "review.lapseCount": "{n} lapses",
+    "map.title": "Map",
+    "map.note": "{n} records, {e} links, {orphans} with no links at all.",
+    "map.empty": "No records to map yet.",
+    "map.degree": "{n} links",
+    "map.alt": "A map of {n} records and the {e} links between them",
+    "map.dangling": "{n} link(s) point at a record nobody has written yet.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -743,6 +749,12 @@
     "review.reviews": "{n} दोहराव",
     "review.hardest": "बार-बार लौटने वाले",
     "review.lapseCount": "{n} चूक",
+    "map.title": "नक्शा",
+    "map.note": "{n} अभिलेख, {e} कड़ियाँ, {orphans} बिना किसी कड़ी के।",
+    "map.empty": "नक्शे के लिए कोई अभिलेख नहीं।",
+    "map.degree": "{n} कड़ियाँ",
+    "map.alt": "{n} अभिलेखों और उनके बीच की {e} कड़ियों का नक्शा",
+    "map.dangling": "{n} कड़ियाँ ऐसे अभिलेख की ओर हैं जो अभी लिखा नहीं गया।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -1101,6 +1113,12 @@
     "review.reviews": "{n} પુનરાવર્તન",
     "review.hardest": "વારંવાર પાછાં આવતાં",
     "review.lapseCount": "{n} ચૂક",
+    "map.title": "નકશો",
+    "map.note": "{n} રેકોર્ડ, {e} કડીઓ, {orphans} કોઈ કડી વગરના.",
+    "map.empty": "નકશા માટે કોઈ રેકોર્ડ નથી.",
+    "map.degree": "{n} કડીઓ",
+    "map.alt": "{n} રેકોર્ડ અને તેમની વચ્ચેની {e} કડીઓનો નકશો",
+    "map.dangling": "{n} કડીઓ એવા રેકોર્ડ તરફ છે જે હજી લખાયો નથી.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

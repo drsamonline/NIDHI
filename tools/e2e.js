@@ -765,6 +765,52 @@ srv.listen(0,async()=>{
      chart.width>200 && chart.height>50 && Math.abs(chart.width/chart.height - 640/150) < 0.8,
      chart.width+'x'+chart.height+' ratio '+(chart.width/chart.height).toFixed(2));
 
+  // ---- R45: the map shows the shape of the vault ----
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  await p.click('#map-btn');
+  await new Promise(r=>setTimeout(r,700));
+
+  const map = await p.evaluate(()=>{
+    const svg=document.querySelector('#map-body svg.map');
+    if(!svg) return null;
+    return {
+      nodes:svg.querySelectorAll('g.node').length,
+      edges:svg.querySelectorAll('line.edge').length,
+      orphans:svg.querySelectorAll('g.node.orphan').length,
+      ring:!!svg.querySelector('circle.orphan-ring'),
+      labels:svg.querySelectorAll('text.label').length,
+      alt:svg.getAttribute('aria-label'),
+      note:document.getElementById('map-note').textContent
+    };
+  });
+  ok('the map draws a node per record', map && map.nodes >= 3, JSON.stringify(map && map.nodes));
+  ok('and a line per link', map && map.edges >= 1, JSON.stringify(map && map.edges));
+  ok('an unlinked record is drawn as an orphan', map && map.orphans >= 1, JSON.stringify(map && map.orphans));
+  ok('with a ring marking where they sit', map && map.ring);
+  ok('the busiest notes are labelled', map && map.labels >= 1, JSON.stringify(map && map.labels));
+  ok('the map describes itself', /A map of/.test(map.alt || ''), map && map.alt);
+  ok('and counts what it drew', /records, .* links/.test(map.note || ''), map && map.note);
+
+  const openId = await p.evaluate(()=>{
+    const g=document.querySelector('#map-body g.node:not(.orphan)');
+    return g ? g.getAttribute('data-open') : null;
+  });
+  await p.evaluate(()=>{
+    const g=document.querySelector('#map-body g.node:not(.orphan)');
+    g.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  });
+  await new Promise(r=>setTimeout(r,700));
+  const opened = await p.evaluate(()=>({
+    sheet:document.getElementById('map-sheet').hidden,
+    editor:!document.getElementById('editor').hidden,
+    id:window.__nidhi.state.editing ? window.__nidhi.state.editing.id : null
+  }));
+  ok('clicking a node opens that record', opened.editor && opened.id===openId, JSON.stringify(opened));
+  ok('and closes the map', opened.sheet);
+  await p.evaluate(()=>{const c=document.getElementById('e-cancel'); if(c) c.click();});
+  await new Promise(r=>setTimeout(r,300));
+
   // ---- R37/R38: review history, and a leech that can be set aside ----
   await p.evaluate(()=>{
     const now = Date.now();

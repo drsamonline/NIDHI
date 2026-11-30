@@ -366,3 +366,17 @@ svg.chart circle.pt:hover { r: 5; }
 ul.hardest { margin: 0 0 0 18px; padding: 0; font-size: .82rem; }
 ul.hardest li { margin: 3px 0; }
 .leech { border: 1px solid var(--warn, #b45309); background: var(--warn-tint, #fffbeb); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0 0 12px; font-size: .82rem; }
+
+/* the link map */
+svg.map { display: block; width: 100%; height: auto; max-height: 62vh; }
+svg.map line.edge { stroke: var(--line); stroke-width: 1; }
+svg.map g.node circle { fill: var(--muted); stroke: var(--surface); stroke-width: 1.5; cursor: pointer; }
+svg.map g.node:hover circle, svg.map g.node:focus circle { stroke: var(--accent); stroke-width: 2.5; outline: none; }
+svg.map g.node.orphan circle { fill: var(--surface); stroke: var(--faint); stroke-dasharray: 2 2; }
+svg.map g.node.f0 circle { fill: var(--accent); }
+svg.map g.node.f2 circle { fill: #2e7d32; }
+svg.map g.node.f3 circle { fill: #b45309; }
+svg.map g.node.f4 circle { fill: #1d4ed8; }
+svg.map g.node.f5 circle { fill: #6d28d9; }
+svg.map text.label { font-size: 9px; fill: var(--muted); text-anchor: middle; font-family: var(--mono); pointer-events: none; }
+svg.map circle.orphan-ring { fill: none; stroke: var(--line); stroke-dasharray: 3 5; stroke-width: 1; }

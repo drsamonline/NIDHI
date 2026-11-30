@@ -356,10 +356,13 @@ drift apart.
       `[[link]]` that pointed at it, and the link health report is the only clue.
       *Done when:* renaming offers to rewrite the links that pointed at the old
       title.
-- [ ] **R45 · A link graph.** Backlinks are visible per record; the shape of the
-      vault is not.
-      *Done when:* a graph view draws records as nodes and links as edges, and
-      clicking a node opens the record.
+- [x] **R45 · A link graph.** *(done in v0.27.0 — records as dots, links as lines,
+      coloured by folder, labelled, with a dashed ring for the unlinked. Clicking a
+      node opens the record. **The layout is not a force simulation**: I built one
+      first and it pushed every unlinked note to a corner, which draws a border and
+      no information. A connected group now occupies one arc, the busiest note
+      nearest the centre, and the unlinked on the outer ring — deterministic, so a
+      change on screen means a change in the records.)*
 
 ## P4 — Sync
 

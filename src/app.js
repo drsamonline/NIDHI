@@ -9,15 +9,15 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.26.0";
-  var BUILT = "2026-11-30T07:15:00Z";
+  var BUILD = "0.27.0";
+  var BUILT = "2026-11-30T08:20:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
   var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM,
-      St = window.NidhiStatement, Cl = window.NidhiClinician;
+      St = window.NidhiStatement, Cl = window.NidhiClinician, Gr = window.NidhiGraph;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -1599,6 +1599,79 @@
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
   }
 
+  /* ---------- the map ----------
+     Records as dots, links as lines. It answers a question the list cannot: what
+     is connected to what, and what is connected to nothing. */
+  function drawMap() {
+    if (!Gr) return;
+    var graph = Gr.build(state.records, { parseLinks: N.parseLinks });
+    var placed = Gr.layout(graph, { iterations: 220 });
+    var byId = {};
+    graph.nodes.forEach(function (n) { byId[n.id] = n; });
+
+    $("map-note").textContent = tf("map.note", {
+      n: graph.nodes.length, e: graph.edges.length, orphans: graph.orphans
+    });
+
+    if (!graph.nodes.length) {
+      $("map-body").innerHTML = '<p class="mut">' + esc(t("map.empty", "No records to map yet.")) + "</p>";
+      return;
+    }
+
+    var W = 720, H = 460, pad = 18;
+    var px = function (x) { return pad + x * (W - pad * 2); };
+    var py = function (y) { return pad + y * (H - pad * 2); };
+    var pos = {};
+    placed.forEach(function (p) { pos[p.id] = p; });
+
+    var edges = graph.edges.map(function (e) {
+      var a = pos[e.from], b = pos[e.to];
+      if (!a || !b) return "";
+      return '<line class="edge" x1="' + px(a.x).toFixed(1) + '" y1="' + py(a.y).toFixed(1) +
+        '" x2="' + px(b.x).toFixed(1) + '" y2="' + py(b.y).toFixed(1) + '"></line>';
+    }).join("");
+
+    var labelled = 0;
+    var dots = placed.map(function (p) {
+      var node = byId[p.id];
+      var r = 4 + Math.min(7, node.degree * 1.6);
+      var cx = px(p.x).toFixed(1), cy = py(p.y).toFixed(1);
+      /* a label for anything with a link, capped so a large vault does not turn
+         into a wall of text */
+      var label = (node.degree >= 1 && labelled < 14) && (labelled++, true)
+        ? '<text class="label" x="' + cx + '" y="' + (Number(cy) - r - 6).toFixed(1) + '">' +
+          esc(String(node.title || "").slice(0, 22)) + "</text>"
+        : "";
+      return '<g class="node f' + Gr.folderIndex(node.folder) + (node.orphan ? " orphan" : "") + '"' +
+        ' data-open="' + esc(node.id) + '" tabindex="0" role="button" aria-label="' +
+        esc(node.title + " · " + tf("map.degree", { n: node.degree })) + '">' +
+        '<circle cx="' + cx + '" cy="' + cy + '" r="' + r.toFixed(1) + '"></circle>' + label +
+        '<title>' + esc(node.title + " · " + tf("map.degree", { n: node.degree })) + "</title>" +
+        "</g>";
+    }).join("");
+
+    /* where the unlinked notes sit, so "nothing points here" is visible */
+    var ring = graph.orphans
+      ? '<circle class="orphan-ring" cx="' + (W / 2) + '" cy="' + (H / 2) + '" r="' +
+        (0.42 * (W - pad * 2)).toFixed(1) + '"></circle>'
+      : "";
+
+    $("map-body").innerHTML = '<svg class="map" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' +
+      esc(tf("map.alt", { n: graph.nodes.length, e: graph.edges.length })) + '">' + ring + edges + dots + "</svg>" +
+      (graph.dangling.length
+        ? '<p class="mut" style="font-size:.76rem;margin:8px 0 0">' +
+          esc(tf("map.dangling", { n: graph.dangling.length })) + "</p>" : "");
+  }
+
+  function openMap(opener) {
+    state.sheetOpener = opener || document.activeElement;
+    $("map-title").textContent = t("map.title", "Map");
+    $("map-close").textContent = t("action.close", "Close");
+    drawMap();
+    $("map-sheet").hidden = false;
+    $("map-close").focus();
+  }
+
   /* ---------- the clinician summary ----------
      A file the person can hand to somebody else. It is generated in the page and
      downloaded, so nothing leaves the device to produce it. */
@@ -2365,6 +2438,16 @@
     $("e-preview-btn").addEventListener("click", togglePreview);
     $("e-draft-btn").addEventListener("click", draftFromText);
     $("clinician-btn").addEventListener("click", clinicianSummary);
+    $("map-btn").addEventListener("click", function (e) { openMap(e.currentTarget); });
+    $("map-close").addEventListener("click", function () { $("map-sheet").hidden = true; });
+    $("map-body").addEventListener("click", function (e) {
+      var g = e.target.closest("[data-open]");
+      if (!g) return;
+      var rec = state.records.filter(function (r) { return r.id === g.getAttribute("data-open"); })[0];
+      if (!rec) return;
+      $("map-sheet").hidden = true;
+      openEditor(rec);
+    });
     $("statement-open").addEventListener("click", openStatement);
     $("statement-close").addEventListener("click", function () {
       $("statement-panel").hidden = true;
@@ -2470,6 +2553,7 @@
       var mod = e.ctrlKey || e.metaKey;
       /* Escape closes the topmost thing first: the help, then the editor. */
       if (e.key === "Escape") {
+        if (closeSheet("map-sheet")) { e.preventDefault(); return; }
         if (closeSheet("model-sheet")) { e.preventDefault(); return; }
         if (closeSheet("export-sheet")) { e.preventDefault(); return; }
         if (!$("import-sheet").hidden) { cancelImport(); e.preventDefault(); return; }

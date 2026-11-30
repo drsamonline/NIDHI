@@ -5,6 +5,13 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.27.0] — 2026-11-30
+
+### Added
+- **A map of the links.** Records as dots, `[[links]]` as lines, coloured by folder,
+  with the connected notes labelled and a dashed ring for the ones nothing points at
+  and that point nowhere. Clicking a node opens it.
+
 ## [0.26.0] — 2026-11-30
 
 ### Added
