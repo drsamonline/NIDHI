@@ -765,6 +765,43 @@ srv.listen(0,async()=>{
      chart.width>200 && chart.height>50 && Math.abs(chart.width/chart.height - 640/150) < 0.8,
      chart.width+'x'+chart.height+' ratio '+(chart.width/chart.height).toFixed(2));
 
+  // ---- R37/R38: review history, and a leech that can be set aside ----
+  await p.evaluate(()=>{
+    const now = Date.now();
+    let bad = window.Nidhi.newRecord({title:'Leech card', folder:'learning', body:'answer', tags:['bio']},{id:'leech-e2e'});
+    for (let i = 0; i < 9; i++) bad = window.NidhiCards.grade(bad, 1, now - (18 - i) * 86400000);
+    return window.__nidhi.put(bad);
+  });
+  await new Promise(r=>setTimeout(r,900));
+  await p.evaluate(()=>document.querySelector('[data-view="review"]').click());
+  await new Promise(r=>setTimeout(r,600));
+
+  const hist = await p.evaluate(()=>{
+    const host = document.getElementById('review-history');
+    return {
+      text: host.textContent,
+      bars: host.querySelectorAll('.bars i').length,
+      filled: host.querySelectorAll('.bars i.has').length,
+      hard: host.querySelectorAll('ul.hardest li').length,
+      hasAction: !!host.querySelector('[data-suspend]')
+    };
+  });
+  ok('the review history is shown', /Last 14 days|पिछले 14|છેલ્લા 14/.test(hist.text), hist.text.slice(0,60));
+  ok('with a bar per day', hist.bars===14, 'bars='+hist.bars);
+  ok('and the days with reviews marked', hist.filled>=1 && hist.filled<=14, 'filled='+hist.filled);
+  ok('the hardest cards are listed', hist.hard>=1, 'hard='+hist.hard);
+  ok('a leech offers to be set aside', hist.hasAction, hist.text.slice(0,120));
+
+  const suspendedBefore = await p.evaluate(()=>window.__nidhi.state.records.filter(r=>r.srs && r.srs.suspended).length);
+  await p.evaluate(()=>document.querySelector('[data-suspend]').click());
+  await new Promise(r=>setTimeout(r,1200));
+  const leechAfter = await p.evaluate(()=>({
+    suspended: window.__nidhi.state.records.filter(r=>r.srs && r.srs.suspended).length,
+    inQueue: window.__nidhi.state.records.some(r=>r.id==='leech-e2e' && r.srs && r.srs.suspended)
+  }));
+  ok('setting it aside suspends it', leechAfter.suspended===suspendedBefore+1, suspendedBefore+' -> '+leechAfter.suspended);
+  ok('and it is marked on the record', leechAfter.inQueue);
+
   // ---- R36: a deck is a tag, and the queue can be one deck ----
   await p.evaluate(()=>{
     const mk=(t,tags)=>{

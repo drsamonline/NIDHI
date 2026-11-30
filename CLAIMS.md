@@ -69,6 +69,8 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| Every review is recorded, and a day with none is counted as zero | `C08` |
+| A card failed eight times is set aside, and can be brought back | `C09` |
 | A deck is a tag, a card with two tags is in both, and the queue can be one deck | `C07` |
 | A clinician summary is one escaped page that says it is not a diagnosis | `R03`, `R04` |
 | A sealed record contributes its existence, not its text | `R02` |
@@ -163,6 +165,8 @@ workflow is still a claim worth naming:
   text description
 - a clinician summary built, downloaded and opened, carrying the disclaimer
 - a deck chosen, the queue narrowing to it, and the choice surviving a reload
+- the fourteen-day history drawn as one bar per day, and a leech set aside from the
+  list of cards that keep coming back
 
 ## What is not claimed
 

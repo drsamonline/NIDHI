@@ -5,6 +5,16 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.26.0] — 2026-11-30
+
+### Added
+- **Review history.** The scheduler now keeps the last fifty reviews per card, and
+  the review view shows the last fortnight as a bar per day, with the cards that
+  keep coming back listed underneath.
+- **Leech handling.** A card failed eight times is set aside rather than served
+  forever — visibly, with the reason, and with a way back that resets the failures
+  instead of returning it due immediately.
+
 ## [0.25.0] — 2026-11-30
 
 ### Added

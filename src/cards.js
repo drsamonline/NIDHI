@@ -50,6 +50,86 @@
     return (rec.tags || []).indexOf(deck) !== -1;
   }
 
+  /* ---------- leeches ----------
+     A card failed eight times has not been learned by being shown again; it has
+     been learned by being rewritten, or it should not be a card. Rather than
+     serving it forever, it is set aside — visibly, with the reason, and with a way
+     back — so the queue stops being a treadmill. */
+  var LEECH_AT = 8;
+
+  function isLeech(rec, at) {
+    var c = cardFor(rec);
+    return (c.lapses || 0) >= (at == null ? LEECH_AT : at);
+  }
+
+  function suspended(rec) {
+    return !!(rec && rec.srs && rec.srs.suspended);
+  }
+
+  function leeches(records, at) {
+    return (records || []).filter(isCard).filter(function (r) { return isLeech(r, at) && !suspended(r); })
+      .sort(function (a, b) { return (cardFor(b).lapses || 0) - (cardFor(a).lapses || 0); });
+  }
+
+  function suspend(rec, now) {
+    var out = {};
+    Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
+    out.srs = Object.assign({}, cardFor(rec), { suspended: true });
+    out.updated = new Date(now == null ? Date.now() : now).toISOString();
+    return out;
+  }
+
+  function resume(rec, now) {
+    var out = {};
+    Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
+    var c = Object.assign({}, cardFor(rec));
+    delete c.suspended;
+    /* coming back is a fresh start at the same ease, not a card that is still due
+       for the failure that sent it away */
+    c.lapses = 0;
+    c.interval = 1;
+    c.due = (now == null ? Date.now() : now) + 86400000;
+    out.srs = c;
+    out.updated = new Date(now == null ? Date.now() : now).toISOString();
+    return out;
+  }
+
+  /* Reviews per day, newest last, for the last `days` days. A day with no reviews
+     is present with a zero, because a gap is information. */
+  function history(records, days, now) {
+    days = days || 14;
+    now = now == null ? Date.now() : now;
+    var byDay = {};
+    for (var i = days - 1; i >= 0; i--) {
+      byDay[new Date(now - i * 86400000).toISOString().slice(0, 10)] = { date: null, n: 0, again: 0, good: 0, easy: 0 };
+    }
+    (records || []).filter(isCard).forEach(function (r) {
+      ((r.srs && r.srs.history) || []).forEach(function (h) {
+        var day = new Date(h.at).toISOString().slice(0, 10);
+        var slot = byDay[day];
+        if (!slot) return;
+        slot.n++;
+        if (h.q < 3) slot.again++;
+        else if (h.q < 5) slot.good++;
+        else slot.easy++;
+      });
+    });
+    return Object.keys(byDay).sort().map(function (k) {
+      var d = byDay[k];
+      d.date = k;
+      return d;
+    });
+  }
+
+  /* The cards that keep coming back, worst first. */
+  function hardest(records, n) {
+    return (records || []).filter(isCard)
+      .map(function (r) { return { record: r, lapses: cardFor(r).lapses || 0, reps: cardFor(r).reps || 0 }; })
+      .filter(function (x) { return x.lapses > 0; })
+      .sort(function (a, b) { return b.lapses - a.lapses || b.reps - a.reps; })
+      .slice(0, n || 5);
+  }
+
   function decks(records, now) {
     now = now == null ? Date.now() : now;
     var cards = (records || []).filter(isCard);
@@ -81,7 +161,9 @@
   function due(records, now, opts) {
     now = now == null ? Date.now() : now;
     var deck = opts && opts.deck;
+    var withLeeches = !!(opts && opts.leeches);
     return (records || []).filter(isCard).filter(function (r) { return inDeck(r, deck); })
+      .filter(function (r) { return withLeeches || !suspended(r); })
       .filter(function (r) { return isDue(r, now); })
       .sort(function (a, b) {
         var ca = cardFor(a), cb = cardFor(b);
@@ -107,6 +189,13 @@
       due: next.due,
       last: next.last
     };
+    /* A short history, because "how many did I do today" and "which card keeps
+       beating me" cannot be answered from the latest state alone. Fifty entries
+       is months of reviews for one card and costs a few kilobytes. */
+    var hist = (rec.srs && rec.srs.history) || [];
+    hist = hist.concat([{ at: now, q: quality }]).slice(-50);
+    out.srs.history = hist;
+    if (rec.srs && rec.srs.suspended) out.srs.suspended = true;
     out.reviewed = new Date(now).toISOString();
     out.updated = new Date(now).toISOString();
     return out;
@@ -147,6 +236,14 @@
     isDue: isDue,
     due: due,
     decks: decks,
+    isLeech: isLeech,
+    leeches: leeches,
+    suspend: suspend,
+    resume: resume,
+    suspended: suspended,
+    history: history,
+    hardest: hardest,
+    LEECH_AT: LEECH_AT,
     inDeck: inDeck,
     grade: grade,
     stats: stats

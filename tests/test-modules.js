@@ -412,6 +412,75 @@ const DAY = 86400000;
   ok("C07 inDeck agrees", Cards.inDeck({ tags: ["a"] }, "a") && !Cards.inDeck({ tags: ["a"] }, "b"));
 }
 
+/* C08 — the review history says how the studying is going */
+{
+  const now = Date.parse("2026-11-30T06:00:00Z");
+  let rec = { id: "a", folder: "learning", title: "a", body: "b", tags: ["x"], created: "2026-11-01T00:00:00Z" };
+
+  eq("C08 a new card has no history", (rec.srs && rec.srs.history) || [], []);
+
+  rec = Cards.grade(rec, 1, now - 2 * 86400000);
+  rec = Cards.grade(rec, 4, now - 86400000);
+  rec = Cards.grade(rec, 5, now);
+  eq("C08 every review is recorded", rec.srs.history.length, 3);
+  eq("C08 with what was answered", rec.srs.history.map(h => h.q), [1, 4, 5]);
+
+  const days = Cards.history([rec], 3, now);
+  eq("C08 three days are returned", days.length, 3);
+  eq("C08 a day with a failure counts it", days[0].again, 1);
+  eq("C08 a day with a good counts it", days[1].good, 1);
+  eq("C08 a day with an easy counts it", days[2].easy, 1);
+
+  const empty = Cards.history([rec], 5, now);
+  eq("C08 a day with nothing is present", empty.length, 5);
+  eq("C08 and counts zero", empty[0].n, 0);
+  eq("C08 days are in order", empty.map(d => d.date), empty.map(d => d.date).slice().sort());
+
+  /* the log does not grow without limit */
+  let many = rec;
+  for (let i = 0; i < 80; i++) many = Cards.grade(many, 4, now + i * 1000);
+  eq("C08 the history is capped", many.srs.history.length, 50);
+
+  eq("C08 the hardest list is empty with no lapses",
+     Cards.hardest([{ id: "b", folder: "learning", title: "b", body: "b", created: "2026-11-01T00:00:00Z" }]).length, 0);
+}
+
+/* C09 — a leech is set aside, visibly, with a way back */
+{
+  const now = Date.parse("2026-11-30T06:00:00Z");
+  let bad = { id: "bad", folder: "learning", title: "bad", body: "b", tags: ["x"], created: "2026-11-01T00:00:00Z" };
+  let good = { id: "good", folder: "learning", title: "good", body: "b", tags: ["x"], created: "2026-11-01T00:00:00Z" };
+  for (let i = 0; i < Cards.LEECH_AT; i++) bad = Cards.grade(bad, 1, now - i * 1000);
+  good = Cards.grade(good, 4, now);
+
+  ok("C09 a card failed often is a leech", Cards.isLeech(bad), "lapses=" + bad.srs.lapses);
+  ok("C09 a card answered well is not", !Cards.isLeech(good));
+  eq("C09 the leech list names it", Cards.leeches([bad, good]).map(r => r.id), ["bad"]);
+  eq("C09 and is ordered by how bad", Cards.leeches([bad, good])[0].srs.lapses, Cards.LEECH_AT);
+
+  const quiet = Cards.suspend(bad, now);
+  ok("C09 suspending marks it", Cards.suspended(quiet));
+  eq("C09 a suspended card is out of the queue", Cards.due([quiet], now).length, 0);
+  /* SM-2 pushes a failed card out by a day, so ask after that */
+  const later = now + 3 * 86400000;
+  eq("C09 but can still be asked for", Cards.due([quiet], later, { leeches: true }).length, 1);
+  eq("C09 and stays out of the ordinary queue", Cards.due([quiet], later).length, 0);
+  eq("C09 and is no longer offered as a leech", Cards.leeches([quiet]).length, 0);
+
+  const back = Cards.resume(quiet, now);
+  ok("C09 resuming clears the flag", !Cards.suspended(back));
+  eq("C09 and resets the failures", back.srs.lapses, 0);
+  eq("C09 with a day before it returns", back.srs.due - now, 86400000);
+  eq("C09 so it is not due immediately", Cards.due([back], now).length, 0);
+  ok("C09 the original record is untouched", !Cards.suspended(bad));
+
+  /* the threshold is a parameter, so a deck can be stricter */
+  let mild = { id: "mild", folder: "learning", title: "m", body: "b", created: "2026-11-01T00:00:00Z" };
+  for (let i = 0; i < 3; i++) mild = Cards.grade(mild, 1, now - i * 1000);
+  ok("C09 a lower threshold catches it sooner", Cards.isLeech(mild, 3), "lapses=" + mild.srs.lapses);
+  ok("C09 and the default does not", !Cards.isLeech(mild));
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi modules — " + (pass + fail) + " checks");

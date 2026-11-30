@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.25.0";
-  var BUILT = "2026-11-30T06:10:00Z";
+  var BUILD = "0.26.0";
+  var BUILT = "2026-11-30T07:15:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -747,15 +747,24 @@
         " <b>" + d.due + "</b><span class='mut'>/" + d.total + "</span></button>";
     }).join("");
 
+    drawReviewHistory();
     var card = host;
     var rec = list[0];
+
+    /* a leech gets a banner rather than a silent eighth showing */
+    var banner = Cards.isLeech(rec) && !Cards.suspended(rec)
+      ? '<div class="leech"><b>' + esc(t("review.leech", "This card keeps coming back.")) + "</b> " +
+        esc(tf("review.leechHint", { n: Cards.cardFor(rec).lapses })) +
+        '<div class="actions" style="margin-top:8px"><button data-leech="suspend">' +
+        esc(t("review.setAside", "Set it aside")) + "</button></div></div>"
+      : "";
     if (!state.reviewOpen) {
-      card.innerHTML = '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
+      card.innerHTML = banner + '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
         '<div class="actions"><button id="r-show" class="primary">' + esc(t("action.showAnswer", "Show answer")) + "</button></div>";
       return;
     }
     var c = Cards.cardFor(rec);
-    card.innerHTML = '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
+    card.innerHTML = banner + '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
       '<div class="back">' + esc(rec.body || t("review.noText", "(no text)")) + "</div>" +
       '<div class="statline" style="margin-top:12px"><span>' + esc(tf("review.times", { n: c.reps })) +
       "</span><span>" + esc(t("review.lapses", "lapses")) + " <b>" + c.lapses +
@@ -764,6 +773,51 @@
         return '<button class="grade-' + g.key + '" data-grade="' + g.quality + '" title="' +
           esc(t("grade." + g.key + "Hint", g.hint)) + '">' + esc(t("grade." + g.key, g.label)) + "</button>";
       }).join("") + "</div>";
+  }
+
+  /* Two panels under the card: what the last fortnight looked like, and the cards
+     that keep coming back. Both are built from the history the scheduler now keeps. */
+  function drawReviewHistory() {
+    var host = $("review-history");
+    if (!host) return;
+    var days = Cards.history(state.records, 14);
+    var total = days.reduce(function (a, d) { return a + d.n; }, 0);
+    var leeches = Cards.leeches(state.records);
+    var hardest = Cards.hardest(state.records, 5);
+
+    if (!total && !leeches.length && !hardest.length) { host.innerHTML = ""; return; }
+
+    var peak = Math.max.apply(null, days.map(function (d) { return d.n; }).concat([1]));
+    host.innerHTML =
+      '<h3 style="font-size:1rem;margin:18px 0 6px">' + esc(t("review.last14", "Last 14 days")) +
+      ' <span class="mut" style="font-weight:400;font-size:.78rem">' + esc(tf("review.reviews", { n: total })) + "</span></h3>" +
+      '<div class="bars">' + days.map(function (d) {
+        var h = Math.round((d.n / peak) * 100);
+        return '<i class="' + (d.n ? "has" : "") + '" style="height:' + Math.max(d.n ? 8 : 2, h) + '%" title="' +
+          esc(d.date + " · " + tf("review.reviews", { n: d.n })) + '"></i>';
+      }).join("") + "</div>" +
+      (hardest.length ? "<h3 style='font-size:1rem;margin:16px 0 6px'>" + esc(t("review.hardest", "Keeps coming back")) + "</h3>" +
+        "<ul class='hardest'>" + hardest.map(function (h) {
+          return "<li>" + esc(h.record.title || t("list.untitled", "Untitled")) +
+            " <span class='mut'>" + esc(tf("review.lapseCount", { n: h.lapses })) + "</span>" +
+            (Cards.isLeech(h.record) && !Cards.suspended(h.record)
+              ? ' <button class="linkish" data-suspend="' + esc(h.record.id) + '">' +
+                esc(t("review.setAside", "Set it aside")) + "</button>"
+              : "") + "</li>";
+        }).join("") + "</ul>" : "");
+  }
+
+  function suspendCard(id) {
+    var found = id
+      ? state.records.filter(function (r) { return r.id === id; })[0]
+      : Cards.due(state.records, null, { deck: state.deck })[0];
+    if (!found) return;
+    var rec = Cards.suspend(found);
+    state.reviewOpen = false;
+    put(rec).then(function () {
+      say(t("review.setAsideDone", "Set aside. It is out of the queue, and you can bring it back."), "good");
+      render();
+    });
   }
 
   function gradeCurrent(quality) {
@@ -2347,6 +2401,16 @@
       if (b.hasAttribute("data-folder")) applySuggestionFolder(b.getAttribute("data-folder"));
       if (b.hasAttribute("data-tag")) applySuggestionTag(b.getAttribute("data-tag"));
     });
+    $("review-body").addEventListener("click", function (e) {
+      var leech = e.target.closest("[data-leech]");
+      if (leech && leech.getAttribute("data-leech") === "suspend") suspendCard(null);
+    });
+
+    $("review-history").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-suspend]");
+      if (b) suspendCard(b.getAttribute("data-suspend"));
+    });
+
     $("review-decks").addEventListener("click", function (e) {
       var deck = e.target.closest("[data-deck]");
       if (!deck) return;

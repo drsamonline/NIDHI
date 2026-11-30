@@ -311,12 +311,13 @@ drift apart.
       is in both decks. **The daily cap is not built**: a deck has counts but no
       limit on how many cards it will serve in a day, and that stays on R37's
       neighbour list rather than being implied here.)*
-- [ ] **R37 · Review history and hardest cards.** SM-2 state exists per card; there
-      is no view of how you are doing or which cards keep lapsing.
-      *Done when:* a stats panel shows reviews per day and the cards with the most
-      lapses.
-- [ ] **R38 · Leech handling.** A card you fail ten times will keep coming back
-      forever.
+- [x] **R37 · Review history and hardest cards.** *(done in v0.26.0 — the last fifty
+      reviews per card are kept, the last fortnight is drawn as a bar per day with
+      empty days at zero, and the five cards with the most lapses are listed.)*
+- [x] **R38 · Leech handling.** *(done in v0.26.0 — a card failed eight times is
+      flagged, offered a way out rather than served forever, and can be set aside.
+      Setting aside is reversible and resets the failures, so coming back is a fresh
+      start rather than an immediate re-fail. The threshold is a parameter.)*
       *Done when:* a card past a configurable lapse threshold is suspended and
       flagged for rewriting.
 

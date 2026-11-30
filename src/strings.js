@@ -377,6 +377,14 @@
     "clinician.name": "Name to put on the summary (leave empty to omit):",
     "clinician.made": "Made {name}. Open it and print, or send it as it is.",
     "review.allDecks": "All",
+    "review.leech": "This card keeps coming back.",
+    "review.leechHint": "Failed {n} times. Showing it again is not teaching it — rewrite the card, or set it aside.",
+    "review.setAside": "Set it aside",
+    "review.setAsideDone": "Set aside. It is out of the queue, and you can bring it back.",
+    "review.last14": "Last 14 days",
+    "review.reviews": "{n} reviews",
+    "review.hardest": "Keeps coming back",
+    "review.lapseCount": "{n} lapses",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -727,6 +735,14 @@
     "clinician.name": "सारांश पर नाम (खाली छोड़ने पर नाम नहीं आएगा):",
     "clinician.made": "{name} बनाई गई। खोलकर छापें या जैसी है वैसी भेजें।",
     "review.allDecks": "सभी",
+    "review.leech": "यह कार्ड बार-बार लौट रहा है।",
+    "review.leechHint": "{n} बार असफल। बार-बार दिखाना इसे सिखा नहीं रहा — कार्ड फिर से लिखें, या इसे अलग रखें।",
+    "review.setAside": "अलग रखें",
+    "review.setAsideDone": "अलग रखा गया। यह कतार से हट गया, और आप इसे वापस ला सकते हैं।",
+    "review.last14": "पिछले 14 दिन",
+    "review.reviews": "{n} दोहराव",
+    "review.hardest": "बार-बार लौटने वाले",
+    "review.lapseCount": "{n} चूक",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -1077,6 +1093,14 @@
     "clinician.name": "સારાંશ પર નામ (ખાલી છોડવાથી નામ નહીં આવે):",
     "clinician.made": "{name} બનાવ્યું. ખોલીને છાપો અથવા જેમ છે તેમ મોકલો.",
     "review.allDecks": "બધા",
+    "review.leech": "આ કાર્ડ વારંવાર પાછું આવે છે.",
+    "review.leechHint": "{n} વાર નિષ્ફળ. વારંવાર બતાવવાથી તે શીખાતું નથી — કાર્ડ ફરી લખો, અથવા તેને બાજુ પર રાખો.",
+    "review.setAside": "બાજુ પર રાખો",
+    "review.setAsideDone": "બાજુ પર રાખ્યું. તે કતારમાંથી નીકળી ગયું, અને તમે તેને પાછું લાવી શકો છો.",
+    "review.last14": "છેલ્લા 14 દિવસ",
+    "review.reviews": "{n} પુનરાવર્તન",
+    "review.hardest": "વારંવાર પાછાં આવતાં",
+    "review.lapseCount": "{n} ચૂક",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
