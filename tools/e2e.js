@@ -765,6 +765,47 @@ srv.listen(0,async()=>{
      chart.width>200 && chart.height>50 && Math.abs(chart.width/chart.height - 640/150) < 0.8,
      chart.width+'x'+chart.height+' ratio '+(chart.width/chart.height).toFixed(2));
 
+  // ---- R40: a follow-up belongs to the episode it followed up ----
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  await p.click('#new');
+  await p.waitForSelector('#editor:not([hidden])');
+  await new Promise(r=>setTimeout(r,300));
+  ok('the follow-up fields are hidden for a note', await p.$eval('#e-followup', e=>e.hidden));
+
+  await p.evaluate(()=>{
+    document.getElementById('e-title').value='Migraine episode';
+    document.getElementById('e-body').value='left sided, worse at night';
+    document.getElementById('e-folder').value='health';
+    document.getElementById('e-folder').dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  await new Promise(r=>setTimeout(r,400));
+  ok('and appear when the folder becomes health', !(await p.$eval('#e-followup', e=>e.hidden)));
+
+  await p.evaluate(()=>{
+    document.getElementById('e-remedy').value='Ars. alb.';
+    document.getElementById('e-potency').value='30C';
+    document.getElementById('e-response').value='better in two days';
+  });
+  await p.click('#e-save');
+  await new Promise(r=>setTimeout(r,1000));
+
+  const storedFu = await p.evaluate(()=>{
+    const r=window.__nidhi.state.records.find(x=>x.title==='Migraine episode');
+    return r ? r.followUp : null;
+  });
+  ok('the follow-up is saved with the record', storedFu && storedFu.remedy==='Ars. alb.',
+     JSON.stringify(storedFu));
+  ok('with its potency and response', storedFu && storedFu.potency==='30C' && /better/.test(storedFu.response),
+     JSON.stringify(storedFu));
+
+  await p.evaluate(()=>document.querySelector('[data-view="health"]').click());
+  await new Promise(r=>setTimeout(r,600));
+  const shownFu = await p.evaluate(()=>document.getElementById('health-followups').textContent);
+  ok('the health view lists it', /Migraine episode/.test(shownFu), shownFu.slice(0,80));
+  ok('with the remedy and potency', /Ars\. alb\. 30C/.test(shownFu), shownFu.slice(0,80));
+  ok('and the response', /better in two days/.test(shownFu), shownFu.slice(0,80));
+
   // ---- R34: the currency is a setting, not an assumption ----
   await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
   await new Promise(r=>setTimeout(r,400));

@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.33.0";
-  var BUILT = "2026-11-30T14:20:00Z";
+  var BUILD = "0.34.0";
+  var BUILT = "2026-11-30T15:20:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -849,6 +849,21 @@
 
     $("health-spark").innerHTML = severityChartSVG(TL.severityChart(state.records));
 
+    var fus = TL.followUps ? TL.followUps(state.records) : [];
+    var fuHtml = fus.length
+      ? '<h3 style="font-size:1rem;margin:16px 0 6px">' + esc(t("health.followUps", "Follow-ups")) + "</h3>" +
+        '<div class="fus">' + fus.slice(-12).reverse().map(function (f) {
+          var bits = [f.remedy, f.potency].filter(Boolean).join(" ");
+          return '<div class="fu"><div class="when">' + esc(dateLabel(f.date)) + "</div>" +
+            "<b>" + esc(f.record.title || t("list.untitled", "Untitled")) + "</b>" +
+            (bits ? ' <span class="sev">' + esc(bits) + "</span>" : "") +
+            (f.response ? " · " + esc(f.response) : "") +
+            (f.note ? '<div class="mut" style="font-size:.78rem">' + esc(f.note) + "</div>" : "") +
+            "</div>";
+        }).join("") + "</div>"
+      : "";
+    $("health-followups").innerHTML = fuHtml;
+
     var shownEv = ev.slice(0, state.healthShown);
     $("health-timeline").innerHTML = '<div class="tl">' + shownEv.map(function (e) {
       return '<div class="ev"><div class="when">' + esc(dateLabel(e.date)) + "</div>" +
@@ -1322,6 +1337,7 @@
     $("e-preview").hidden = true;
     $("e-body").hidden = false;
     $("e-preview-btn").textContent = t("editor.preview", "Preview");
+    drawFollowUp();
     drawEditorState();
     drawFiles();
     drawLmButton();
@@ -1567,6 +1583,8 @@
       folder: $("e-folder").value,
       tags: $("e-tags").value
     });
+    var fu = readFollowUp(next);
+    if (fu) next.followUp = fu; else delete next.followUp;
     var v = N.validate(next);
     if (!v.ok) { say(tf("toast.cannotSave", { errors: v.errors.join("; ") }), "bad"); return; }
 
@@ -1973,6 +1991,35 @@
     if (b < 1024) return b + " B";
     if (b < 1024 * 1024) return Math.round(b / 1024) + " KB";
     return (b / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  /* A follow-up only makes sense on a health record, so the fields only appear
+     there. Empty fields mean no follow-up rather than an empty one. */
+  function drawFollowUp() {
+    var host = $("e-followup");
+    if (!host) return;
+    var rec = state.editing;
+    var isHealth = !!(rec && rec.folder === "health");
+    host.hidden = !isHealth;
+    if (!isHealth) return;
+    var f = (rec && rec.followUp) || {};
+    $("e-remedy").value = f.remedy || "";
+    $("e-potency").value = f.potency || "";
+    $("e-response").value = f.response || "";
+    $("e-fu-note").value = f.note || "";
+  }
+
+  function readFollowUp(rec) {
+    if (!rec || rec.folder !== "health") return null;
+    var f = {
+      remedy: $("e-remedy").value.trim(),
+      potency: $("e-potency").value.trim(),
+      response: $("e-response").value.trim(),
+      note: $("e-fu-note").value.trim()
+    };
+    if (!f.remedy && !f.potency && !f.response && !f.note) return null;
+    f.date = (rec.followUp && rec.followUp.date) || rec.created;
+    return f;
   }
 
   function drawFiles() {
@@ -2606,6 +2653,11 @@
     $("e-preview-btn").addEventListener("click", togglePreview);
     $("e-draft-btn").addEventListener("click", draftFromText);
     $("clinician-btn").addEventListener("click", clinicianSummary);
+    $("e-folder").addEventListener("change", function () {
+      /* a follow-up only belongs on a health record, so the fields follow the folder */
+      if (state.editing) state.editing = Object.assign({}, state.editing, { folder: $("e-folder").value });
+      drawFollowUp();
+    });
     $("currency").addEventListener("change", function () {
       Loom.storage.set("currency", $("currency").value);
       renderMoney();

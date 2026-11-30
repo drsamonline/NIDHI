@@ -5,6 +5,14 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.34.0] — 2026-11-30
+
+### Added
+- **Follow-ups.** A health record can carry what followed: remedy, potency, response
+  and a note. They appear in the health view as their own list, and case-kit is
+  handed them when the case is built — it has supported them from the start and the
+  app ignored them.
+
 ## [0.33.0] — 2026-11-30
 
 ### Added

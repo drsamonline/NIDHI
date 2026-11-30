@@ -407,6 +407,7 @@
     "lm.passphrase": "Passphrase for the stored key:",
     "lm.wrapped": "Key wrapped with your passphrase.",
     "lm.wrapFailed": "Could not wrap the key: {error}",
+    "health.followUps": "Follow-ups",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -787,6 +788,7 @@
     "lm.passphrase": "संग्रहीत कुंजी के लिए पासफ़्रेज़:",
     "lm.wrapped": "कुंजी आपके पासफ़्रेज़ से लपेट दी गई।",
     "lm.wrapFailed": "कुंजी लपेटी नहीं जा सकी: {error}",
+    "health.followUps": "फ़ॉलो-अप",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -1167,6 +1169,7 @@
     "lm.passphrase": "સંગ્રહિત કી માટે પાસફ્રેઝ:",
     "lm.wrapped": "કી તમારા પાસફ્રેઝથી લપેટાઈ.",
     "lm.wrapFailed": "કી લપેટી શકાઈ નહીં: {error}",
+    "health.followUps": "ફોલો-અપ",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

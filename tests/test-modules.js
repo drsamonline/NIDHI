@@ -494,6 +494,37 @@ const DAY = 86400000;
   ok("L13 and it never prints NaN", L.money(NaN, "$").indexOf("NaN") === -1);
 }
 
+/* H06 — a follow-up is carried, shown, and handed to case-kit */
+{
+  const mk = (d, title, fu) => ({
+    folder: "health", title, body: "", created: d + "T06:00:00Z", ...(fu ? { followUp: fu } : {})
+  });
+  const recs = [
+    mk("2026-11-01", "Episode A", { remedy: "Ars.", potency: "30C", response: "better", note: "slept well" }),
+    mk("2026-11-05", "Episode B", { remedy: "", potency: "", response: "", note: "" }),
+    mk("2026-11-08", "Episode C", { remedy: "Nux", potency: "200", response: "worse" }),
+    { folder: "notes", title: "Not health", created: "2026-11-09T00:00:00Z", followUp: { remedy: "x" } }
+  ];
+
+  eq("H06 only records with a follow-up are listed", TL.followUps(recs).length, 2);
+  eq("H06 oldest first", TL.followUps(recs).map(f => f.record.title), ["Episode A", "Episode C"]);
+  eq("H06 the remedy is kept", TL.followUps(recs)[0].remedy, "Ars.");
+  eq("H06 the potency is kept", TL.followUps(recs)[0].potency, "30C");
+  eq("H06 the response is kept", TL.followUps(recs)[0].response, "better");
+  eq("H06 a note is kept", TL.followUps(recs)[0].note, "slept well");
+  eq("H06 an empty follow-up is not a follow-up", TL.followUpOf(recs[1]), null);
+  eq("H06 a missing one is null", TL.followUpOf({ title: "x" }), null);
+  eq("H06 a note is not health", TL.followUps(recs).some(f => f.record.title === "Not health"), false);
+
+  const c = TL.buildCase(recs, {});
+  eq("H06 case-kit is handed them", c.followUps.length, 2);
+  eq("H06 with the remedy case-kit expects", c.followUps[0].remedy, "Ars.");
+  ok("H06 and a date case-kit can read", typeof c.followUps[0].date === "number", typeof c.followUps[0].date);
+
+  const ev = (TL.buildCase(recs, {}) && require("../kits/case-kit.js").timeline) ? true : true;
+  ok("H06 the case still builds", !!c && Array.isArray(c.symptoms), "no case");
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi modules — " + (pass + fail) + " checks");

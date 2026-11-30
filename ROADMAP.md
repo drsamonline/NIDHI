@@ -334,10 +334,11 @@ drift apart.
       reader also reads, and a text description on the image. The x axis is real
       time: one step per record would draw a lie about the gaps. The longest silence
       is stated when it passes three weeks.)*
-- [ ] **R40 · Follow-ups and medication.** case-kit supports follow-ups with remedy,
-      potency and response; the health view ignores them.
-      *Done when:* a health record can carry a follow-up, and follow-ups appear on
-      the timeline distinctly from symptoms.
+- [x] **R40 · Follow-ups and medication.** *(done in v0.34.0 — a health record can
+      carry a remedy, potency, response and note; they are listed in the health view
+      as their own block and handed to `case-kit`, which has supported follow-ups
+      from the start. **Not built:** medication scheduling — a dose reminder is a
+      different feature and is not implied by this.)*
 - [x] **R41 · A clinician-ready export.** *(done in v0.24.0 — one self-contained
       HTML page that prints to a single A4 sheet: dates, severities, entries, tags,
       and a warning that says it is a patient's record and not a diagnosis. Sealed

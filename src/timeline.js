@@ -51,6 +51,17 @@
         date: ms(r.created)
       });
     });
+    /* case-kit keeps follow-ups; the vault's records carry them, so hand them over */
+    var C2 = opts.Case || Case();
+    if (C2 && C2.addFollowUp) {
+      live.forEach(function (r) {
+        var f = followUpOf(r);
+        if (!f) return;
+        C2.addFollowUp(c, {
+          date: ms(f.date), note: f.note, remedy: f.remedy, potency: f.potency, response: f.response
+        });
+      });
+    }
     return c;
   }
 
@@ -91,6 +102,33 @@
       });
   }
 
+  /* ---------- follow-ups ----------
+     A follow-up is what happened after a remedy: what was given, how strong, and
+     what came of it. case-kit has carried this from the start and the health view
+     ignored it, so a record could hold a remedy and a response and show neither.
+
+     It lives on the record as `followUp` rather than as a separate record type,
+     because it belongs to the episode it followed up. */
+  function followUpOf(rec) {
+    var f = rec && rec.followUp;
+    if (!f || typeof f !== "object") return null;
+    var remedy = String(f.remedy || "").trim();
+    var potency = String(f.potency || "").trim();
+    var response = String(f.response || "").trim();
+    var note = String(f.note || "").trim();
+    if (!remedy && !potency && !response && !note) return null;
+    return { remedy: remedy, potency: potency, response: response, note: note, date: f.date || rec.created };
+  }
+
+  /* Every follow-up in the vault, oldest first, with the record it belongs to. */
+  function followUps(records) {
+    return (records || []).filter(function (r) {
+      return r && !r.deleted && !r.purged && r.folder === FOLDER && followUpOf(r);
+    }).map(function (r) {
+      return Object.assign({ record: r }, followUpOf(r));
+    }).sort(function (a, b) { return ms(a.date) - ms(b.date); });
+  }
+
   /* The series a line chart needs: x from the first to the last point in real
      time (not one step per record, which would lie about the gaps), y from 0 to 5,
      and a point carries what a tooltip should say. `gapDays` is the largest silence
@@ -128,6 +166,8 @@
     timeline: timeline,
     summary: summary,
     severitySeries: severitySeries,
+    followUpOf: followUpOf,
+    followUps: followUps,
     severityChart: severityChart
   };
 });
