@@ -765,6 +765,42 @@ srv.listen(0,async()=>{
      chart.width>200 && chart.height>50 && Math.abs(chart.width/chart.height - 640/150) < 0.8,
      chart.width+'x'+chart.height+' ratio '+(chart.width/chart.height).toFixed(2));
 
+  // ---- R42: a rejected suggestion does not come back unchanged ----
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  await new Promise(r=>setTimeout(r,300));
+  await p.click('#new');
+  await p.waitForSelector('#editor:not([hidden])');
+  await new Promise(r=>setTimeout(r,300));
+  await p.evaluate(()=>{
+    document.getElementById('e-title').value = 'Sugar reading';
+    document.getElementById('e-body').value = 'sugar reading after dinner, fasting glucose';
+  });
+  await p.click('#e-suggest-btn');
+  await new Promise(r=>setTimeout(r,900));
+
+  const suggested = await p.evaluate(()=>({
+    tags:[...document.querySelectorAll('#e-suggest [data-tag]')].map(b=>b.getAttribute('data-tag')),
+    rejects:document.querySelectorAll('#e-suggest [data-reject-tag]').length
+  }));
+  ok('suggestions are offered', suggested.tags.length >= 1, JSON.stringify(suggested));
+  ok('each one can be turned down', suggested.rejects === suggested.tags.length, JSON.stringify(suggested));
+
+  const firstTag = suggested.tags[0];
+  await p.evaluate(()=>document.querySelector('#e-suggest [data-reject-tag]').click());
+  await new Promise(r=>setTimeout(r,700));
+  const afterReject = await p.evaluate(()=>({
+    tags:[...document.querySelectorAll('#e-suggest [data-tag]')].map(b=>b.getAttribute('data-tag')),
+    stored:JSON.parse(localStorage.getItem('nidhi:suggest-suppressed')||'{}'),
+    feedback:JSON.parse(localStorage.getItem('nidhi:suggest-feedback')||'{}')
+  }));
+  ok('the rejected tag is gone from this note', afterReject.tags.indexOf(firstTag) === -1,
+     JSON.stringify(afterReject.tags));
+  ok('and the rejection is remembered', JSON.stringify(afterReject.stored).indexOf(firstTag) !== -1,
+     JSON.stringify(afterReject.stored));
+  ok('and counted', (afterReject.feedback.tags||{})[firstTag] &&
+     afterReject.feedback.tags[firstTag].rejected === 1,
+     JSON.stringify(afterReject.feedback));
+
   // ---- R44: renaming rewrites the links that pointed at the old title ----
   await p.evaluate(()=>{
     const mk=(t,body)=>{const r=window.Nidhi.newRecord({title:t,body,folder:'notes'},{});return window.__nidhi.put(r);};

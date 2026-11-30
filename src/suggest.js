@@ -88,6 +88,29 @@
   /* How many tokens does this text have at all? Zero means "cannot suggest". */
   function tokenCount(s) { return tokens(s).length; }
 
+  /* ---------- feedback ----------
+     A suggestion that is rejected should not come back unchanged. Two signals are
+     kept: a per-record list of what you turned down for this note, and a running
+     count per folder and per tag. The counts only nudge the weight — a tag rejected
+     once is not banned, because the next note may be exactly the one it fits. */
+  function weight(feedback, kind, key) {
+    var f = (feedback && feedback[kind] && feedback[kind][key]) || null;
+    if (!f) return 1;
+    var accepted = Number(f.accepted) || 0;
+    var rejected = Number(f.rejected) || 0;
+    /* 1 + 0.25 per acceptance, -0.25 per rejection, never below a tenth: a thing
+       can always earn its way back */
+    return Math.max(0.1, 1 + accepted * 0.25 - rejected * 0.25);
+  }
+
+  function suppressFor(opts, recordId) {
+    if (!opts || !opts.suppressed || !recordId) return {};
+    var list = opts.suppressed[recordId] || [];
+    var out = {};
+    list.forEach(function (t) { out[t] = true; });
+    return out;
+  }
+
   function suggest(draft, records, opts) {
     opts = opts || {};
     var ml = opts.ml || ML();
@@ -131,7 +154,7 @@
     hits.forEach(function (h) {
       var rec = live[h.i - 1];
       if (!rec) return;
-      tally[rec.folder] = (tally[rec.folder] || 0) + h.score;
+      tally[rec.folder] = (tally[rec.folder] || 0) + h.score * weight(opts.feedback, "folders", rec.folder);
       total += h.score;
       if (h.score > 0.02) out.basis.push({ title: rec.title || "(untitled)", folder: rec.folder, score: round(h.score) });
     });
@@ -147,7 +170,17 @@
       out.reason = "nothing similar enough yet";
     }
 
-    out.tags = lexicalTags(draftText, live, ml);
+    /* a tag you turned down for this note is not offered again for it */
+    var hidden = suppressFor(opts, opts.recordId);
+    out.tags = lexicalTags(draftText, live, ml).filter(function (t) {
+      var name = typeof t === "string" ? t : t.tag;
+      if (hidden[name]) return false;
+      /* three net rejections across the vault and it stops being proposed, unless
+         it is already a tag the vault uses */
+      var f = (opts.feedback && opts.feedback.tags && opts.feedback.tags[name]) || null;
+      if (f && (Number(f.rejected) || 0) - (Number(f.accepted) || 0) >= 3) return false;
+      return true;
+    });
     out.basis = out.basis.slice(0, 3);
     return out;
   }
@@ -194,6 +227,7 @@
     VERSION: VERSION,
     FOLDERS: FOLDERS,
     suggest: suggest,
+    weight: weight,
     lexicalTags: lexicalTags,
     tokenCount: tokenCount,
     _text: text

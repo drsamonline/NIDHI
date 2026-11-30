@@ -5,6 +5,14 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.30.0] — 2026-11-30
+
+### Added
+- **Suggestion feedback.** Turning a suggestion down teaches the suggester: a tag
+  refused for a note is not offered for that note again, and a folder or tag
+  accepted weighs more next time. Three net rejections across the vault retires a
+  tag until it earns its way back.
+
 ## [0.29.0] — 2026-11-30
 
 ### Fixed

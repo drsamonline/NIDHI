@@ -134,6 +134,50 @@ const corpus = [
   eq("G11 tags are clean by the model's rules", N.cleanTags(r.tags), r.tags);
 }
 
+/* G12 — a rejected suggestion comes back changed */
+{
+  const mk = (title, body, folder, tags) => ({
+    id: title.toLowerCase().replace(/\W+/g, "-"), title, body, folder,
+    tags: tags || [], created: "2026-11-01T00:00:00Z"
+  });
+  const vault = [
+    mk("Sugar log", "fasting glucose reading after dinner walk", "health", ["sugar"]),
+    mk("Glucose again", "fasting glucose reading morning", "health", ["sugar"]),
+    mk("Budget", "household budget for the month", "finance", ["money"])
+  ];
+  const draft = "fasting glucose reading after dinner";
+
+  const plain = S.suggest(draft, vault, {});
+  ok("G12 without feedback the folder comes from the neighbours", plain.folder === "health", plain.folder);
+
+  const accepted = S.suggest(draft, vault, { feedback: { folders: { health: { accepted: 3 } } } });
+  eq("G12 an accepted folder keeps winning", accepted.folder, "health");
+
+  /* the weight is what changes, so check it directly rather than hoping the vote
+     flips on a three-record vault */
+  eq("G12 an accepted folder weighs more", S.weight({ folders: { health: { accepted: 2 } } }, "folders", "health"), 1.5);
+  eq("G12 a rejected one weighs less", S.weight({ folders: { health: { rejected: 2 } } }, "folders", "health"), 0.5);
+  eq("G12 and never to nothing", S.weight({ folders: { health: { rejected: 99 } } }, "folders", "health"), 0.1);
+  eq("G12 no feedback is no change", S.weight(null, "folders", "health"), 1);
+
+  /* a tag turned down for this note is not offered for it again. The draft has to
+     mention the word: the suggester only proposes tags the note is actually about. */
+  const sugary = "sugar reading after dinner";
+  ok("G12 the tag is offered to begin with",
+     S.suggest(sugary, vault, {}).tags.indexOf("sugar") !== -1,
+     JSON.stringify(S.suggest(sugary, vault, {}).tags));
+  const hidden = S.suggest(sugary, vault, { recordId: "r-1", suppressed: { "r-1": ["sugar"] } });
+  ok("G12 a suppressed tag is not offered", hidden.tags.indexOf("sugar") === -1, JSON.stringify(hidden.tags));
+  const elsewhere = S.suggest(sugary, vault, { recordId: "r-2", suppressed: { "r-1": ["sugar"] } });
+  ok("G12 but is offered for another note", elsewhere.tags.indexOf("sugar") !== -1, JSON.stringify(elsewhere.tags));
+
+  /* three net rejections across the vault retires it */
+  const retired = S.suggest(sugary, vault, { feedback: { tags: { sugar: { rejected: 3 } } } });
+  ok("G12 a tag rejected three times is retired", retired.tags.indexOf("sugar") === -1, JSON.stringify(retired.tags));
+  const earned = S.suggest(sugary, vault, { feedback: { tags: { sugar: { rejected: 3, accepted: 3 } } } });
+  ok("G12 and comes back if it is accepted as often", earned.tags.indexOf("sugar") !== -1, JSON.stringify(earned.tags));
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi filing suggestions — " + (pass + fail) + " checks");

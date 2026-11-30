@@ -69,6 +69,7 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| A rejected suggestion is not offered again for that note, and acceptance weighs more | `G12` |
 | Renaming a record rewrites the links that pointed at it, and leaves sealed text alone | `M24` |
 | The sync host can serve HTTPS, and the stream carries messages through the front | `TLS` |
 | A link is an edge, a self-link and a missing title are not, and the layout is deterministic | `W01`, `W02`, `W03` |
@@ -173,6 +174,7 @@ workflow is still a claim worth naming:
 - the map drawn, an orphan on its ring, and a node opening the record it stands for
 - a record renamed in the editor, its link rewritten elsewhere, and nothing left
   dangling
+- a suggested tag turned down, gone from that note, and remembered
 
 ## What is not claimed
 

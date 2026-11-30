@@ -393,6 +393,8 @@
     "map.dangling": "{n} link(s) point at a record nobody has written yet.",
     "sync.readable": "A plain http host lets anyone on this network read the stream; the PIN only stops them writing. Start the host with --tls to encrypt it.",
     "toast.renamed": "Renamed, and {n} link(s) now point at the new title.",
+    "suggest.reject": "Not this one",
+    "suggest.rejected": "Noted — #{tag} will not be offered for this note again.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -759,6 +761,8 @@
     "map.dangling": "{n} कड़ियाँ ऐसे अभिलेख की ओर हैं जो अभी लिखा नहीं गया।",
     "sync.readable": "सादा http होस्ट पर इस नेटवर्क का कोई भी व्यक्ति धारा पढ़ सकता है; पिन केवल लिखने से रोकता है। एन्क्रिप्ट करने के लिए होस्ट को --tls से चलाएँ।",
     "toast.renamed": "नाम बदला, और {n} कड़ियाँ अब नए शीर्षक की ओर इशारा करती हैं।",
+    "suggest.reject": "यह नहीं",
+    "suggest.rejected": "ठीक — #{tag} इस अभिलेख के लिए फिर नहीं सुझाया जाएगा।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -1125,6 +1129,8 @@
     "map.dangling": "{n} કડીઓ એવા રેકોર્ડ તરફ છે જે હજી લખાયો નથી.",
     "sync.readable": "સાદા http હોસ્ટ પર આ નેટવર્કનું કોઈ પણ વ્યક્તિ સ્ટ્રીમ વાંચી શકે છે; પિન ફક્ત લખવાથી રોકે છે. એન્ક્રિપ્ટ કરવા હોસ્ટને --tls સાથે ચલાવો.",
     "toast.renamed": "નામ બદલાયું, અને {n} કડીઓ હવે નવા શીર્ષક તરફ છે.",
+    "suggest.reject": "આ નહીં",
+    "suggest.rejected": "નોંધ્યું — #{tag} આ રેકોર્ડ માટે ફરી નહીં સૂચવાય.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

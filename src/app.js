@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.29.0";
-  var BUILT = "2026-11-30T10:05:00Z";
+  var BUILD = "0.30.0";
+  var BUILT = "2026-11-30T11:00:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -1448,6 +1448,36 @@
     state.draftTimer = setTimeout(function () { state.draftTimer = null; saveDraft(); }, 400);
   }
 
+  /* ---------- filing suggestions ----------
+     What you turn down is remembered, so the same bad idea is not offered twice for
+     the same note. It lives in local storage beside the rest of the settings: it is
+     a preference, not part of the vault, and it should not travel in an export. */
+  function feedback() { return Loom.storage.get("suggest-feedback", { folders: {}, tags: {} }) || { folders: {}, tags: {} }; }
+  function suppressed() { return Loom.storage.get("suggest-suppressed", {}) || {}; }
+
+  function recordFeedback(kind, key, accepted) {
+    if (!key) return;
+    var f = feedback();
+    f[kind] = f[kind] || {};
+    f[kind][key] = f[kind][key] || { accepted: 0, rejected: 0 };
+    if (accepted) f[kind][key].accepted = (f[kind][key].accepted || 0) + 1;
+    else f[kind][key].rejected = (f[kind][key].rejected || 0) + 1;
+    Loom.storage.set("suggest-feedback", f);
+  }
+
+  function suppressTag(tag) {
+    var rec = state.editing;
+    if (!rec || !tag) return;
+    var all = suppressed();
+    var list = all[rec.id] || [];
+    if (list.indexOf(tag) === -1) list.push(tag);
+    all[rec.id] = list;
+    Loom.storage.set("suggest-suppressed", all);
+    recordFeedback("tags", tag, false);
+    runSuggest();
+    say(tf("suggest.rejected", { tag: tag }), "");
+  }
+
   /* ---------- filing suggestions ---------- */
   function runSuggest() {
     var rec = state.editing;
@@ -1456,7 +1486,8 @@
     if (!Sg) { host.hidden = false; host.innerHTML = '<span class="why">' + esc(t("suggest.unavailable", "The suggester did not load.")) + "</span>"; return; }
     var res;
     try {
-      res = Sg.suggest({ title: $("e-title").value, body: $("e-body").value, tags: $("e-tags").value }, state.records);
+      res = Sg.suggest({ title: $("e-title").value, body: $("e-body").value, tags: $("e-tags").value },
+        state.records, { feedback: feedback(), recordId: rec.id, suppressed: suppressed() });
     } catch (e) {
       host.hidden = false; host.innerHTML = '<span class="why">' + esc(tf("suggest.failed", { error: e.message })) + "</span>"; return;
     }
@@ -1471,7 +1502,9 @@
       (res.folderConfidence ? " \u00b7 " + Math.round(res.folderConfidence * 100) + "%" : "") + "</button></div>";
     if (res.tags.length) {
       html += '<div class="line"><span class="lead">' + esc(t("suggest.tags", "tags")) + "</span>" + res.tags.map(function (g) {
-        return '<button class="sugg" data-tag="' + esc(g) + '">#' + esc(g) + "</button>";
+        return '<button class="sugg" data-tag="' + esc(g) + '">#' + esc(g) + "</button>" +
+          '<button class="reject" data-reject-tag="' + esc(g) + '" title="' + esc(t("suggest.reject", "Not this one")) +
+          '" aria-label="' + esc(t("suggest.reject", "Not this one")) + '">&times;</button>';
       }).join("") + "</div>";
     }
     if (res.basis.length) {
@@ -2503,8 +2536,15 @@
     $("e-suggest").addEventListener("click", function (e) {
       var b = e.target.closest("button");
       if (!b) return;
-      if (b.hasAttribute("data-folder")) applySuggestionFolder(b.getAttribute("data-folder"));
-      if (b.hasAttribute("data-tag")) applySuggestionTag(b.getAttribute("data-tag"));
+      if (b.hasAttribute("data-reject-tag")) { suppressTag(b.getAttribute("data-reject-tag")); return; }
+      if (b.hasAttribute("data-folder")) {
+        recordFeedback("folders", b.getAttribute("data-folder"), true);
+        applySuggestionFolder(b.getAttribute("data-folder"));
+      }
+      if (b.hasAttribute("data-tag")) {
+        recordFeedback("tags", b.getAttribute("data-tag"), true);
+        applySuggestionTag(b.getAttribute("data-tag"));
+      }
     });
     $("review-body").addEventListener("click", function (e) {
       var leech = e.target.closest("[data-leech]");

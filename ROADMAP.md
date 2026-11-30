@@ -340,10 +340,11 @@ drift apart.
 
 **Suggestions**
 
-- [ ] **R42 · Feedback.** Accepting or rejecting a suggestion teaches nothing; the
-      same bad suggestion returns next time.
-      *Done when:* accept/reject is recorded and the folder vote weights accepted
-      suggestions higher.
+- [x] **R42 · Feedback.** *(done in v0.30.0 — accepting a suggestion records it and
+      raises that folder's or tag's weight; turning a tag down removes it from that
+      note for good; three net rejections across the vault retire a tag until it is
+      accepted as often as refused. The counts live in local storage, not in the
+      vault, because they are a preference and should not travel in an export.)*
 - [ ] **R43 · A tokeniser for Indian scripts.** ml-kit's `words()` matches
       `[a-z0-9']` only, so a record written in Devanagari or Gujarati gets "not
       enough Latin-script words to compare" — in an app that ships Hindi and
