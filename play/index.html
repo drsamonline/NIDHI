@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="../docs/apple-touch-icon.png">
 <meta name="theme-color" content="#7a2e2e">
 <link rel="stylesheet" href="../kits/design.css">
-<link rel="stylesheet" href="../src/app.css?v=0.31.0">
+<link rel="stylesheet" href="../src/app.css?v=0.32.0">
 </head>
 <body>
 <a class="skip" href="#list" id="skip-link">Skip to the records</a>
@@ -224,6 +224,9 @@
       <div id="lm-key-row"><label for="lm-key" id="lm-key-label">Key</label>
         <input id="lm-key" type="password" autocomplete="off" spellcheck="false">
         <p class="mut" id="lm-key-note" style="font-size:.75rem;margin:6px 0 0"></p>
+        <label for="lm-passphrase" style="margin-top:10px">Passphrase to wrap it with (optional)</label>
+        <input id="lm-passphrase" type="password" autocomplete="new-password" spellcheck="false">
+        <p class="mut" style="font-size:.75rem;margin:6px 0 0">Leave it empty and the key is stored as typed. Give one and the stored value is useless without it — and you will be asked for it once per session.</p>
       </div>
     </div>
     <div id="lm-demo" hidden>
@@ -311,15 +314,16 @@
 <script src="../kits/search-kit.js?v=1.0.0"></script>
 <script src="../kits/crypto-kit.js?v=1.0.0"></script>
 <script src="../kits/ml-kit.js?v=0.1.0"></script>
-<script src="../src/strings.js?v=0.31.0"></script>
-<script src="../src/dates.js?v=0.31.0"></script>
-<script src="../src/exporters.js?v=0.31.0"></script>
-<script src="../src/markdown.js?v=0.31.0"></script>
-<script src="../src/lm.js?v=0.31.0"></script>
-<script src="../src/statement.js?v=0.31.0"></script>
-<script src="../src/clinician.js?v=0.31.0"></script>
-<script src="../src/graph.js?v=0.31.0"></script>
-<script src="../src/ask.js?v=0.31.0"></script>
+<script src="../src/strings.js?v=0.32.0"></script>
+<script src="../src/dates.js?v=0.32.0"></script>
+<script src="../src/exporters.js?v=0.32.0"></script>
+<script src="../src/markdown.js?v=0.32.0"></script>
+<script src="../src/lm.js?v=0.32.0"></script>
+<script src="../src/statement.js?v=0.32.0"></script>
+<script src="../src/clinician.js?v=0.32.0"></script>
+<script src="../src/graph.js?v=0.32.0"></script>
+<script src="../src/ask.js?v=0.32.0"></script>
+<script src="../src/keywrap.js?v=0.32.0"></script>
 <script src="../src/nidhi.js?v=0.2.0"></script>
 <script src="../src/suggest.js?v=0.2.0"></script>
 <script src="../kits/srs-kit.js?v=0.2.0"></script>
@@ -328,8 +332,8 @@
 <script src="../src/timeline.js?v=0.3.0"></script>
 <script src="../src/ledger.js?v=0.3.0"></script>
 <script src="../kits/lan-kit.js?v=1.1.0"></script>
-<script src="../src/sync.js?v=0.31.0"></script>
-<script src="../src/app.js?v=0.31.0"></script>
+<script src="../src/sync.js?v=0.32.0"></script>
+<script src="../src/app.js?v=0.32.0"></script>
 <script>
   /* the Import button opens the hidden file input; kept out of app.js so the
      button and the input can never drift apart */

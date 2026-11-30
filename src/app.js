@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.31.0";
-  var BUILT = "2026-11-30T12:10:00Z";
+  var BUILD = "0.32.0";
+  var BUILT = "2026-11-30T13:15:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -18,7 +18,7 @@
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
   var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM,
       St = window.NidhiStatement, Cl = window.NidhiClinician, Gr = window.NidhiGraph,
-      Ak = window.NidhiAsk;
+      Ak = window.NidhiAsk, Kw = window.NidhiKeyWrap;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -1700,7 +1700,9 @@
 
     var cfg = lmConfig();
     out.innerHTML = list + '<p class="mut" id="ask-working">' + esc(t("lm.working", "")) + "</p>";
-    Lm.complete(cfg.provider, cfg, Ak.prompt(q, found.hits)).then(function (answer) {
+    currentKey().then(function (key) {
+      return Lm.complete(cfg.provider, Object.assign({}, cfg, { key: key }), Ak.prompt(q, found.hits));
+    }).then(function (answer) {
       var c = Ak.citations(answer, found.hits);
       if (c.uncited || c.invented.length) {
         $("ask-working").textContent = t("ask.uncited",
@@ -2108,6 +2110,25 @@
       { provider: "none", endpoint: "", model: "", key: "" };
   }
 
+  /* A wrapped key is opened when it is needed and kept in memory for the session,
+     never written back. Closing the tab forgets it, which is the point. */
+  var unlockedKey = null;
+
+  function currentKey() {
+    var c = lmConfig();
+    if (c.key) return Promise.resolve(c.key);
+    if (Kw && Kw.looksWrapped(c.keyCipher)) {
+      if (unlockedKey) return Promise.resolve(unlockedKey);
+      var answer = prompt(t("lm.passphrase", "Passphrase for the stored key:"), "");
+      if (!answer) return Promise.reject(new Error("no passphrase"));
+      return Kw.unwrap(c.keyCipher, answer, window.CryptoKit).then(function (plain) {
+        unlockedKey = plain;
+        return plain;
+      });
+    }
+    return Promise.reject(new Error("no key"));
+  }
+
   function lmEnabled() {
     var c = lmConfig();
     return !!(Lm && (c.provider === "local" || c.provider === "byok"));
@@ -2169,6 +2190,25 @@
       model: $("lm-model").value.trim(),
       key: $("lm-key").value.trim()
     };
+
+    /* A key typed in is stored wrapped when the person gives a passphrase, and in
+       the clear when they do not — the sheet already says which. Nothing is silently
+       encrypted with a passphrase they will not remember. */
+    var phrase = ($("lm-passphrase") && $("lm-passphrase").value) || "";
+    if (c.key && phrase && Kw) {
+      Kw.wrap(c.key, phrase, window.CryptoKit).then(function (env) {
+        var stored = Object.assign({}, c, { key: "", keyCipher: env });
+        Loom.storage.set("lm", stored);
+        unlockedKey = c.key;
+        $("lm-passphrase").value = "";
+        closeSheet("model-sheet");
+        drawLmButton();
+        say(t("lm.wrapped", "Key wrapped with your passphrase."), "good");
+      }).catch(function (e) {
+        say(tf("lm.wrapFailed", { error: e.message }), "bad");
+      });
+      return;
+    }
     Loom.storage.set("lm", c);
     closeSheet("model-sheet");
     drawLmButton();
@@ -2195,7 +2235,12 @@
     if (!body.trim()) { say(t("editor.noLinks", ""), "bad"); return; }
     var c = lmConfig();
     say(t("lm.working", "Asking the model\u2026"), "");
-    Lm.draft(c.provider, c, body, { folders: N.FOLDERS, cleanTags: N.cleanTags }).then(function (r) {
+    currentKey().then(function (key) {
+      return Lm.draft(c.provider, Object.assign({}, c, { key: key }), body,
+        { folders: N.FOLDERS, cleanTags: N.cleanTags });
+    }).catch(function (e) {
+      return { ok: false, error: e.message };
+    }).then(function (r) {
       if (!r.ok) { say(tf("lm.failed", { error: r.error }), "bad"); return; }
       if (!$("e-title").value.trim()) $("e-title").value = r.draft.title;
       var existing = N.cleanTags($("e-tags").value);

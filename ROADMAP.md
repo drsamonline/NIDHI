@@ -497,9 +497,12 @@ Written down so the absence is a decision rather than an oversight.
       snippet of the place that matched. With a model configured the same records go
       in as numbered context and the answer must cite them; an answer that cites
       nothing, or cites a number that is not in the context, is not shown.)*
-- [ ] **R73 · Key handling.** A model key sits in local storage, readable by any
-      script on the page — the Model sheet says so. A passphrase-wrapped key via
-      crypto-kit would be better, and is not built.
+- [x] **R73 · Key handling.** *(done in v0.32.0 — a passphrase in the Model sheet
+      wraps the key with crypto-kit's PBKDF2 + AES-GCM, the same code sealed records
+      use. The stored value is useless without the passphrase, the key is unlocked
+      once per session and never written back, and a passphrase under eight
+      characters is refused rather than silently ignored. **Not defended:** a script
+      running while the vault is unlocked can still read the key from memory.)*
 - [x] **R74 · A roadmap that cannot silently lose an item.** This section was written
       in v0.16.0 and never committed: the patch that added it matched nothing, and
       fourteen releases cited R71–R73 as if they existed. Nothing checked that a

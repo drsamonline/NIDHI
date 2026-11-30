@@ -765,6 +765,55 @@ srv.listen(0,async()=>{
      chart.width>200 && chart.height>50 && Math.abs(chart.width/chart.height - 640/150) < 0.8,
      chart.width+'x'+chart.height+' ratio '+(chart.width/chart.height).toFixed(2));
 
+  // ---- R73: the model key is not stored in the clear when a passphrase is given ----
+  await p.click('#model-btn');
+  await new Promise(r=>setTimeout(r,400));
+  await p.select('#lm-provider','byok');
+  await new Promise(r=>setTimeout(r,300));
+  await p.evaluate(()=>{
+    document.getElementById('lm-key').value='sk-test-abcdef1234567890';
+    document.getElementById('lm-passphrase').value='correct horse battery';
+  });
+  await p.click('#lm-save');
+  await new Promise(r=>setTimeout(r,1500));
+
+  const wrappedKey = await p.evaluate(()=>{
+    const raw = localStorage.getItem('nidhi:lm') || '{}';
+    const c = JSON.parse(raw);
+    return { plain: !!c.key, wrapped: !!c.keyCipher, hint: (c.keyCipher||{}).hint, leak: raw.indexOf('sk-test') !== -1 };
+  });
+  ok('the key is not stored as typed', !wrappedKey.plain);
+  ok('it is stored wrapped', wrappedKey.wrapped);
+  ok('with a hint and not the key', wrappedKey.hint === '\u20267890', String(wrappedKey.hint));
+  ok('and the key itself is nowhere in storage', !wrappedKey.leak);
+
+  // a short passphrase is refused rather than silently ignored
+  await p.click('#model-btn');
+  await new Promise(r=>setTimeout(r,400));
+  await p.select('#lm-provider','byok');
+  await new Promise(r=>setTimeout(r,300));
+  await p.evaluate(()=>{
+    document.getElementById('lm-key').value='sk-test-zzz';
+    document.getElementById('lm-passphrase').value='short';
+  });
+  await p.click('#lm-save');
+  await new Promise(r=>setTimeout(r,900));
+  const refused = await p.evaluate(()=>({
+    toast: document.getElementById('toast').textContent,
+    stillWrapped: !!(JSON.parse(localStorage.getItem('nidhi:lm')||'{}').keyCipher)
+  }));
+  ok('a short passphrase is refused', /wrap|passphrase/i.test(refused.toast), refused.toast.trim());
+  ok('and the old wrapped key is left alone', refused.stillWrapped);
+
+  // turning the model off clears it
+  await p.evaluate(()=>document.getElementById('lm-close').click());
+  await new Promise(r=>setTimeout(r,300));
+  await p.click('#model-btn');
+  await new Promise(r=>setTimeout(r,400));
+  await p.select('#lm-provider','none');
+  await p.click('#lm-save');
+  await new Promise(r=>setTimeout(r,600));
+
   // ---- R72: asking the vault works with no model at all ----
   await p.click('#ask-btn');
   await new Promise(r=>setTimeout(r,400));

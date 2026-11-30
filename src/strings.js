@@ -404,6 +404,9 @@
     "ask.noModel": "That is the matching text. Turn on a model in ✦ Model for a written answer.",
     "ask.uncited": "The model answered without naming a record, so the answer is not shown. The matches above are.",
     "ask.cited": "Answered from {n} record(s).",
+    "lm.passphrase": "Passphrase for the stored key:",
+    "lm.wrapped": "Key wrapped with your passphrase.",
+    "lm.wrapFailed": "Could not wrap the key: {error}",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -781,6 +784,9 @@
     "ask.noModel": "यही मेल खाता पाठ है। लिखित उत्तर के लिए ✦ मॉडल में मॉडल चालू करें।",
     "ask.uncited": "मॉडल ने कोई अभिलेख नाम नहीं लिया, इसलिए उत्तर नहीं दिखाया गया। ऊपर के मेल सही हैं।",
     "ask.cited": "{n} अभिलेखों से उत्तर।",
+    "lm.passphrase": "संग्रहीत कुंजी के लिए पासफ़्रेज़:",
+    "lm.wrapped": "कुंजी आपके पासफ़्रेज़ से लपेट दी गई।",
+    "lm.wrapFailed": "कुंजी लपेटी नहीं जा सकी: {error}",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -1158,6 +1164,9 @@
     "ask.noModel": "આ જ મળતું લખાણ છે. લખેલા જવાબ માટે ✦ મોડેલમાં મોડેલ ચાલુ કરો.",
     "ask.uncited": "મોડેલે કોઈ રેકોર્ડનું નામ ન આપ્યું, તેથી જવાબ દેખાડ્યો નથી. ઉપરના મેળ સાચા છે.",
     "ask.cited": "{n} રેકોર્ડમાંથી જવાબ.",
+    "lm.passphrase": "સંગ્રહિત કી માટે પાસફ્રેઝ:",
+    "lm.wrapped": "કી તમારા પાસફ્રેઝથી લપેટાઈ.",
+    "lm.wrapFailed": "કી લપેટી શકાઈ નહીં: {error}",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

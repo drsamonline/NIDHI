@@ -69,6 +69,7 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| A wrapped key is not recoverable from storage, and a wrong passphrase does not open it | `Z02` |
 | A question returns the records that answer it, with no model configured | `K02` |
 | A deleted or sealed record is never returned by a question | `K03` |
 | An answer that cites nothing, or cites a record that does not exist, is caught | `K05` |
@@ -180,6 +181,8 @@ workflow is still a claim worth naming:
 - a suggested tag turned down, gone from that note, and remembered
 - a question answered from the records with no model, a hit opening its record, and
   a question with no match saying so
+- a model key stored wrapped, with the key itself absent from storage, and a short
+  passphrase refused
 
 ## What is not claimed
 

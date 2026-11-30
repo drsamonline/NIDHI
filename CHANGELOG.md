@@ -5,6 +5,20 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.32.0] — 2026-11-30
+
+### Added
+- **A model key can be wrapped with a passphrase.** Give one in the Model sheet and
+  what is stored is useless without it; you are asked for it once per session, and
+  closing the tab forgets it. Same crypto as sealed records — PBKDF2 and AES-256-GCM
+  from crypto-kit, not a second implementation.
+
+### Notes
+- A passphrase under eight characters is refused rather than accepted and ignored.
+- Leave the passphrase empty and the key is stored as typed; the sheet says so.
+- It does not stop a script running while the vault is unlocked from reading the key
+  from memory. It stops the key being read from storage at rest.
+
 ## [0.31.0] — 2026-11-30
 
 ### Added

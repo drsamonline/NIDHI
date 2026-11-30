@@ -684,6 +684,9 @@ button.reject:hover { color: var(--accent); }
       <div id="lm-key-row"><label for="lm-key" id="lm-key-label">Key</label>
         <input id="lm-key" type="password" autocomplete="off" spellcheck="false">
         <p class="mut" id="lm-key-note" style="font-size:.75rem;margin:6px 0 0"></p>
+        <label for="lm-passphrase" style="margin-top:10px">Passphrase to wrap it with (optional)</label>
+        <input id="lm-passphrase" type="password" autocomplete="new-password" spellcheck="false">
+        <p class="mut" style="font-size:.75rem;margin:6px 0 0">Leave it empty and the key is stored as typed. Give one and the stored value is useless without it — and you will be asked for it once per session.</p>
       </div>
     </div>
     <div id="lm-demo" hidden>
@@ -2459,6 +2462,9 @@ function palette(opts) {
     "ask.noModel": "That is the matching text. Turn on a model in ✦ Model for a written answer.",
     "ask.uncited": "The model answered without naming a record, so the answer is not shown. The matches above are.",
     "ask.cited": "Answered from {n} record(s).",
+    "lm.passphrase": "Passphrase for the stored key:",
+    "lm.wrapped": "Key wrapped with your passphrase.",
+    "lm.wrapFailed": "Could not wrap the key: {error}",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2836,6 +2842,9 @@ function palette(opts) {
     "ask.noModel": "यही मेल खाता पाठ है। लिखित उत्तर के लिए ✦ मॉडल में मॉडल चालू करें।",
     "ask.uncited": "मॉडल ने कोई अभिलेख नाम नहीं लिया, इसलिए उत्तर नहीं दिखाया गया। ऊपर के मेल सही हैं।",
     "ask.cited": "{n} अभिलेखों से उत्तर।",
+    "lm.passphrase": "संग्रहीत कुंजी के लिए पासफ़्रेज़:",
+    "lm.wrapped": "कुंजी आपके पासफ़्रेज़ से लपेट दी गई।",
+    "lm.wrapFailed": "कुंजी लपेटी नहीं जा सकी: {error}",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -3213,6 +3222,9 @@ function palette(opts) {
     "ask.noModel": "આ જ મળતું લખાણ છે. લખેલા જવાબ માટે ✦ મોડેલમાં મોડેલ ચાલુ કરો.",
     "ask.uncited": "મોડેલે કોઈ રેકોર્ડનું નામ ન આપ્યું, તેથી જવાબ દેખાડ્યો નથી. ઉપરના મેળ સાચા છે.",
     "ask.cited": "{n} રેકોર્ડમાંથી જવાબ.",
+    "lm.passphrase": "સંગ્રહિત કી માટે પાસફ્રેઝ:",
+    "lm.wrapped": "કી તમારા પાસફ્રેઝથી લપેટાઈ.",
+    "lm.wrapFailed": "કી લપેટી શકાઈ નહીં: {error}",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -4697,6 +4709,93 @@ function palette(opts) {
     search: search,
     prompt: prompt,
     citations: citations
+  };
+});
+
+</script>
+<script>
+/* ../src/keywrap.js */
+/* nidhi — keep the model key out of plain sight.
+ *
+ * A key in local storage is readable by any script on the page. That is not a
+ * theoretical risk on a page that also renders whatever a model returns. Wrapping
+ * it with a passphrase means the stored value is useless without the passphrase,
+ * which lives in the person's head and not on the disk.
+ *
+ * This is the same crypto the vault already uses for sealed records — PBKDF2 and
+ * AES-256-GCM from crypto-kit — so there is one implementation to trust, not two.
+ *
+ * What it does not do: it does not stop a script that runs while the vault is
+ * unlocked from reading the key out of memory. It stops the key being read from
+ * storage at rest, which is the case that survives closing the tab.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiKeyWrap = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+  var MIN_PASSPHRASE = 8;
+
+  /* The shape stored in local storage when a key is wrapped. `v` is here so a
+     future change can tell an old envelope from a new one instead of guessing. */
+  function envelope(cipher, hint) {
+    return { v: 1, cipher: String(cipher || ""), hint: String(hint || "") };
+  }
+
+  function looksWrapped(value) {
+    return !!(value && typeof value === "object" && value.v === 1 && typeof value.cipher === "string" && value.cipher);
+  }
+
+  /* A hint is shown when a passphrase is needed. It must not be the key, or part of
+     it — the last four characters of an API key are enough to identify which key it
+     is and not enough to use it. */
+  function hintFor(key) {
+    var s = String(key || "");
+    if (s.length <= 4) return "";
+    return "\u2026" + s.slice(-4);
+  }
+
+  function checkPassphrase(passphrase) {
+    var p = String(passphrase || "");
+    if (p.length < MIN_PASSPHRASE) return { ok: false, error: "too short" };
+    return { ok: true, error: null };
+  }
+
+  /* CK is crypto-kit. Passed in rather than imported, so the caller owns the
+     dependency and a test can supply its own. */
+  function wrap(key, passphrase, CK) {
+    var plain = String(key || "");
+    if (!plain) return Promise.reject(new Error("no key to wrap"));
+    var check = checkPassphrase(passphrase);
+    if (!check.ok) return Promise.reject(new Error("the passphrase is too short"));
+    if (!CK || !CK.sealString) return Promise.reject(new Error("crypto-kit is not loaded"));
+    return CK.sealString(plain, passphrase).then(function (cipher) {
+      return envelope(cipher, hintFor(plain));
+    });
+  }
+
+  function unwrap(env, passphrase, CK) {
+    if (!looksWrapped(env)) return Promise.reject(new Error("that is not a wrapped key"));
+    if (!CK || !CK.openString) return Promise.reject(new Error("crypto-kit is not loaded"));
+    return CK.openString(env.cipher, passphrase).then(function (plain) {
+      if (!plain) throw new Error("the passphrase did not open it");
+      return plain;
+    });
+  }
+
+  return {
+    VERSION: VERSION,
+    MIN_PASSPHRASE: MIN_PASSPHRASE,
+    envelope: envelope,
+    looksWrapped: looksWrapped,
+    hintFor: hintFor,
+    checkPassphrase: checkPassphrase,
+    wrap: wrap,
+    unwrap: unwrap
   };
 });
 
@@ -6957,8 +7056,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.31.0";
-  var BUILT = "2026-11-30T12:10:00Z";
+  var BUILD = "0.32.0";
+  var BUILT = "2026-11-30T13:15:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -6966,7 +7065,7 @@ function palette(opts) {
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
   var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM,
       St = window.NidhiStatement, Cl = window.NidhiClinician, Gr = window.NidhiGraph,
-      Ak = window.NidhiAsk;
+      Ak = window.NidhiAsk, Kw = window.NidhiKeyWrap;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -8648,7 +8747,9 @@ function palette(opts) {
 
     var cfg = lmConfig();
     out.innerHTML = list + '<p class="mut" id="ask-working">' + esc(t("lm.working", "")) + "</p>";
-    Lm.complete(cfg.provider, cfg, Ak.prompt(q, found.hits)).then(function (answer) {
+    currentKey().then(function (key) {
+      return Lm.complete(cfg.provider, Object.assign({}, cfg, { key: key }), Ak.prompt(q, found.hits));
+    }).then(function (answer) {
       var c = Ak.citations(answer, found.hits);
       if (c.uncited || c.invented.length) {
         $("ask-working").textContent = t("ask.uncited",
@@ -9056,6 +9157,25 @@ function palette(opts) {
       { provider: "none", endpoint: "", model: "", key: "" };
   }
 
+  /* A wrapped key is opened when it is needed and kept in memory for the session,
+     never written back. Closing the tab forgets it, which is the point. */
+  var unlockedKey = null;
+
+  function currentKey() {
+    var c = lmConfig();
+    if (c.key) return Promise.resolve(c.key);
+    if (Kw && Kw.looksWrapped(c.keyCipher)) {
+      if (unlockedKey) return Promise.resolve(unlockedKey);
+      var answer = prompt(t("lm.passphrase", "Passphrase for the stored key:"), "");
+      if (!answer) return Promise.reject(new Error("no passphrase"));
+      return Kw.unwrap(c.keyCipher, answer, window.CryptoKit).then(function (plain) {
+        unlockedKey = plain;
+        return plain;
+      });
+    }
+    return Promise.reject(new Error("no key"));
+  }
+
   function lmEnabled() {
     var c = lmConfig();
     return !!(Lm && (c.provider === "local" || c.provider === "byok"));
@@ -9117,6 +9237,25 @@ function palette(opts) {
       model: $("lm-model").value.trim(),
       key: $("lm-key").value.trim()
     };
+
+    /* A key typed in is stored wrapped when the person gives a passphrase, and in
+       the clear when they do not — the sheet already says which. Nothing is silently
+       encrypted with a passphrase they will not remember. */
+    var phrase = ($("lm-passphrase") && $("lm-passphrase").value) || "";
+    if (c.key && phrase && Kw) {
+      Kw.wrap(c.key, phrase, window.CryptoKit).then(function (env) {
+        var stored = Object.assign({}, c, { key: "", keyCipher: env });
+        Loom.storage.set("lm", stored);
+        unlockedKey = c.key;
+        $("lm-passphrase").value = "";
+        closeSheet("model-sheet");
+        drawLmButton();
+        say(t("lm.wrapped", "Key wrapped with your passphrase."), "good");
+      }).catch(function (e) {
+        say(tf("lm.wrapFailed", { error: e.message }), "bad");
+      });
+      return;
+    }
     Loom.storage.set("lm", c);
     closeSheet("model-sheet");
     drawLmButton();
@@ -9143,7 +9282,12 @@ function palette(opts) {
     if (!body.trim()) { say(t("editor.noLinks", ""), "bad"); return; }
     var c = lmConfig();
     say(t("lm.working", "Asking the model\u2026"), "");
-    Lm.draft(c.provider, c, body, { folders: N.FOLDERS, cleanTags: N.cleanTags }).then(function (r) {
+    currentKey().then(function (key) {
+      return Lm.draft(c.provider, Object.assign({}, c, { key: key }), body,
+        { folders: N.FOLDERS, cleanTags: N.cleanTags });
+    }).catch(function (e) {
+      return { ok: false, error: e.message };
+    }).then(function (r) {
       if (!r.ok) { say(tf("lm.failed", { error: r.error }), "bad"); return; }
       if (!$("e-title").value.trim()) $("e-title").value = r.draft.title;
       var existing = N.cleanTags($("e-tags").value);
