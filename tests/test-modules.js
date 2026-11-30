@@ -373,6 +373,45 @@ const DAY = 86400000;
   eq("H05 a severity over five is clamped", capped.points[0].severity, 5);
 }
 
+/* C07 — a deck is a tag, and the queue can be one deck */
+{
+  const now = Date.parse("2026-11-30T06:00:00Z");
+  const card = (id, tags, srs) => ({
+    id, folder: "learning", title: id, body: "answer", tags: tags || [],
+    created: "2026-11-01T00:00:00Z", ...(srs ? { srs } : {})
+  });
+  const learned = { ease: 2.5, interval: 10, reps: 3, lapses: 0, last: now - 86400000, due: now + 86400000 };
+  const overdue = { ease: 2.5, interval: 2, reps: 2, lapses: 0, last: now - 5 * 86400000, due: now - 86400000 };
+
+  const recs = [
+    card("bio-new", ["bio"]),
+    card("bio-old", ["bio"], overdue),
+    card("both", ["bio", "chem"], learned),
+    card("chem-new", ["chem"]),
+    card("loose", [])
+  ];
+
+  const decks = Cards.decks(recs, now);
+  const byDeck = {};
+  decks.forEach(d => { byDeck[d.deck] = d; });
+
+  eq("C07 every card is in the all deck", byDeck.all.total, 5);
+  eq("C07 a tag makes a deck", [byDeck.bio.total, byDeck.chem.total], [3, 2]);
+  eq("C07 a card with two tags is in both", byDeck.bio.total + byDeck.chem.total, 5);
+  eq("C07 an untagged card is only in all", decks.some(d => d.deck === ""), false);
+  eq("C07 a new card counts as due", byDeck.bio.due, 2);
+  eq("C07 a card due later is not", byDeck.chem.due, 1);
+  eq("C07 learned is counted per deck", byDeck.bio.learned, 2);
+  ok("C07 decks are ordered by what is due", decks[0].deck === "all" && byDeck.bio.due >= byDeck.chem.due);
+
+  /* a card with no schedule sorts first: it has never been seen, and `due` is 0 */
+  eq("C07 the queue for one deck", Cards.due(recs, now, { deck: "bio" }).map(r => r.id), ["bio-new", "bio-old"]);
+  eq("C07 the queue for all", Cards.due(recs, now).length, 4);
+  eq("C07 an unknown deck is empty", Cards.due(recs, now, { deck: "nope" }).length, 0);
+  eq("C07 'all' means all", Cards.due(recs, now, { deck: "all" }).length, 4);
+  ok("C07 inDeck agrees", Cards.inDeck({ tags: ["a"] }, "a") && !Cards.inDeck({ tags: ["a"] }, "b"));
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi modules — " + (pass + fail) + " checks");

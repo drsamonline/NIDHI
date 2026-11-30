@@ -69,6 +69,7 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| A deck is a tag, a card with two tags is in both, and the queue can be one deck | `C07` |
 | A clinician summary is one escaped page that says it is not a diagnosis | `R03`, `R04` |
 | A sealed record contributes its existence, not its text | `R02` |
 | A severity chart places points by date, not by index, and reports the longest gap | `H05` |
@@ -161,6 +162,7 @@ workflow is still a claim worth naming:
 - the severity chart with a point per reading, a tooltip on each, dated ends and a
   text description
 - a clinician summary built, downloaded and opened, carrying the disclaimer
+- a deck chosen, the queue narrowing to it, and the choice surviving a reload
 
 ## What is not claimed
 

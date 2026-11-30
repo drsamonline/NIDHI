@@ -348,3 +348,13 @@ svg.chart .tick.x.end { text-anchor: end; }
 svg.chart .line { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 svg.chart circle.pt { fill: var(--accent); }
 svg.chart circle.pt:hover { r: 5; }
+
+/* deck picker */
+.decks { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+.deck {
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  border-radius: 999px; padding: 5px 12px; font-size: .8rem; cursor: pointer;
+}
+.deck b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.deck.on { border-color: var(--accent); color: var(--ink); background: var(--accent-soft); }
+.deck.on b { color: var(--accent); }

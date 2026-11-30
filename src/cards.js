@@ -41,9 +41,48 @@
     return (c.due || 0) <= now;
   }
 
-  function due(records, now) {
+  /* A deck is a tag. It is the grouping the vault already has, it costs nothing to
+     add to a card, and it means a deck can be studied without moving records
+     around. A card with two tags is in two decks, which is right: it belongs to
+     both. `deck` of "" or "all" is the whole queue. */
+  function inDeck(rec, deck) {
+    if (!deck || deck === "all") return true;
+    return (rec.tags || []).indexOf(deck) !== -1;
+  }
+
+  function decks(records, now) {
     now = now == null ? Date.now() : now;
-    return (records || []).filter(isCard).filter(function (r) { return isDue(r, now); })
+    var cards = (records || []).filter(isCard);
+    var byTag = {}, out = [];
+
+    cards.forEach(function (r) {
+      var c = cardFor(r);
+      (r.tags || []).forEach(function (tag) {
+        byTag[tag] = byTag[tag] || { deck: tag, total: 0, due: 0, learned: 0 };
+        byTag[tag].total++;
+        if (isDue(r, now)) byTag[tag].due++;
+        if (c.reps > 0) byTag[tag].learned++;
+      });
+    });
+
+    Object.keys(byTag).forEach(function (k) { out.push(byTag[k]); });
+    out.sort(function (a, b) { return b.due - a.due || b.total - a.total || a.deck.localeCompare(b.deck); });
+
+    var all = { deck: "all", total: cards.length, due: 0, learned: 0 };
+    cards.forEach(function (r) {
+      if (isDue(r, now)) all.due++;
+      if (cardFor(r).reps > 0) all.learned++;
+    });
+    /* `unseen` is what the stats line shows, so a deck has to carry it too */
+    [all].concat(out).forEach(function (d) { d.unseen = d.total - d.learned; });
+    return [all].concat(out);
+  }
+
+  function due(records, now, opts) {
+    now = now == null ? Date.now() : now;
+    var deck = opts && opts.deck;
+    return (records || []).filter(isCard).filter(function (r) { return inDeck(r, deck); })
+      .filter(function (r) { return isDue(r, now); })
       .sort(function (a, b) {
         var ca = cardFor(a), cb = cardFor(b);
         return (ca.due || 0) - (cb.due || 0) || String(a.title).localeCompare(String(b.title));
@@ -107,6 +146,8 @@
     cardFor: cardFor,
     isDue: isDue,
     due: due,
+    decks: decks,
+    inDeck: inDeck,
     grade: grade,
     stats: stats
   };

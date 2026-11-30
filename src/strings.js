@@ -376,6 +376,7 @@
     "health.bigGap": "Longest gap between readings: {n} days.",
     "clinician.name": "Name to put on the summary (leave empty to omit):",
     "clinician.made": "Made {name}. Open it and print, or send it as it is.",
+    "review.allDecks": "All",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -725,6 +726,7 @@
     "health.bigGap": "मापनों के बीच सबसे लंबा अंतराल: {n} दिन।",
     "clinician.name": "सारांश पर नाम (खाली छोड़ने पर नाम नहीं आएगा):",
     "clinician.made": "{name} बनाई गई। खोलकर छापें या जैसी है वैसी भेजें।",
+    "review.allDecks": "सभी",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -1074,6 +1076,7 @@
     "health.bigGap": "માપન વચ્ચે સૌથી લાંબો ગાળો: {n} દિવસ.",
     "clinician.name": "સારાંશ પર નામ (ખાલી છોડવાથી નામ નહીં આવે):",
     "clinician.made": "{name} બનાવ્યું. ખોલીને છાપો અથવા જેમ છે તેમ મોકલો.",
+    "review.allDecks": "બધા",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

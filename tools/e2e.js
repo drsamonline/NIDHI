@@ -765,6 +765,43 @@ srv.listen(0,async()=>{
      chart.width>200 && chart.height>50 && Math.abs(chart.width/chart.height - 640/150) < 0.8,
      chart.width+'x'+chart.height+' ratio '+(chart.width/chart.height).toFixed(2));
 
+  // ---- R36: a deck is a tag, and the queue can be one deck ----
+  await p.evaluate(()=>{
+    const mk=(t,tags)=>{
+      const rec=window.Nidhi.newRecord({title:t, folder:'learning', body:'answer', tags},{});
+      return window.__nidhi.put(rec);
+    };
+    return Promise.all([mk('Deck card A','bio'), mk('Deck card B','bio, chem'), mk('Deck card C','chem')]);
+  });
+  await new Promise(r=>setTimeout(r,900));
+  await p.evaluate(()=>document.querySelector('[data-view="review"]').click());
+  await new Promise(r=>setTimeout(r,600));
+
+  const deckRow = await p.evaluate(()=>[...document.querySelectorAll('#review-decks .deck')].map(d=>d.textContent.trim()));
+  ok('decks are listed with their counts', deckRow.length >= 3 && deckRow.some(d=>/bio/.test(d)), JSON.stringify(deckRow));
+  ok('there is an all deck', deckRow.some(d=>/^All/.test(d)), JSON.stringify(deckRow));
+  const statsText = await p.evaluate(()=>document.getElementById('review-stats').textContent);
+  ok('the stats line reads properly', !/undefined/.test(statsText), statsText);
+
+  await p.evaluate(()=>[...document.querySelectorAll('#review-decks .deck')].find(d=>/chem/.test(d.textContent)).click());
+  await new Promise(r=>setTimeout(r,500));
+  const inDeck = await p.evaluate(()=>({
+    on:(document.querySelector('#review-decks .deck.on')||{}).textContent||'',
+    front:(document.querySelector('#review-card .front')||{}).textContent||'',
+    cards:[...document.querySelectorAll('#review-card .front')].length
+  }));
+  ok('choosing a deck selects it', /chem/.test(inDeck.on), inDeck.on);
+  ok('and the queue is that deck only', /Deck card (B|C)/.test(inDeck.front), inDeck.front);
+  ok('the stats follow the deck', /2 cards/.test(await p.evaluate(()=>document.getElementById('review-stats').textContent)),
+     await p.evaluate(()=>document.getElementById('review-stats').textContent));
+
+  await p.reload({waitUntil:'networkidle0'});
+  await new Promise(r=>setTimeout(r,900));
+  await p.evaluate(()=>document.querySelector('[data-view="review"]').click());
+  await new Promise(r=>setTimeout(r,500));
+  const remembered = await p.evaluate(()=>(document.querySelector('#review-decks .deck.on')||{}).textContent||'');
+  ok('the chosen deck survives a reload', /chem/.test(remembered), remembered);
+
   // ---- R41: a clinician summary is a printable page, not a JSON file ----
   await p.evaluate(()=>document.querySelector('[data-view="health"]').click());
   await new Promise(r=>setTimeout(r,400));

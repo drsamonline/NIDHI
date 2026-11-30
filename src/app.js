@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.24.0";
-  var BUILT = "2026-11-29T08:05:00Z";
+  var BUILD = "0.25.0";
+  var BUILT = "2026-11-30T06:10:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -27,7 +27,7 @@
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }
 
-  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false, sync: null, applyingRemote: false,
+  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false, deck: "all", sync: null, applyingRemote: false,
     syncLog: [], indexDirty: false, indexTimer: null, cacheTimer: null, backlinks: {}, draft: null,
     tag: null, selecting: false, picked: {}, undo: null, undoTimer: null,
     sheetOpener: null, sheetTrap: null, pendingImport: null,
@@ -725,12 +725,14 @@
   function renderReview() {
     var host = $("review-card");
     if (!Cards) { host.innerHTML = '<div class="done">' + esc(t("review.noScheduler", "The scheduler did not load.")) + "</div>"; return; }
-    var st = Cards.stats(state.records);
+    var decks = Cards.decks(state.records);
+    var picked = decks.filter(function (d) { return d.deck === (state.deck || "all"); })[0] || decks[0];
+    var st = picked || Cards.stats(state.records);
     $("review-stats").innerHTML = "<span><b>" + st.due + "</b> " + esc(t("review.due", "due now")) +
       "</span><span><b>" + st.learned + "</b> " + esc(t("review.seen", "seen")) +
       "</span><span><b>" + st.unseen + "</b> " + esc(t("review.unseen", "unseen")) +
       "</span><span><b>" + st.total + "</b> " + esc(t("review.cards", "cards")) + "</span>";
-    var list = Cards.due(state.records);
+    var list = Cards.due(state.records, null, { deck: state.deck });
     if (!list.length) {
       host.innerHTML = '<div class="done"><h2>' +
         esc(st.total ? t("review.nothingDue", "Nothing due.") : t("review.noCards", "No cards yet.")) + "</h2><p>" +
@@ -738,14 +740,22 @@
                      : t("review.noCardsHint", "A learning record becomes a card.")) + "</p></div>";
       return;
     }
+    $("review-decks").innerHTML = decks.map(function (d) {
+      var on = d.deck === (state.deck || "all");
+      return '<button class="deck' + (on ? " on" : "") + '" data-deck="' + esc(d.deck) + '"' +
+        (on ? ' aria-current="true"' : "") + ">" + esc(d.deck === "all" ? t("review.allDecks", "All") : "#" + d.deck) +
+        " <b>" + d.due + "</b><span class='mut'>/" + d.total + "</span></button>";
+    }).join("");
+
+    var card = host;
     var rec = list[0];
     if (!state.reviewOpen) {
-      host.innerHTML = '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
+      card.innerHTML = '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
         '<div class="actions"><button id="r-show" class="primary">' + esc(t("action.showAnswer", "Show answer")) + "</button></div>";
       return;
     }
     var c = Cards.cardFor(rec);
-    host.innerHTML = '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
+    card.innerHTML = '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
       '<div class="back">' + esc(rec.body || t("review.noText", "(no text)")) + "</div>" +
       '<div class="statline" style="margin-top:12px"><span>' + esc(tf("review.times", { n: c.reps })) +
       "</span><span>" + esc(t("review.lapses", "lapses")) + " <b>" + c.lapses +
@@ -757,7 +767,7 @@
   }
 
   function gradeCurrent(quality) {
-    var list = Cards.due(state.records);
+    var list = Cards.due(state.records, null, { deck: state.deck });
     if (!list.length) return;
     var rec = Cards.grade(list[0], quality);
     state.reviewOpen = false;
@@ -2337,6 +2347,15 @@
       if (b.hasAttribute("data-folder")) applySuggestionFolder(b.getAttribute("data-folder"));
       if (b.hasAttribute("data-tag")) applySuggestionTag(b.getAttribute("data-tag"));
     });
+    $("review-decks").addEventListener("click", function (e) {
+      var deck = e.target.closest("[data-deck]");
+      if (!deck) return;
+      state.deck = deck.getAttribute("data-deck");
+      state.reviewOpen = false;
+      Loom.storage.set("review-deck", state.deck);
+      renderReview();
+    });
+
     $("review-body").addEventListener("click", function (e) {
       var b = e.target.closest("button[data-act]");
       if (!b) return;
@@ -2436,6 +2455,7 @@
       applyTheme(Loom.storage.get("theme", "system"));
       $("lang").value = state.lang;
       paintChrome();
+      state.deck = Loom.storage.get("review-deck", "all") || "all";
       $("sync-url").value = Loom.storage.get("sync-url", "");
       $("sync-room").value = Loom.storage.get("sync-room", "nidhi");
       $("sync-pin").value = Loom.storage.get("sync-pin", "");

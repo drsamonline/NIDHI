@@ -430,6 +430,16 @@ svg.chart .line { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-l
 svg.chart circle.pt { fill: var(--accent); }
 svg.chart circle.pt:hover { r: 5; }
 
+/* deck picker */
+.decks { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+.deck {
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+  border-radius: 999px; padding: 5px 12px; font-size: .8rem; cursor: pointer;
+}
+.deck b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.deck.on { border-color: var(--accent); color: var(--ink); background: var(--accent-soft); }
+.deck.on b { color: var(--accent); }
+
 </style>
 </head>
 <body>
@@ -489,6 +499,7 @@ svg.chart circle.pt:hover { r: 5; }
   <main id="list" aria-live="polite"></main>
 
   <section id="review-view" hidden aria-label="Learning review">
+    <div id="review-decks" class="decks"></div>
     <div id="review-stats" class="statline"></div>
     <div id="review-card"></div>
   </section>
@@ -2362,6 +2373,7 @@ function palette(opts) {
     "health.bigGap": "Longest gap between readings: {n} days.",
     "clinician.name": "Name to put on the summary (leave empty to omit):",
     "clinician.made": "Made {name}. Open it and print, or send it as it is.",
+    "review.allDecks": "All",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2711,6 +2723,7 @@ function palette(opts) {
     "health.bigGap": "मापनों के बीच सबसे लंबा अंतराल: {n} दिन।",
     "clinician.name": "सारांश पर नाम (खाली छोड़ने पर नाम नहीं आएगा):",
     "clinician.made": "{name} बनाई गई। खोलकर छापें या जैसी है वैसी भेजें।",
+    "review.allDecks": "सभी",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -3060,6 +3073,7 @@ function palette(opts) {
     "health.bigGap": "માપન વચ્ચે સૌથી લાંબો ગાળો: {n} દિવસ.",
     "clinician.name": "સારાંશ પર નામ (ખાલી છોડવાથી નામ નહીં આવે):",
     "clinician.made": "{name} બનાવ્યું. ખોલીને છાપો અથવા જેમ છે તેમ મોકલો.",
+    "review.allDecks": "બધા",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -5318,9 +5332,48 @@ function palette(opts) {
     return (c.due || 0) <= now;
   }
 
-  function due(records, now) {
+  /* A deck is a tag. It is the grouping the vault already has, it costs nothing to
+     add to a card, and it means a deck can be studied without moving records
+     around. A card with two tags is in two decks, which is right: it belongs to
+     both. `deck` of "" or "all" is the whole queue. */
+  function inDeck(rec, deck) {
+    if (!deck || deck === "all") return true;
+    return (rec.tags || []).indexOf(deck) !== -1;
+  }
+
+  function decks(records, now) {
     now = now == null ? Date.now() : now;
-    return (records || []).filter(isCard).filter(function (r) { return isDue(r, now); })
+    var cards = (records || []).filter(isCard);
+    var byTag = {}, out = [];
+
+    cards.forEach(function (r) {
+      var c = cardFor(r);
+      (r.tags || []).forEach(function (tag) {
+        byTag[tag] = byTag[tag] || { deck: tag, total: 0, due: 0, learned: 0 };
+        byTag[tag].total++;
+        if (isDue(r, now)) byTag[tag].due++;
+        if (c.reps > 0) byTag[tag].learned++;
+      });
+    });
+
+    Object.keys(byTag).forEach(function (k) { out.push(byTag[k]); });
+    out.sort(function (a, b) { return b.due - a.due || b.total - a.total || a.deck.localeCompare(b.deck); });
+
+    var all = { deck: "all", total: cards.length, due: 0, learned: 0 };
+    cards.forEach(function (r) {
+      if (isDue(r, now)) all.due++;
+      if (cardFor(r).reps > 0) all.learned++;
+    });
+    /* `unseen` is what the stats line shows, so a deck has to carry it too */
+    [all].concat(out).forEach(function (d) { d.unseen = d.total - d.learned; });
+    return [all].concat(out);
+  }
+
+  function due(records, now, opts) {
+    now = now == null ? Date.now() : now;
+    var deck = opts && opts.deck;
+    return (records || []).filter(isCard).filter(function (r) { return inDeck(r, deck); })
+      .filter(function (r) { return isDue(r, now); })
       .sort(function (a, b) {
         var ca = cardFor(a), cb = cardFor(b);
         return (ca.due || 0) - (cb.due || 0) || String(a.title).localeCompare(String(b.title));
@@ -5384,6 +5437,8 @@ function palette(opts) {
     cardFor: cardFor,
     isDue: isDue,
     due: due,
+    decks: decks,
+    inDeck: inDeck,
     grade: grade,
     stats: stats
   };
@@ -6232,8 +6287,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.24.0";
-  var BUILT = "2026-11-29T08:05:00Z";
+  var BUILD = "0.25.0";
+  var BUILT = "2026-11-30T06:10:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -6250,7 +6305,7 @@ function palette(opts) {
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   }
 
-  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false, sync: null, applyingRemote: false,
+  var state = { records: [], query: "", folder: "all", editing: null, index: null, lang: "en", conflicts: [], view: "records", reviewOpen: false, deck: "all", sync: null, applyingRemote: false,
     syncLog: [], indexDirty: false, indexTimer: null, cacheTimer: null, backlinks: {}, draft: null,
     tag: null, selecting: false, picked: {}, undo: null, undoTimer: null,
     sheetOpener: null, sheetTrap: null, pendingImport: null,
@@ -6948,12 +7003,14 @@ function palette(opts) {
   function renderReview() {
     var host = $("review-card");
     if (!Cards) { host.innerHTML = '<div class="done">' + esc(t("review.noScheduler", "The scheduler did not load.")) + "</div>"; return; }
-    var st = Cards.stats(state.records);
+    var decks = Cards.decks(state.records);
+    var picked = decks.filter(function (d) { return d.deck === (state.deck || "all"); })[0] || decks[0];
+    var st = picked || Cards.stats(state.records);
     $("review-stats").innerHTML = "<span><b>" + st.due + "</b> " + esc(t("review.due", "due now")) +
       "</span><span><b>" + st.learned + "</b> " + esc(t("review.seen", "seen")) +
       "</span><span><b>" + st.unseen + "</b> " + esc(t("review.unseen", "unseen")) +
       "</span><span><b>" + st.total + "</b> " + esc(t("review.cards", "cards")) + "</span>";
-    var list = Cards.due(state.records);
+    var list = Cards.due(state.records, null, { deck: state.deck });
     if (!list.length) {
       host.innerHTML = '<div class="done"><h2>' +
         esc(st.total ? t("review.nothingDue", "Nothing due.") : t("review.noCards", "No cards yet.")) + "</h2><p>" +
@@ -6961,14 +7018,22 @@ function palette(opts) {
                      : t("review.noCardsHint", "A learning record becomes a card.")) + "</p></div>";
       return;
     }
+    $("review-decks").innerHTML = decks.map(function (d) {
+      var on = d.deck === (state.deck || "all");
+      return '<button class="deck' + (on ? " on" : "") + '" data-deck="' + esc(d.deck) + '"' +
+        (on ? ' aria-current="true"' : "") + ">" + esc(d.deck === "all" ? t("review.allDecks", "All") : "#" + d.deck) +
+        " <b>" + d.due + "</b><span class='mut'>/" + d.total + "</span></button>";
+    }).join("");
+
+    var card = host;
     var rec = list[0];
     if (!state.reviewOpen) {
-      host.innerHTML = '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
+      card.innerHTML = '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
         '<div class="actions"><button id="r-show" class="primary">' + esc(t("action.showAnswer", "Show answer")) + "</button></div>";
       return;
     }
     var c = Cards.cardFor(rec);
-    host.innerHTML = '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
+    card.innerHTML = '<div class="front">' + esc(rec.title || t("list.untitled", "Untitled")) + "</div>" +
       '<div class="back">' + esc(rec.body || t("review.noText", "(no text)")) + "</div>" +
       '<div class="statline" style="margin-top:12px"><span>' + esc(tf("review.times", { n: c.reps })) +
       "</span><span>" + esc(t("review.lapses", "lapses")) + " <b>" + c.lapses +
@@ -6980,7 +7045,7 @@ function palette(opts) {
   }
 
   function gradeCurrent(quality) {
-    var list = Cards.due(state.records);
+    var list = Cards.due(state.records, null, { deck: state.deck });
     if (!list.length) return;
     var rec = Cards.grade(list[0], quality);
     state.reviewOpen = false;
@@ -8560,6 +8625,15 @@ function palette(opts) {
       if (b.hasAttribute("data-folder")) applySuggestionFolder(b.getAttribute("data-folder"));
       if (b.hasAttribute("data-tag")) applySuggestionTag(b.getAttribute("data-tag"));
     });
+    $("review-decks").addEventListener("click", function (e) {
+      var deck = e.target.closest("[data-deck]");
+      if (!deck) return;
+      state.deck = deck.getAttribute("data-deck");
+      state.reviewOpen = false;
+      Loom.storage.set("review-deck", state.deck);
+      renderReview();
+    });
+
     $("review-body").addEventListener("click", function (e) {
       var b = e.target.closest("button[data-act]");
       if (!b) return;
@@ -8659,6 +8733,7 @@ function palette(opts) {
       applyTheme(Loom.storage.get("theme", "system"));
       $("lang").value = state.lang;
       paintChrome();
+      state.deck = Loom.storage.get("review-deck", "all") || "all";
       $("sync-url").value = Loom.storage.get("sync-url", "");
       $("sync-room").value = Loom.storage.get("sync-room", "nidhi");
       $("sync-pin").value = Loom.storage.get("sync-pin", "");

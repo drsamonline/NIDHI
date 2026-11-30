@@ -306,10 +306,11 @@ drift apart.
 
 **Review**
 
-- [ ] **R36 · Decks.** One flat queue over the whole learning folder. Decks by tag
-      or by title prefix would let you study one subject.
-      *Done when:* a deck can be selected and reviewed independently, with its own
-      daily cap.
+- [x] **R36 · Decks.** *(done in v0.25.0 — a deck is a tag, chosen from chips above
+      the card, with its own counts, remembered across reloads. A card with two tags
+      is in both decks. **The daily cap is not built**: a deck has counts but no
+      limit on how many cards it will serve in a day, and that stays on R37's
+      neighbour list rather than being implied here.)*
 - [ ] **R37 · Review history and hardest cards.** SM-2 state exists per card; there
       is no view of how you are doing or which cards keep lapsing.
       *Done when:* a stats panel shows reviews per day and the cards with the most

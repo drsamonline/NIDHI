@@ -5,6 +5,17 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.25.0] — 2026-11-30
+
+### Added
+- **Decks.** The review queue can be narrowed to a tag, so one subject can be studied
+  without the rest. A card with two tags is in two decks, which is right: it belongs
+  to both. The chosen deck survives a reload, and the counts above the card follow it.
+
+### Fixed
+- The stats line read `undefined unseen` after a deck was chosen: a deck carried the
+  counts the card needs except one.
+
 ## [0.24.0] — 2026-11-29
 
 ### Added
