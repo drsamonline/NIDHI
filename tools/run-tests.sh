@@ -132,19 +132,32 @@ else
   echo "  FAIL  cited but not in ROADMAP.md:$MISSING"
 fi
 
-# 5d. an item a commit says it shipped must actually be ticked
-#     (three releases lost a tick to a patch that matched nothing, and nothing noticed)
-SHIPPED="$(git log -1 --format=%B 2>/dev/null | grep -oE '\bR[0-9]{2}[a-z]?\b' | sort -u)"
+# 5d. an item a commit claims to ship must actually be ticked
+#
+#     Only a "Shipped:" trailer counts. An earlier version of this check read every
+#     R-id in the message, which meant a commit listing what *remains* was read as
+#     claiming it had shipped — the check failed on its own author.
+SHIPPED="$(git log -1 --format=%B 2>/dev/null | grep -i '^shipped:' | grep -oE '\bR[0-9]{2}[a-z]?\b' | sort -u)"
 UNSENT=""
 for id in $SHIPPED; do
   if ! grep -q "^- \[x\] \*\*$id " ROADMAP.md; then UNSENT="$UNSENT $id"; fi
 done
-if [ -z "$UNSENT" ]; then
-  PASS=$((PASS+1)); ROWS+=("| every item the last commit names is ticked | pass | $(echo $SHIPPED | wc -w) id(s) checked |")
-  echo "  PASS  every item the last commit names is ticked"
+
+# a release has to say what it shipped
+VERSION_NOW="$(tr -d ' \n' < VERSION)"
+VERSION_PREV="$(git show HEAD~1:VERSION 2>/dev/null | tr -d ' \n')"
+NEEDS_TRAILER=0
+if [ -n "$VERSION_PREV" ] && [ "$VERSION_NOW" != "$VERSION_PREV" ]; then NEEDS_TRAILER=1; fi
+
+if [ -n "$UNSENT" ]; then
+  FAIL=$((FAIL+1)); ROWS+=("| every item a commit claims is ticked | **FAIL** | claimed but not ticked:$UNSENT |")
+  echo "  FAIL  claimed in Shipped: but not ticked in ROADMAP.md:$UNSENT"
+elif [ "$NEEDS_TRAILER" = "1" ] && [ -z "$SHIPPED" ]; then
+  FAIL=$((FAIL+1)); ROWS+=("| every item a commit claims is ticked | **FAIL** | v$VERSION_NOW changed with no Shipped: line |")
+  echo "  FAIL  the version changed but the commit has no Shipped: line"
 else
-  FAIL=$((FAIL+1)); ROWS+=("| every item the last commit names is ticked | **FAIL** | named but not ticked:$UNSENT |")
-  echo "  FAIL  named in the commit but not ticked in ROADMAP.md:$UNSENT"
+  PASS=$((PASS+1)); ROWS+=("| every item a commit claims is ticked | pass | $(echo $SHIPPED | wc -w) claimed, all ticked |")
+  echo "  PASS  every item a commit claims is ticked"
 fi
 
 # and a ticked item has to say what was done
