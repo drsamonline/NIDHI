@@ -161,6 +161,33 @@ else
   echo "  FAIL  ticked without saying when:$UNTOLD"
 fi
 
+# 5e. the Makefile is well formed, and every target calls something that exists
+#     (make itself is not installed in the build environment, so this checks the
+#      file rather than running it)
+MAKE_OK=1
+MAKE_WHY=""
+if [ ! -f Makefile ]; then MAKE_OK=0; MAKE_WHY="no Makefile";
+else
+  for target in check browser build serve; do
+    if ! grep -q "^$target:" Makefile; then MAKE_OK=0; MAKE_WHY="$MAKE_WHY missing:$target"; fi
+    if ! awk -v t="$target:" '$0 ~ "^"t {found=1; next} found && /^\t/ {print; exit}' Makefile | grep -q .; then
+      MAKE_OK=0; MAKE_WHY="$MAKE_WHY no-recipe:$target"
+    fi
+  done
+  grep -q "tools/run-tests.sh" Makefile || { MAKE_OK=0; MAKE_WHY="$MAKE_WHY check-does-not-run-the-gate"; }
+  grep -q "tools/build.py" Makefile || { MAKE_OK=0; MAKE_WHY="$MAKE_WHY build-does-not-run-the-build"; }
+  for f in tools/run-tests.sh tools/build.py tools/e2e.js; do
+    [ -f "$f" ] || { MAKE_OK=0; MAKE_WHY="$MAKE_WHY missing-file:$f"; }
+  done
+fi
+if [ "$MAKE_OK" = "1" ]; then
+  PASS=$((PASS+1)); ROWS+=("| the Makefile is well formed and calls what exists | pass | check, browser, build, serve |")
+  echo "  PASS  the Makefile is well formed and calls what exists"
+else
+  FAIL=$((FAIL+1)); ROWS+=("| the Makefile is well formed and calls what exists | **FAIL** |$MAKE_WHY |")
+  echo "  FAIL  Makefile:$MAKE_WHY"
+fi
+
 # 6. claims
 # Every id in CLAIMS.md must be an id some suite actually printed, or one this
 # runner provides itself (integrity, build, snapshot). A prefix whitelist was not

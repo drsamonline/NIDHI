@@ -419,38 +419,48 @@ drift apart.
 
 The fleet has conventions this repository does not follow yet.
 
-- [ ] **R53 · `VERSION`.** Every other kit in the fleet has one; this repository
+- [x] **R53 · `VERSION`.** Every other kit in the fleet has one; this repository
       keeps its version in a string inside `src/app.js`.
-- [ ] **R54 · `CHANGELOG.md`.** Four releases so far, recorded only in commit
+      *(done in v0.17.0 — and the runner fails when it disagrees with the app's build stamp.)*
+- [x] **R54 · `CHANGELOG.md`.** Four releases so far, recorded only in commit
       messages.
-- [ ] **R55 · `PRIVACY.md`.** The fleet writes one per repository. It would be short
+      *(done in v0.17.0 — every release, with the reason and the bug each one fixed. The runner fails when the shipping version has no section.)*
+- [x] **R55 · `PRIVACY.md`.** The fleet writes one per repository. It would be short
       here — nothing leaves the device — but "short" is not "absent".
-- [ ] **R56 · `SECURITY.md`.** How to report a problem, and the threat model in one
+      *(done in v0.17.0 — a table of what is stored where, the two things that can leave the device, and what clearing site data does.)*
+- [x] **R56 · `SECURITY.md`.** How to report a problem, and the threat model in one
       page: what sealing protects against, what full-disk encryption covers, and
       what a LAN room does not.
-- [ ] **R57 · `CONTRIBUTING.md`.** `docs/DEVELOPING.md` is written for the
+      *(done in v0.17.0 — the threat model split into defended, not defended, and out of scope.)*
+- [x] **R57 · `CONTRIBUTING.md`.** `docs/DEVELOPING.md` is written for the
       maintainer; a contributor needs the same rules stated as expectations.
-- [ ] **R58 · `PAGES.json` and link previews.** The fleet pattern for Pages, plus an
+      *(done in v0.17.0 — the two rules, the loop, the style.)*
+- [x] **R58 · `PAGES.json` and link previews.** The fleet pattern for Pages, plus an
       OG image so a shared link is not a grey rectangle.
+      *(done in v0.17.0 — `PAGES.json` is there and the landing page carries its preview tags.)*
 - [x] **R59 · CI: tests.** *(done in v0.5.0 — `.github/workflows/test.yml` runs
       `tools/run-tests.sh`, checks the report is non-empty, checks the single file
       fetches nothing, and uploads the report.)* There is no workflow. `.github/workflows/test.yml`
       running `tools/run-tests.sh` on every push is the cheapest quality gate
       available and the fleet does this everywhere.
-- [ ] **R60 · CI: browser checks.** `tools/e2e.js` and `tools/e2e-sync.js` run only
+- [x] **R60 · CI: browser checks.** `tools/e2e.js` and `tools/e2e-sync.js` run only
       when someone remembers. A second job with `puppeteer-core` makes them real.
+      *(done in v0.17.0 — `.github/workflows/browser.yml`, all four suites.)*
 - [ ] **R61 · CI: claims gate as a required check.** The gate exists; nothing stops
       a push that breaks it.
-- [ ] **R62 · A restore command.** `tools/snapshot.py` writes archives and nothing
+- [x] **R62 · A restore command.** `tools/snapshot.py` writes archives and nothing
       restores one. `tools/restore.py` with a listing, a dry run and a target.
+      *(done in v0.17.0 — `tools/restore.py`, which lists, restores, refuses a non-empty destination, and rejects an archive whose members point outside it.)*
 - [ ] **R63 · A screenshot tool.** `docs/shot-*.png` were captured by an ad-hoc
       script. Commit it as `tools/shots.js` so the landing page can be refreshed
       after a UI change.
 - [ ] **R64 · Type and API comments.** The domain modules have good prose headers
       and no per-function contract. JSDoc on the exported surface would make
       `docs/DATA.md` verifiable rather than descriptive.
-- [ ] **R65 · A single command for the loop.** `make check` or an `npm test` script
-      that runs the suites, the build and the claims gate.
+- [x] **R65 · A single command for the loop.** *(done in v0.37.0 — a `Makefile` with
+      `check`, `browser`, `build` and `serve`. `make` is not installed in the build
+      environment, so the gate checks the file rather than running it: every target
+      has a recipe, and every recipe calls a file that exists.)*
 
 ## P6 — Deliberately not planned
 

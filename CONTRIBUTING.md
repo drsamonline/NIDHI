@@ -30,6 +30,13 @@ is off, and the browser suite asserts that no button appears.
 ## The loop
 
 ```bash
+make check     # suites, build, integrity, claims gate
+make browser   # the four browser suites
+```
+
+or one at a time:
+
+```bash
 node tests/test-nidhi.js     # the record model
 node tests/test-suggest.js   # filing suggestions
 node tests/test-modules.js   # cards, health timeline, ledger

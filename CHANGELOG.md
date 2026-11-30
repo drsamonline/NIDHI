@@ -5,6 +5,19 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.37.0] — 2026-11-30
+
+### Added
+- **A `Makefile`** — `make check` runs the suites, the build, the integrity checks and
+  the claims gate; `make browser` runs the four browser suites; `make build` writes
+  the single file; `make serve` serves the app.
+
+### Fixed
+- Eight roadmap items that were built in v0.17.0 were still listed as outstanding:
+  VERSION, CHANGELOG, PRIVACY, SECURITY, CONTRIBUTING, PAGES.json, the CI browser job
+  and the restore command. Their ticks were written against line text that had since
+  changed, so the replaces matched nothing — the fifth release this has happened.
+
 ## [0.36.0] — 2026-11-30
 
 ### Changed
