@@ -32,6 +32,7 @@ is off, and the browser suite asserts that no button appears.
 ```bash
 make check     # suites, build, integrity, claims gate
 make browser   # the four browser suites
+node tools/shots.js   # refresh the landing page screenshots
 ```
 
 or one at a time:

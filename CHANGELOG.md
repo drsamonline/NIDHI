@@ -5,6 +5,13 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.38.0] — 2026-11-30
+
+### Added
+- **`tools/shots.js`** — refreshes the landing page's screenshots from the running
+  app at a fixed size, and `--check` verifies they are present. The set used to come
+  from a script that lived in a shell history; it is committed now.
+
 ## [0.37.0] — 2026-11-30
 
 ### Added

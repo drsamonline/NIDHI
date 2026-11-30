@@ -174,6 +174,15 @@ else
   echo "  FAIL  ticked without saying when:$UNTOLD"
 fi
 
+# 5f. the screenshots the landing page shows exist
+if node tools/shots.js --check >/dev/null 2>&1; then
+  PASS=$((PASS+1)); ROWS+=("| the landing page screenshots are present | pass | 4 files |")
+  echo "  PASS  the landing page screenshots are present"
+else
+  FAIL=$((FAIL+1)); ROWS+=("| the landing page screenshots are present | **FAIL** | run: node tools/shots.js |")
+  echo "  FAIL  a screenshot is missing (run: node tools/shots.js)"
+fi
+
 # 5e. the Makefile is well formed, and every target calls something that exists
 #     (make itself is not installed in the build environment, so this checks the
 #      file rather than running it)

@@ -451,9 +451,9 @@ The fleet has conventions this repository does not follow yet.
 - [x] **R62 · A restore command.** `tools/snapshot.py` writes archives and nothing
       restores one. `tools/restore.py` with a listing, a dry run and a target.
       *(done in v0.17.0 — `tools/restore.py`, which lists, restores, refuses a non-empty destination, and rejects an archive whose members point outside it.)*
-- [ ] **R63 · A screenshot tool.** `docs/shot-*.png` were captured by an ad-hoc
-      script. Commit it as `tools/shots.js` so the landing page can be refreshed
-      after a UI change.
+- [x] **R63 · A screenshot tool.** *(done in v0.38.0 — `tools/shots.js` seeds a
+      small vault, opens each view at 1200×800 and writes `docs/shot-*.png`;
+      `--check` verifies they are present, and the gate runs it.)*
 - [ ] **R64 · Type and API comments.** The domain modules have good prose headers
       and no per-function contract. JSDoc on the exported surface would make
       `docs/DATA.md` verifiable rather than descriptive.
