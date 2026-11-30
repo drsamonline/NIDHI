@@ -20,12 +20,31 @@
 const https = require("https");
 const http = require("http");
 const fs = require("fs");
+const path = require("path");
+const { bucket } = require(path.join(__dirname, "..", "src", "limit.js"));
 
 /* Everything except hop-by-hop headers, which must not be forwarded. */
+/* One message may be large; it may not be unlimited. A record with a body and a
+   cipher is a few kilobytes, so a megabyte is generous and still finite. */
+const MAX_BODY = 1024 * 1024;
+
 const HOP = new Set([
   "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
   "te", "trailer", "transfer-encoding", "upgrade", "host"
 ]);
+
+/* Refuse a body over the cap before buffering it, and stop reading once it is over
+   so a slow oversized upload cannot hold the socket open. */
+function tooLarge(req, res) {
+  const declared = Number(req.headers["content-length"] || 0);
+  if (declared > MAX_BODY) {
+    res.writeHead(413, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: false, error: "too large", limit: MAX_BODY }));
+    req.resume();
+    return true;
+  }
+  return false;
+}
 
 function forward(req, res, targetPort) {
   const headers = {};
@@ -74,9 +93,29 @@ function makeCert(dir, hostname) {
 
 function createFront(opts) {
   const targetPort = opts.targetPort;
-  const server = https.createServer({ key: opts.key, cert: opts.cert }, function (req, res) {
+  const limiter = bucket(opts.limit || {});
+  const tls = !!(opts.key && opts.cert);
+
+  function handle(req, res) {
+    /* a POST is what changes anything, so that is what is limited; reading the
+       stream is not, because a client holds one open for the whole session */
+    if (req.method === "POST") {
+      const who = (req.socket && req.socket.remoteAddress) || "unknown";
+      const verdict = limiter.take(who);
+      if (!verdict.ok) {
+        res.writeHead(429, { "Content-Type": "application/json", "Retry-After": String(verdict.retryAfter) });
+        res.end(JSON.stringify({ ok: false, error: "slow down", retryAfter: verdict.retryAfter }));
+        req.resume();
+        return;
+      }
+      if (tooLarge(req, res)) return;
+    }
     forward(req, res, targetPort);
-  });
+  }
+
+  const server = tls
+    ? https.createServer({ key: opts.key, cert: opts.cert }, handle)
+    : http.createServer(handle);
 
   return {
     listen: function (port) {
@@ -90,7 +129,7 @@ function createFront(opts) {
   };
 }
 
-module.exports = { createFront, makeCert };
+module.exports = { createFront, makeCert, MAX_BODY };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

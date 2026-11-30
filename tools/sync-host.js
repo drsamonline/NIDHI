@@ -77,19 +77,17 @@ async function main() {
   let port;
   let front = null;
   try {
-    if (args.tls) {
-      /* the host stays on loopback; the front is what the network sees */
-      const inner = await host.listen(0);
-      const fs = require("fs");
-      front = createFront({
-        targetPort: inner,
-        key: fs.readFileSync(args.key),
-        cert: fs.readFileSync(args.cert)
-      });
-      port = await front.listen(args.port);
-    } else {
-      port = await host.listen(args.port);
-    }
+    /* The front is always there, TLS or not: it is where the size cap and the rate
+       limit live, and a host that answers anything it is asked is not a host that
+       should be on a network. The host itself stays on loopback. */
+    const inner = await host.listen(0);
+    const fs = require("fs");
+    front = createFront({
+      targetPort: inner,
+      key: args.tls ? fs.readFileSync(args.key) : null,
+      cert: args.tls ? fs.readFileSync(args.cert) : null
+    });
+    port = await front.listen(args.port);
   } catch (e) {
     console.error(`sync-host: could not listen on port ${args.port} — ${e.message}`);
     console.error("sync-host: another program may be using it; try --port 8788");
@@ -125,6 +123,8 @@ async function main() {
     console.log("  Add --tls to encrypt it (see: node tools/tls-front.js ~/.nidhi/tls).");
   }
   console.log("");
+  console.log("  A message over 1 MB is refused, and one address may post about twenty times");
+  console.log("  in a burst. That stops a runaway loop, not a determined person.");
   console.log("  Nothing is stored. Ctrl+C stops the room and leaves nothing behind.");
 
   const stop = () => {

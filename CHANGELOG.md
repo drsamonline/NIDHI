@@ -5,6 +5,18 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.35.0] — 2026-11-30
+
+### Added
+- **The sync host has a ceiling.** Every run now sits behind a front that refuses a
+  message over 1 MB (413) and a burst of more than about twenty posts from one
+  address (429, with a `Retry-After`). Reading the stream is not limited, because a
+  client holds one open for the whole session.
+
+### Notes
+- It stops a runaway loop and a casual flood. It does not stop anyone determined,
+  and on a LAN that distinction is stated rather than dressed up.
+
 ## [0.34.0] — 2026-11-30
 
 ### Added

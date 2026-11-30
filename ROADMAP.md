@@ -407,10 +407,11 @@ drift apart.
       stream without proving who is hosting — both said plainly in the Sync panel and
       in the host's output. A real test makes a certificate, connects over https,
       posts through the front and reads the message back.)*
-- [ ] **R51 · Host hardening.** No message size cap, no rate limit, no per-client
-      limit beyond what lan-kit does.
-      *Done when:* an oversized or rapid payload is refused with a status and a
-      reason, and the host stays responsive.
+- [x] **R51 · Host hardening.** *(done in v0.35.0 — every run sits behind a front
+      that caps a message at 1 MB and a burst at about twenty posts per address, both
+      refused with a status and a reason, and the host is proved still responsive
+      after a flood. The front is now always on, TLS or not, so the plain host is no
+      longer the one without a ceiling.)*
 - [ ] **R52 · Record provenance.** Nothing records which device last wrote a record.
       *Done when:* a record carries the device that last touched it, shown in the
       editor footer.
