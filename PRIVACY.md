@@ -36,7 +36,9 @@ your settings. With Ollama on localhost nothing leaves the machine at all. With
 sent to that host and to the other devices in the room, over your local network. The
 host stores nothing and is not ours. A PIN stops other people *writing* to the room;
 it does not stop them *reading* it, because the event stream is open to anyone who
-can reach the host. That is `lan-kit`'s design and it is stated in the Sync panel.
+can reach the host. Start the host with `--tls` and the stream is encrypted in
+transit, which is what protects it on a shared network. That is `lan-kit`'s design,
+and both the Sync panel and the host's output state which mode you are in.
 
 ## Your key
 

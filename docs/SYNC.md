@@ -111,3 +111,27 @@ agree, newest wins, without a server in the cloud.
 
 If you need more than that, the correct answer is a real sync engine, and that is
 a different project.
+
+## TLS
+
+The host speaks plain HTTP by default. On a shared network anyone who can reach it
+can read the event stream; the PIN stops them writing and does nothing about
+reading. `--tls` puts an HTTPS front in front of the same host, so the bytes on the
+wire are not readable.
+
+```bash
+# make a certificate for this machine's LAN address
+node tools/tls-front.js ~/.nidhi/tls 192.168.1.20
+
+# run the host behind it
+node tools/sync-host.js --port 8787 --pin 4821 \
+    --tls --cert ~/.nidhi/tls/cert.pem --key ~/.nidhi/tls/key.pem
+```
+
+The certificate is self-signed, so the browser warns once and you accept it. It
+encrypts the stream; it does not prove who is hosting. The front forwards to a host
+listening only on 127.0.0.1, so nothing is exposed on plain HTTP while the front is
+running.
+
+`tests/test-tls.js` makes a real certificate, starts the real host, connects over
+https, posts a message through the front and reads it back off the stream.

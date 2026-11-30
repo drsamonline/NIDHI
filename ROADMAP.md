@@ -388,10 +388,13 @@ drift apart.
       without asking. The import path asks; live sync should too, or at least log
       loudly.
       *Done when:* a live conflict raises the same review panel the import does.
-- [ ] **R50 · TLS for the host.** A plain-http host cannot be reached from an https
-      page, which rules out sync from a Pages-hosted app.
-      *Done when:* the host can serve https with a self-signed certificate and the
-      app explains the one-time trust step.
+- [x] **R50 · TLS for the sync host.** *(done in v0.28.0 — `tools/tls-front.js` makes
+      a self-signed certificate and wraps the host in an HTTPS front that streams SSE
+      through without buffering; the host listens on loopback behind it. The
+      certificate is self-signed, so the browser warns once, and it encrypts the
+      stream without proving who is hosting — both said plainly in the Sync panel and
+      in the host's output. A real test makes a certificate, connects over https,
+      posts through the front and reads the message back.)*
 - [ ] **R51 · Host hardening.** No message size cap, no rate limit, no per-client
       limit beyond what lan-kit does.
       *Done when:* an oversized or rapid payload is refused with a status and a

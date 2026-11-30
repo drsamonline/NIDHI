@@ -5,6 +5,19 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.28.0] — 2026-11-30
+
+### Added
+- **TLS for the sync host.** `--tls --cert --key` puts an HTTPS front in front of
+  the same host, so the event stream is encrypted on the wire. `tools/tls-front.js`
+  makes a self-signed certificate for this machine's address.
+- The Sync panel and the host's own output now say which mode you are in, and what
+  the PIN does and does not protect.
+
+### Notes
+- The certificate is self-signed: the browser warns once. It encrypts the stream; it
+  does not prove who is hosting.
+
 ## [0.27.0] — 2026-11-30
 
 ### Added

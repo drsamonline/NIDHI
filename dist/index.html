@@ -2423,6 +2423,7 @@ function palette(opts) {
     "map.degree": "{n} links",
     "map.alt": "A map of {n} records and the {e} links between them",
     "map.dangling": "{n} link(s) point at a record nobody has written yet.",
+    "sync.readable": "A plain http host lets anyone on this network read the stream; the PIN only stops them writing. Start the host with --tls to encrypt it.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2787,6 +2788,7 @@ function palette(opts) {
     "map.degree": "{n} कड़ियाँ",
     "map.alt": "{n} अभिलेखों और उनके बीच की {e} कड़ियों का नक्शा",
     "map.dangling": "{n} कड़ियाँ ऐसे अभिलेख की ओर हैं जो अभी लिखा नहीं गया।",
+    "sync.readable": "सादा http होस्ट पर इस नेटवर्क का कोई भी व्यक्ति धारा पढ़ सकता है; पिन केवल लिखने से रोकता है। एन्क्रिप्ट करने के लिए होस्ट को --tls से चलाएँ।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -3151,6 +3153,7 @@ function palette(opts) {
     "map.degree": "{n} કડીઓ",
     "map.alt": "{n} રેકોર્ડ અને તેમની વચ્ચેની {e} કડીઓનો નકશો",
     "map.dangling": "{n} કડીઓ એવા રેકોર્ડ તરફ છે જે હજી લખાયો નથી.",
+    "sync.readable": "સાદા http હોસ્ટ પર આ નેટવર્કનું કોઈ પણ વ્યક્તિ સ્ટ્રીમ વાંચી શકે છે; પિન ફક્ત લખવાથી રોકે છે. એન્ક્રિપ્ટ કરવા હોસ્ટને --tls સાથે ચલાવો.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -6635,8 +6638,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.27.0";
-  var BUILT = "2026-11-30T08:20:00Z";
+  var BUILD = "0.28.0";
+  var BUILT = "2026-11-30T09:15:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -7634,6 +7637,7 @@ function palette(opts) {
       esc(tf("sync.note", { command: "node tools/sync-host.js --pin 4821" })).replace(
         "node tools/sync-host.js --pin 4821", "<code>node tools/sync-host.js --pin 4821</code>") +
       (https ? "<br><b>" + esc(t("sync.httpsWarning", "")) + "</b>" : "") +
+      "<br>" + esc(t("sync.readable", "")) +
       "<br>" + esc(t("sync.mergeNote", ""));
 
     var st = state.sync;

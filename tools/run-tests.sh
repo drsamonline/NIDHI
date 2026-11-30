@@ -44,7 +44,7 @@ echo "nidhi — checks"
 echo
 
 # 1. syntax
-run "js syntax (src)"        bash -c 'node --check src/nidhi.js && node --check src/app.js && node --check src/suggest.js && node --check src/cards.js && node --check src/timeline.js && node --check src/ledger.js && node --check src/sync.js && node --check src/strings.js && node --check src/dates.js && node --check src/exporters.js && node --check src/markdown.js && node --check src/lm.js && node --check src/statement.js && node --check src/clinician.js && node --check src/graph.js && node --check tools/sync-host.js'
+run "js syntax (src)"        bash -c 'node --check src/nidhi.js && node --check src/app.js && node --check src/suggest.js && node --check src/cards.js && node --check src/timeline.js && node --check src/ledger.js && node --check src/sync.js && node --check src/strings.js && node --check src/dates.js && node --check src/exporters.js && node --check src/markdown.js && node --check src/lm.js && node --check src/statement.js && node --check src/clinician.js && node --check src/graph.js && node --check tools/tls-front.js && node --check tools/sync-host.js'
 run "python syntax (tools)"  bash -c 'python3 -m py_compile tools/verify.py tools/snapshot.py tools/build.py && echo compiled'
 
 # 2. the model and the suggester
@@ -59,6 +59,7 @@ run "optional model" node tests/test-lm.js
 run "statement import" node tests/test-statement.js
 run "clinician summary" node tests/test-clinician.js
 run "link graph" node tests/test-graph.js
+run "tls front" node tests/test-tls.js
 run "sync tests (merge, wire, host round trip)" node tests/test-sync.js
 
 # 3. the single-file build

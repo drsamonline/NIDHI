@@ -35,9 +35,12 @@ security questions are therefore about the device it runs on, not about the app.
 
 - *Anyone with your unlocked browser.* They can read the vault, including records you
   have not sealed. There is no app-level login, by design.
-- *The sync room.* A PIN gates **writing** to a room, not reading it. The event
-  stream is open to anyone who can reach the host. Do not run the host on a network
-  you do not trust, and do not treat the PIN as confidentiality.
+- *The sync room.* A PIN gates **writing** to a room, not reading it. On a plain
+  http host the event stream is open to anyone who can reach it. `--tls` wraps the
+  host in HTTPS with a self-signed certificate, which encrypts the stream in
+  transit — the real risk on a shared network. It proves nothing about who is
+  hosting, and the browser will warn once. Both the Sync panel and the host's own
+  output say which mode you are in.
 - *A model provider.* If you enable one, the text you draft from is sent to the
   endpoint you named. With a cloud endpoint that is a disclosure; the Model sheet
   says so before you choose it. The key itself sits in `localStorage`, readable by

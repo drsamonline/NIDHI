@@ -69,6 +69,7 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| The sync host can serve HTTPS, and the stream carries messages through the front | `TLS` |
 | A link is an edge, a self-link and a missing title are not, and the layout is deterministic | `W01`, `W02`, `W03` |
 | Every review is recorded, and a day with none is counted as zero | `C08` |
 | A card failed eight times is set aside, and can be brought back | `C09` |

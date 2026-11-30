@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.27.0";
-  var BUILT = "2026-11-30T08:20:00Z";
+  var BUILD = "0.28.0";
+  var BUILT = "2026-11-30T09:15:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -1008,6 +1008,7 @@
       esc(tf("sync.note", { command: "node tools/sync-host.js --pin 4821" })).replace(
         "node tools/sync-host.js --pin 4821", "<code>node tools/sync-host.js --pin 4821</code>") +
       (https ? "<br><b>" + esc(t("sync.httpsWarning", "")) + "</b>" : "") +
+      "<br>" + esc(t("sync.readable", "")) +
       "<br>" + esc(t("sync.mergeNote", ""));
 
     var st = state.sync;

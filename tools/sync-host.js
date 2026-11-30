@@ -23,6 +23,7 @@
 const path = require("path");
 const os = require("os");
 const { createHost } = require(path.join(__dirname, "..", "kits", "lan-host.js"));
+const { createFront } = require(path.join(__dirname, "tls-front.js"));
 
 function lanAddresses() {
   const out = [];
@@ -43,6 +44,10 @@ function parseArgs(argv) {
     else if (a === "--pin") args.pin = String(argv[++i] || "");
     else if (a === "--room") args.room = String(argv[++i] || "nidhi");
     else if (a === "--history") args.history = Number(argv[++i]);
+    else if (a === "--tls") args.tls = true;
+    else if (a === "--cert") args.cert = argv[++i];
+    else if (a === "--key") args.key = argv[++i];
+    else if (a === "--make-cert") args.makeCert = true;
     else if (a === "--help" || a === "-h") args.help = true;
     else {
       console.error(`sync-host: unknown argument ${a}`);
@@ -62,11 +67,29 @@ async function main() {
     console.error("sync-host: --port must be a number from 0 to 65535");
     return 2;
   }
+  if (args.tls && (!args.cert || !args.key)) {
+    console.error("sync-host: --tls needs --cert and --key. Make one with:");
+    console.error("  node tools/tls-front.js ~/.nidhi/tls");
+    return 2;
+  }
 
   const host = createHost({ room: args.room, app: "nidhi", pin: args.pin, history: args.history });
   let port;
+  let front = null;
   try {
-    port = await host.listen(args.port);
+    if (args.tls) {
+      /* the host stays on loopback; the front is what the network sees */
+      const inner = await host.listen(0);
+      const fs = require("fs");
+      front = createFront({
+        targetPort: inner,
+        key: fs.readFileSync(args.key),
+        cert: fs.readFileSync(args.cert)
+      });
+      port = await front.listen(args.port);
+    } else {
+      port = await host.listen(args.port);
+    }
   } catch (e) {
     console.error(`sync-host: could not listen on port ${args.port} — ${e.message}`);
     console.error("sync-host: another program may be using it; try --port 8788");
@@ -76,11 +99,14 @@ async function main() {
   let relayed = 0;
   host.onMessage(() => { relayed++; });
 
+  const scheme = args.tls ? "https" : "http";
   console.log(`nidhi sync host — room "${args.room}"`);
-  console.log(`  local   http://localhost:${port}`);
-  for (const a of lanAddresses()) {
-    console.log(`  ${a.name.padEnd(7)} http://${a.address}:${port}`);
+  console.log(`  local   ${scheme}://localhost:${port}`);
+  const addresses = lanAddresses();
+  for (const a of addresses) {
+    console.log(`  ${a.name.padEnd(7)} ${scheme}://${a.address}:${port}`);
   }
+  const lan = addresses.length ? addresses[0].address : null;
   if (!args.pin) {
     console.log("  pin     none — anyone on this network who finds the port can join");
     console.log("          add --pin 4821 (or any number) before you use this anywhere shared");
@@ -89,8 +115,15 @@ async function main() {
   }
   console.log("");
   console.log("  Open Nidhi on both devices, choose Sync, and enter one of the addresses above.");
-  console.log("  The app must not be on an https page: a browser blocks a plain-http LAN host");
-  console.log("  from an https origin. Serve it from file:// or http://localhost instead.");
+  if (args.tls) {
+    console.log("  The certificate is self-signed: your browser will warn once. Accept it, and");
+    console.log("  the stream is encrypted from there on. It proves nothing about who is hosting.");
+  } else {
+    console.log("  The app must not be on an https page: a browser blocks a plain-http LAN host");
+    console.log("  from an https origin. Serve it from file:// or http://localhost instead.");
+    console.log("  Anyone on this network can READ this stream; the PIN only stops them writing.");
+    console.log("  Add --tls to encrypt it (see: node tools/tls-front.js ~/.nidhi/tls).");
+  }
   console.log("");
   console.log("  Nothing is stored. Ctrl+C stops the room and leaves nothing behind.");
 
