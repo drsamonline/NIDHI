@@ -174,6 +174,16 @@ else
   echo "  FAIL  ticked without saying when:$UNTOLD"
 fi
 
+# 5g. the exported API keeps its documentation (a ratchet: the count may only fall)
+if node tools/api-check.js > /tmp/api-check.out 2>&1; then
+  PASS=$((PASS+1)); ROWS+=("| every exported function keeps its documentation | pass | $(tail -1 /tmp/api-check.out | head -c 60) |")
+  echo "  PASS  the exported API keeps its documentation"
+else
+  FAIL=$((FAIL+1)); ROWS+=("| every exported function keeps its documentation | **FAIL** | $(grep -m1 'undocumented of' /tmp/api-check.out) |")
+  echo "  FAIL  more exported functions lost their documentation:"
+  sed -n '2,4p' /tmp/api-check.out | sed 's/^/        /'
+fi
+
 # 5f. the screenshots the landing page shows exist
 if node tools/shots.js --check >/dev/null 2>&1; then
   PASS=$((PASS+1)); ROWS+=("| the landing page screenshots are present | pass | 4 files |")

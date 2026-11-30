@@ -5,6 +5,21 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.39.0] — 2026-11-30
+
+### Added
+- **`tools/api-check.js`** — reads each module's export block and checks that every
+  exported function has a doc comment above it. It is a ratchet, not a wall: the
+  count may only fall, so the gap can be closed a module at a time instead of a
+  hundred sentences that say nothing.
+- **`ledger.js` is documented** — every export has a comment saying what it returns
+  and, where it matters, why: the credit-negative convention, why a liability is
+  added rather than subtracted, why a repeat rule is computed from its anchor.
+
+### Notes
+- 114 of 244 exported functions are still undocumented, recorded in
+  `docs/API-BASELINE.json`. The gate fails if that number goes up.
+
 ## [0.38.0] — 2026-11-30
 
 ### Added

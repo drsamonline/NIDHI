@@ -39,11 +39,17 @@
     equity: "equity"
   };
 
-  function isTxRecord(rec) {
+  /**
+   * True when a record is a live transaction — the one predicate every other function here filters on.
+   */
+ function isTxRecord(rec) {
     return !!(rec && !rec.deleted && rec.tx && typeof rec.tx === "object");
   }
 
-  function accountsOf(records) {
+  /**
+   * The account map for a set of records: the defaults, plus any account a transaction names.
+   */
+ function accountsOf(records) {
     var out = {};
     Object.keys(DEFAULT_ACCOUNTS).forEach(function (k) { out[k] = DEFAULT_ACCOUNTS[k]; });
     (records || []).forEach(function (r) {
@@ -54,13 +60,19 @@
     return out;
   }
 
-  function typeOf(account, accounts) {
+  /**
+   * What kind of account this is: asset, liability, income, expense or equity. An unknown account is treated as an asset, which is the safe guess.
+   */
+ function typeOf(account, accounts) {
     return (accounts && accounts[account]) || "asset";
   }
 
   /* Validate a transaction before it becomes a record. Every failure is named,
      because "invalid" teaches nobody anything. */
-  function validate(tx, accounts) {
+  /**
+   * Every reason a transaction cannot be posted, named. Returns {ok, errors} and never repairs anything — the caller decides.
+   */
+ function validate(tx, accounts) {
     accounts = accounts || DEFAULT_ACCOUNTS;
     var errors = [];
     if (!tx || typeof tx !== "object") return { ok: false, errors: ["no transaction"] };
@@ -79,7 +91,10 @@
   }
 
   /* Build the record to save. Refuses rather than fixing. */
-  function post(tx, opts) {
+  /**
+   * Build the record to save for a transaction, or refuse with the reasons. Amounts are whole paise; a fraction is refused rather than rounded.
+   */
+ function post(tx, opts) {
     opts = opts || {};
     var accounts = opts.accounts || DEFAULT_ACCOUNTS;
     var v = validate(tx, accounts);
@@ -104,7 +119,10 @@
 
   /* Signed balance per account: debit-positive for assets and expenses,
      credit-positive for liabilities, income and equity. */
-  function balances(records) {
+  /**
+   * The balance of every account, credit-negative: a debit adds, a credit subtracts. That one convention is why the rest of this file is short.
+   */
+ function balances(records) {
     var accounts = accountsOf(records);
     var out = {};
     (records || []).filter(isTxRecord).forEach(function (r) {
@@ -117,7 +135,10 @@
     return out;
   }
 
-  function netWorth(records) {
+  /**
+   * Assets plus liabilities. A liability balance is already negative when money is owed, so it is added like an asset rather than subtracted.
+   */
+ function netWorth(records) {
     var accounts = accountsOf(records);
     var b = balances(records);
     var total = 0;
@@ -132,7 +153,10 @@
 
   /* Money in and out per calendar month, and the closing balance at the end of
      each month — the number a person wants and the one a flow table never gives. */
-  function byMonth(records) {
+  /**
+   * Money in and out per calendar month, and the closing balance at the end of each. The last closing equals net worth, which the tests assert.
+   */
+ function byMonth(records) {
     var accounts = accountsOf(records);
     var months = {};
     var running = 0;
@@ -164,7 +188,10 @@
     return Object.keys(months).sort().map(function (k) { return months[k]; });
   }
 
-  /* Spend per account, biggest first — the one number a person actually looks at. */
+  /**
+   * Spend per expense account, biggest first — the one number a person actually
+   * looks at.
+   */
   function spendByAccount(records) {
     var accounts = accountsOf(records);
     var b = balances(records);
@@ -186,7 +213,10 @@
     return new Date(Date.UTC(year, month, 0)).getUTCDate();
   }
 
-  function addPeriod(date, repeat, n) {
+  /**
+   * The date one period after another, for a repeat rule. The day is clamped to the end of the target month, so 31 January is 28 February and 31 March.
+   */
+ function addPeriod(date, repeat, n) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(date || ""));
     if (!m) return null;
     var step = REPEATS[repeat];
@@ -209,7 +239,10 @@
      many instances have been written), and each instance is computed from the anchor
      rather than from the previous one — stepping from the previous date would let a
      February clamp drag every later month back to the 28th. */
-  function dueInstances(records, today, opts) {
+  /**
+   * Every instance of a recurring rule that is due and unposted, oldest first. Computed from the rule's anchor, never from the previous instance.
+   */
+ function dueInstances(records, today, opts) {
     opts = opts || {};
     var max = opts.max == null ? 12 : opts.max;
     var out = [];
@@ -236,7 +269,10 @@
      landed on an expense account inside the month with that tag; deletions do not
      count. A record tagged twice counts in both budgets, which is right: it belongs
      to both. */
-  function budgetStatus(records, budgets, month) {
+  /**
+   * What each budget has left this month. A budget is a limit in paise on a tag, because there is one expense account and many things you spend on.
+   */
+ function budgetStatus(records, budgets, month) {
     var accounts = accountsOf(records);
     budgets = budgets || {};
     var spent = {};
@@ -270,7 +306,10 @@
     }).sort(function (x, y) { return y.pct - x.pct; });
   }
 
-  function rupees(paise) {
+  /**
+   * Paise as a grouped decimal string, without a symbol. Indian grouping.
+   */
+ function rupees(paise) {
     var neg = paise < 0;
     var p = Math.abs(Math.round(paise));
     var s = Math.floor(p / 100).toLocaleString("en-IN") + "." + String(p % 100).padStart(2, "0");
@@ -281,7 +320,10 @@
      minor units and does not care which currency they belong to — a paise, a cent
      and a fils are all one hundredth. The symbol is the only thing that differs, so
      it is a setting rather than a rewrite. */
-  function money(paise, symbol) {
+  /**
+   * Paise with a currency symbol. Grouping follows the symbol — lakh for the rupee, thousands for the rest — and a negative takes a minus, not a bracket.
+   */
+ function money(paise, symbol) {
     var sym = symbol == null ? "\u20b9" : String(symbol);
     var neg = Number(paise) < 0;
     var p = Math.abs(Math.round(Number(paise) || 0));
@@ -293,7 +335,10 @@
   }
 
   /* "450" or "450.5" typed by a person -> 45000 paise, or null if it is not money. */
-  function toPaise(input) {
+  /**
+   * What a person typed as money, in paise, or null if it is not money.
+   */
+ function toPaise(input) {
     var s = String(input == null ? "" : input).replace(/[,\s\u20b9]/g, "");
     if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
     var parts = s.split(".");
@@ -305,7 +350,10 @@
   /* Revise a posted transaction. A change goes through the same rule as a new
      one: an edit that would unbalance the books is refused, not applied and then
      noticed. */
-  function revise(record, patch, accounts) {
+  /**
+   * A posted transaction with a patch applied, revalidated. An edit that would unbalance the books is refused rather than applied and noticed later.
+   */
+ function revise(record, patch, accounts) {
     if (!record || !record.tx) return { ok: false, errors: ["not a transaction"], record: null };
     var next = {};
     Object.keys(record).forEach(function (k) { next[k] = record[k]; });
