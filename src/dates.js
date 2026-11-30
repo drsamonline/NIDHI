@@ -16,9 +16,15 @@
   var VERSION = "0.1.0";
   var LOCALES = { en: "en-IN", hi: "hi-IN", gu: "gu-IN" };
 
-  function locale(lang) { return LOCALES[lang] || LOCALES.en; }
+  /**
+   * The locale to format in, from the app's language.
+   */
+ function locale(lang) { return LOCALES[lang] || LOCALES.en; }
 
-  function parse(value) {
+  /**
+   * A date from a stored value, or null. Accepts what the vault writes and what a person types.
+   */
+ function parse(value) {
     if (value == null) return null;
     if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
     if (typeof value === "number") return isFinite(value) ? new Date(value) : null;
@@ -28,7 +34,10 @@
 
   /* Calendar days between two instants, not 24-hour blocks: something at 23:00
      yesterday is "yesterday", not "0 days ago". */
-  function dayDiff(then, now) {
+  /**
+   * Calendar days between two dates, counted on the calendar rather than by dividing milliseconds.
+   */
+ function dayDiff(then, now) {
     var a = new Date(then.getFullYear(), then.getMonth(), then.getDate());
     var b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     return Math.round((b - a) / 86400000);
@@ -36,7 +45,10 @@
 
   /* {kind, days, iso} — the view turns this into words.
      kind: "invalid" | "today" | "yesterday" | "days" | "date" | "future" */
-  function describe(value, now) {
+  /**
+   * How long ago, in words — today, yesterday, three days ago.
+   */
+ function describe(value, now) {
     var d = parse(value);
     if (!d) return { kind: "invalid", days: null, iso: null };
     var ref = now == null ? new Date() : (parse(now) || new Date());
@@ -49,7 +61,10 @@
     return out;
   }
 
-  function formatDate(value, lang) {
+  /**
+   * A date as the reader writes dates in their language.
+   */
+ function formatDate(value, lang) {
     var d = parse(value);
     if (!d) return "";
     try {
@@ -60,7 +75,10 @@
     }
   }
 
-  function formatDateTime(value, lang) {
+  /**
+   * A date and a time, in the reader's locale.
+   */
+ function formatDateTime(value, lang) {
     var d = parse(value);
     if (!d) return "";
     try {
@@ -73,7 +91,10 @@
   }
 
   /* A short form for a dense list: the date alone, no year when it is this year. */
-  function formatShort(value, lang, now) {
+  /**
+   * A compact date, for a table column.
+   */
+ function formatShort(value, lang, now) {
     var d = parse(value);
     if (!d) return "";
     var ref = now == null ? new Date() : (parse(now) || new Date());
@@ -87,7 +108,10 @@
   }
 
   /* "2026-11" from the ledger's month bucket -> "Nov 2026" in the reader's locale. */
-  function formatMonth(key, lang) {
+  /**
+   * A month key (`2026-11`) as the reader's month name.
+   */
+ function formatMonth(key, lang) {
     var m = /^(\d{4})-(\d{2})$/.exec(String(key || ""));
     if (!m) return String(key || "");
     var d = new Date(Number(m[1]), Number(m[2]) - 1, 1);

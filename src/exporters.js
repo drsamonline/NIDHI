@@ -24,7 +24,10 @@
   }
 
   /* A filename that survives Windows, macOS, Linux and a zip listing. */
-  function slug(text, id) {
+  /**
+   * A filename-safe version of a title, falling back to the id when there is nothing left.
+   */
+ function slug(text, id) {
     var base = String(text || "")
       .normalize ? String(text || "").normalize("NFKD") : String(text || "");
     base = base.replace(/[\u0300-\u036f]/g, "")
@@ -40,7 +43,10 @@
 
   function pad(n, w) { return String(n).padStart(w || 2, "0"); }
 
-  function stamp(iso) {
+  /**
+   * A timestamp for a file name, in a form that sorts.
+   */
+ function stamp(iso) {
     var d = new Date(String(iso || ""));
     if (isNaN(d.getTime())) return "";
     return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()) +
@@ -49,7 +55,10 @@
 
   /* ---------- markdown ---------- */
 
-  function frontmatter(rec) {
+  /**
+   * The YAML block at the top of an exported note.
+   */
+ function frontmatter(rec) {
     var tags = (rec.tags || []).map(function (t) { return JSON.stringify(t); }).join(", ");
     var lines = [
       "---",
@@ -68,7 +77,10 @@
     return lines.join("\n");
   }
 
-  function markdownBundle(records, opts) {
+  /**
+   * The vault as Markdown files, one per record, with its frontmatter and links intact.
+   */
+ function markdownBundle(records, opts) {
     opts = opts || {};
     var used = {};
     return (records || []).map(function (rec) {
@@ -91,7 +103,10 @@
 
   /* ---------- csv ---------- */
 
-  function csv(records, opts) {
+  /**
+   * The vault as CSV, through web-kit's escaping and its formula guard.
+   */
+ function csv(records, opts) {
     opts = opts || {};
     var L = opts.Loom || Loom();
     var rows = (records || []).map(function (rec) {
@@ -133,7 +148,10 @@
     return t;
   })();
 
-  function crc32(bytes) {
+  /**
+   * The checksum a zip needs, written by hand because the zip is.
+   */
+ function crc32(bytes) {
     var c = 0 ^ -1;
     for (var i = 0; i < bytes.length; i++) c = (c >>> 8) ^ CRC_TABLE[(c ^ bytes[i]) & 0xFF];
     return (c ^ -1) >>> 0;
@@ -152,7 +170,10 @@
   }
 
   /* files: [{path, text}] or [{path, bytes}] -> Uint8Array of a valid .zip */
-  function zip(files, opts) {
+  /**
+   * A zip archive from a list of {path, text} or {path, bytes}, written by hand so there is no dependency.
+   */
+ function zip(files, opts) {
     opts = opts || {};
     var now = new Date(opts.now == null ? Date.now() : opts.now);
     var dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
@@ -229,7 +250,10 @@
 
   /* Where an attachment belongs in the bundle: beside its record, in a folder
      named after it, so a photograph is never orphaned from the note it belongs to. */
-  function attachmentPath(rec, file) {
+  /**
+   * Where an attachment goes in the Markdown bundle: beside its record, in a folder named after it.
+   */
+ function attachmentPath(rec, file) {
     var dir = slug(rec.title, rec.id);
     var name = String(file.name || file.id || "file").replace(/[^\w.\- ]/g, "_").slice(0, 80);
     return "attachments/" + dir + "/" + name;

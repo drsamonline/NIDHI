@@ -34,7 +34,10 @@
     return String(text || "").toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) || [];
   }
 
-  function terms(question) {
+  /**
+   * The words in a question worth searching for: lowercased, de-duplicated, stopwords removed. Includes combining marks, so Devanagari is not cut at its first matra.
+   */
+ function terms(question) {
     var seen = {}, out = [];
     words(question).forEach(function (w) {
       if (w.length < 2 || STOP.indexOf(w) !== -1 || seen[w]) return;
@@ -46,7 +49,10 @@
 
   /* The snippet around the first place a term appears, so a hit shows its reason
      rather than its title. */
-  function snippet(text, termsIn, width) {
+  /**
+   * A window of text around the first place a term appears, so a hit shows its reason rather than its title.
+   */
+ function snippet(text, termsIn, width) {
     var body = String(text || "");
     width = width || 160;
     var lower = body.toLowerCase();
@@ -64,7 +70,10 @@
   /* Ranked by how many of the question's words a record contains, with the title
      weighted above the body and a tag above both — the same instinct as the search
      box, applied to a sentence rather than a keyword. */
-  function search(records, question, opts) {
+  /**
+   * Rank the records against a question: title above tag, tag above body. No model, no network.
+   */
+ function search(records, question, opts) {
     opts = opts || {};
     var limit = opts.limit || 6;
     var ts = terms(question);
@@ -102,7 +111,10 @@
 
   /* The context a model gets: numbered, truncated, and nothing else. It is given
      the records and asked to answer from them, not from what it happens to know. */
-  function prompt(question, hits, opts) {
+  /**
+   * The numbered context a model is given, with the rules it must follow: answer only from these, cite them.
+   */
+ function prompt(question, hits, opts) {
     opts = opts || {};
     var max = opts.maxChars || 1200;
     var sources = (hits || []).map(function (h, i) {
@@ -126,7 +138,10 @@
 
   /* Which sources an answer actually used, and whether it used any at all. An
      answer with no citation is not shown — that is the rule this module exists for. */
-  function citations(answer, hits) {
+  /**
+   * Which sources an answer actually used, whether it used none, and whether it cited a number that does not exist.
+   */
+ function citations(answer, hits) {
     var text = String(answer || "");
     var used = [];
     var re = /\[(\d{1,2})\]/g, m;

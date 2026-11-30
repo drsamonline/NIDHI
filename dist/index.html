@@ -3288,9 +3288,15 @@ function palette(opts) {
   var VERSION = "0.1.0";
   var LOCALES = { en: "en-IN", hi: "hi-IN", gu: "gu-IN" };
 
-  function locale(lang) { return LOCALES[lang] || LOCALES.en; }
+  /**
+   * The locale to format in, from the app's language.
+   */
+ function locale(lang) { return LOCALES[lang] || LOCALES.en; }
 
-  function parse(value) {
+  /**
+   * A date from a stored value, or null. Accepts what the vault writes and what a person types.
+   */
+ function parse(value) {
     if (value == null) return null;
     if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
     if (typeof value === "number") return isFinite(value) ? new Date(value) : null;
@@ -3300,7 +3306,10 @@ function palette(opts) {
 
   /* Calendar days between two instants, not 24-hour blocks: something at 23:00
      yesterday is "yesterday", not "0 days ago". */
-  function dayDiff(then, now) {
+  /**
+   * Calendar days between two dates, counted on the calendar rather than by dividing milliseconds.
+   */
+ function dayDiff(then, now) {
     var a = new Date(then.getFullYear(), then.getMonth(), then.getDate());
     var b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     return Math.round((b - a) / 86400000);
@@ -3308,7 +3317,10 @@ function palette(opts) {
 
   /* {kind, days, iso} — the view turns this into words.
      kind: "invalid" | "today" | "yesterday" | "days" | "date" | "future" */
-  function describe(value, now) {
+  /**
+   * How long ago, in words — today, yesterday, three days ago.
+   */
+ function describe(value, now) {
     var d = parse(value);
     if (!d) return { kind: "invalid", days: null, iso: null };
     var ref = now == null ? new Date() : (parse(now) || new Date());
@@ -3321,7 +3333,10 @@ function palette(opts) {
     return out;
   }
 
-  function formatDate(value, lang) {
+  /**
+   * A date as the reader writes dates in their language.
+   */
+ function formatDate(value, lang) {
     var d = parse(value);
     if (!d) return "";
     try {
@@ -3332,7 +3347,10 @@ function palette(opts) {
     }
   }
 
-  function formatDateTime(value, lang) {
+  /**
+   * A date and a time, in the reader's locale.
+   */
+ function formatDateTime(value, lang) {
     var d = parse(value);
     if (!d) return "";
     try {
@@ -3345,7 +3363,10 @@ function palette(opts) {
   }
 
   /* A short form for a dense list: the date alone, no year when it is this year. */
-  function formatShort(value, lang, now) {
+  /**
+   * A compact date, for a table column.
+   */
+ function formatShort(value, lang, now) {
     var d = parse(value);
     if (!d) return "";
     var ref = now == null ? new Date() : (parse(now) || new Date());
@@ -3359,7 +3380,10 @@ function palette(opts) {
   }
 
   /* "2026-11" from the ledger's month bucket -> "Nov 2026" in the reader's locale. */
-  function formatMonth(key, lang) {
+  /**
+   * A month key (`2026-11`) as the reader's month name.
+   */
+ function formatMonth(key, lang) {
     var m = /^(\d{4})-(\d{2})$/.exec(String(key || ""));
     if (!m) return String(key || "");
     var d = new Date(Number(m[1]), Number(m[2]) - 1, 1);
@@ -3412,7 +3436,10 @@ function palette(opts) {
   }
 
   /* A filename that survives Windows, macOS, Linux and a zip listing. */
-  function slug(text, id) {
+  /**
+   * A filename-safe version of a title, falling back to the id when there is nothing left.
+   */
+ function slug(text, id) {
     var base = String(text || "")
       .normalize ? String(text || "").normalize("NFKD") : String(text || "");
     base = base.replace(/[\u0300-\u036f]/g, "")
@@ -3428,7 +3455,10 @@ function palette(opts) {
 
   function pad(n, w) { return String(n).padStart(w || 2, "0"); }
 
-  function stamp(iso) {
+  /**
+   * A timestamp for a file name, in a form that sorts.
+   */
+ function stamp(iso) {
     var d = new Date(String(iso || ""));
     if (isNaN(d.getTime())) return "";
     return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()) +
@@ -3437,7 +3467,10 @@ function palette(opts) {
 
   /* ---------- markdown ---------- */
 
-  function frontmatter(rec) {
+  /**
+   * The YAML block at the top of an exported note.
+   */
+ function frontmatter(rec) {
     var tags = (rec.tags || []).map(function (t) { return JSON.stringify(t); }).join(", ");
     var lines = [
       "---",
@@ -3456,7 +3489,10 @@ function palette(opts) {
     return lines.join("\n");
   }
 
-  function markdownBundle(records, opts) {
+  /**
+   * The vault as Markdown files, one per record, with its frontmatter and links intact.
+   */
+ function markdownBundle(records, opts) {
     opts = opts || {};
     var used = {};
     return (records || []).map(function (rec) {
@@ -3479,7 +3515,10 @@ function palette(opts) {
 
   /* ---------- csv ---------- */
 
-  function csv(records, opts) {
+  /**
+   * The vault as CSV, through web-kit's escaping and its formula guard.
+   */
+ function csv(records, opts) {
     opts = opts || {};
     var L = opts.Loom || Loom();
     var rows = (records || []).map(function (rec) {
@@ -3521,7 +3560,10 @@ function palette(opts) {
     return t;
   })();
 
-  function crc32(bytes) {
+  /**
+   * The checksum a zip needs, written by hand because the zip is.
+   */
+ function crc32(bytes) {
     var c = 0 ^ -1;
     for (var i = 0; i < bytes.length; i++) c = (c >>> 8) ^ CRC_TABLE[(c ^ bytes[i]) & 0xFF];
     return (c ^ -1) >>> 0;
@@ -3540,7 +3582,10 @@ function palette(opts) {
   }
 
   /* files: [{path, text}] or [{path, bytes}] -> Uint8Array of a valid .zip */
-  function zip(files, opts) {
+  /**
+   * A zip archive from a list of {path, text} or {path, bytes}, written by hand so there is no dependency.
+   */
+ function zip(files, opts) {
     opts = opts || {};
     var now = new Date(opts.now == null ? Date.now() : opts.now);
     var dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
@@ -3617,7 +3662,10 @@ function palette(opts) {
 
   /* Where an attachment belongs in the bundle: beside its record, in a folder
      named after it, so a photograph is never orphaned from the note it belongs to. */
-  function attachmentPath(rec, file) {
+  /**
+   * Where an attachment goes in the Markdown bundle: beside its record, in a folder named after it.
+   */
+ function attachmentPath(rec, file) {
     var dir = slug(rec.title, rec.id);
     var name = String(file.name || file.id || "file").replace(/[^\w.\- ]/g, "_").slice(0, 80);
     return "attachments/" + dir + "/" + name;
@@ -3838,7 +3886,10 @@ function palette(opts) {
      The first balanced {...} in the output, ignoring braces inside strings and
      escapes. Anything else — a markdown fence, an apology, two objects — is
      rejected rather than guessed at. */
-  function parseJSONObject(text) {
+  /**
+   * The first balanced JSON object in a model's output, ignoring braces inside strings. Null if there is not one.
+   */
+ function parseJSONObject(text) {
     var s = String(text == null ? "" : text);
     var start = s.indexOf("{");
     if (start === -1) return null;
@@ -3867,7 +3918,10 @@ function palette(opts) {
   /* A draft is only usable if every field survives the rules the editor already
      enforces: a folder from the fixed list, tags the model would accept, a title
      that is not a sentence. */
-  function validateDraft(obj, opts) {
+  /**
+   * A model's draft checked against the editor's own rules: a folder from the fixed list, cleaned tags, a title.
+   */
+ function validateDraft(obj, opts) {
     opts = opts || {};
     var folders = opts.folders || [];
     var cleanTags = opts.cleanTags || function (t) { return t; };
@@ -3893,7 +3947,10 @@ function palette(opts) {
 
   /* The instruction. Schema-locked and short: a model that is asked for prose
      will give prose, and this is not a chat. */
-  function buildPrompt(text, opts) {
+  /**
+   * The instruction a model is given: one JSON object, this schema, no prose.
+   */
+ function buildPrompt(text, opts) {
     opts = opts || {};
     var folders = opts.folders || [];
     return [
@@ -3942,7 +3999,10 @@ function palette(opts) {
   /* One call, whatever the provider, returning raw text. lm-kit is not here:
      it cannot answer this prompt, and pretending otherwise would be the exact
      thing this repository exists not to do. */
-  function complete(providerId, cfg, prompt) {
+  /**
+   * One call to whichever provider is configured, returning raw text.
+   */
+ function complete(providerId, cfg, prompt) {
     cfg = cfg || {};
     if (providerId === "local") return callLocal(cfg, prompt);
     if (providerId === "byok") {
@@ -3953,7 +4013,10 @@ function palette(opts) {
   }
 
   /* The whole feature, in one function: text in, a validated draft out. */
-  function draft(providerId, cfg, text, opts) {
+  /**
+   * The whole feature: text in, a validated draft out, or a reason it was refused.
+   */
+ function draft(providerId, cfg, text, opts) {
     opts = opts || {};
     var prompt = buildPrompt(text, opts);
     /* a refusal is an answer, not an exception: the caller always gets an object */
@@ -3971,7 +4034,10 @@ function palette(opts) {
 
   /* ---------- lm-kit, in this tab ---------- */
 
-  function runLmKit(prompt, opts) {
+  /**
+   * The fleet's demo checkpoint, run in this tab through WebAssembly. No key, no network.
+   */
+ function runLmKit(prompt, opts) {
     opts = opts || {};
     var base = opts.base || "../kits/lm-kit/";
     var tokens = opts.tokens || 60;
@@ -4045,7 +4111,10 @@ function palette(opts) {
   /* ---------- CSV ----------
      Quoted fields, doubled quotes, commas inside quotes, CRLF or LF. A statement
      with a comma in a merchant name is not an edge case. */
-  function parseCSV(text) {
+  /**
+   * CSV as a bank writes it: quoted fields, doubled quotes, commas inside quotes, CRLF.
+   */
+ function parseCSV(text) {
     var rows = [], field = "", row = [], inQuotes = false;
     var s = String(text == null ? "" : text).replace(/\r\n?/g, "\n");
     for (var i = 0; i < s.length; i++) {
@@ -4079,7 +4148,10 @@ function palette(opts) {
      numbers could be a month. A value over 12 in the first place settles it the
      other way, and a four-digit year leads. It never silently swaps day and month
      without evidence. */
-  function parseDate(value) {
+  /**
+   * A date from a statement. dd/mm is the reading when both numbers could be a month, and an impossible date is refused rather than guessed.
+   */
+ function parseDate(value) {
     var s = String(value || "").trim().replace(/^["']|["']$/g, "");
     var m;
     if ((m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s))) return iso(m[1], m[2], m[3]);
@@ -4097,7 +4169,10 @@ function palette(opts) {
   /* ---------- money ----------
      "1,200.50", "₹1 200.50", "(500.00)", "500.00 Dr", "1,20,000.00". Returns paise,
      or null. A Dr is money out, so it comes back negative. */
-  function parseAmount(value) {
+  /**
+   * Money as printed, in paise: rupee signs, lakh grouping, parentheses for negatives, a trailing Dr or Cr.
+   */
+ function parseAmount(value) {
     var s = String(value == null ? "" : value).trim();
     if (!s) return null;
     var negative = false;
@@ -4124,7 +4199,10 @@ function palette(opts) {
 
   /* Which column is which. The header is the first row that names dates and money;
      if there is none, the columns are taken positionally. */
-  function findColumns(rows) {
+  /**
+   * Which column is the date, the description and the money — by header where there is one, by position where there is not.
+   */
+ function findColumns(rows) {
     for (var i = 0; i < Math.min(rows.length, 8); i++) {
       var cells = rows[i].map(function (c) { return String(c).trim(); });
       var date = -1, desc = -1, amount = -1, debit = -1, credit = -1;
@@ -4142,7 +4220,10 @@ function palette(opts) {
     return { header: -1, date: 0, desc: 1, amount: 2, debit: -1, credit: -1 };
   }
 
-  function parse(text) {
+  /**
+   * A whole statement: the rows that could be read, the ones that could not with a reason, and how amounts were interpreted.
+   */
+ function parse(text) {
     var rows = parseCSV(text);
     if (!rows.length) return { ok: false, error: "nothing to read", rows: [], skipped: [], columns: null, header: null };
 
@@ -4193,12 +4274,18 @@ function palette(opts) {
      The same statement imported twice must not double the ledger. Not every export
      carries a reference, so the fingerprint is date, amount, direction and the
      description with its case and spacing flattened. */
-  function fingerprint(row) {
+  /**
+   * A stable identity for a row, so importing the same statement twice does not double the ledger.
+   */
+ function fingerprint(row) {
     var note = String(row.note || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     return [row.date, row.amount, row.direction || "out", note].join("|");
   }
 
-  function fingerprintsOf(records) {
+  /**
+   * The fingerprints of the transactions already in the vault.
+   */
+ function fingerprintsOf(records) {
     var seen = {};
     (records || []).forEach(function (r) {
       if (!r || !r.tx || r.deleted) return;
@@ -4217,7 +4304,10 @@ function palette(opts) {
      opts: { from, to, income, tags }
      `from` is the account the statement belongs to; `to` is where an outflow lands,
      `income` where an inflow comes from. */
-  function toRecords(rows, opts, existing) {
+  /**
+   * Rows as records to save, with the duplicates against the vault reported rather than silently skipped.
+   */
+ function toRecords(rows, opts, existing) {
     opts = opts || {};
     var from = opts.from || "bank";
     var expenseTo = opts.to || "expense";
@@ -4306,7 +4396,10 @@ function palette(opts) {
 
   /* Wiki links are the vault's own syntax. A clinician should read "Reading list",
      not "[[Reading list]]", so the brackets come off and the text stays. */
-  function plain(text) {
+  /**
+   * The vault's wiki syntax removed from a string, keeping the words.
+   */
+ function plain(text) {
     return String(text || "")
       .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2")
       .replace(/\[\[([^\]]+)\]\]/g, "$1");
@@ -4315,7 +4408,10 @@ function palette(opts) {
   /* The entries, in order, with the fields a clinician actually reads. A sealed
      record contributes its existence and nothing else — the point of sealing is
      that the text is not available, and a summary must not quietly defeat it. */
-  function entries(records) {
+  /**
+   * The health records as rows a clinician reads, in order, with sealed text omitted and wiki brackets removed.
+   */
+ function entries(records) {
     return (records || [])
       .filter(function (r) { return r && !r.deleted && !r.purged && r.folder === "health"; })
       .slice()
@@ -4335,7 +4431,10 @@ function palette(opts) {
 
   /* One page. Inline CSS, no scripts, no external anything — it prints, it opens
      from a USB stick, and it does not call home from a doctor's computer. */
-  function report(records, opts) {
+  /**
+   * One self-contained printable page, with the disclaimer it must carry.
+   */
+ function report(records, opts) {
     opts = opts || {};
     var rows = entries(records);
     var name = String(opts.name || "").trim();
@@ -4428,7 +4527,10 @@ function palette(opts) {
   /* Nodes and edges from live records. A link to a title nobody has is not an edge
      and not an error — it is how you write a note about something you have not
      written yet — so it is counted separately and drawn as nothing. */
-  function build(records, opts) {
+  /**
+   * Records as nodes and [[links]] as edges. A link to a title nobody has is reported as dangling, not drawn.
+   */
+ function build(records, opts) {
     opts = opts || {};
     var parseLinks = opts.parseLinks || function (body) {
       var out = [], re = /\[\[([^\[\]\n]{1,200})\]\]/g, m;
@@ -4496,7 +4598,10 @@ function palette(opts) {
    * vault draws the same picture, so a change on screen means a change in the
    * records.
    */
-  function layout(graph) {
+  /**
+   * Where to put the dots: a connected group on one arc, the busiest note nearest the centre, the unlinked on the outer ring. Deterministic, so the same vault draws the same picture.
+   */
+ function layout(graph) {
     var nodes = graph.nodes.slice();
     var n = nodes.length;
     if (!n) return [];
@@ -4559,7 +4664,10 @@ function palette(opts) {
   /* A colour per folder, stable across sessions, so the same folder is the same
      colour in every picture. */
   var FOLDER_ORDER = ["notes", "books", "health", "finance", "learning", "case", "journal"];
-  function folderIndex(folder) {
+  /**
+   * A stable colour index per folder, so the same folder is the same colour in every picture.
+   */
+ function folderIndex(folder) {
     var i = FOLDER_ORDER.indexOf(folder);
     if (i !== -1) return i;
     var h = 0, s = String(folder || "");
@@ -4614,7 +4722,10 @@ function palette(opts) {
     return String(text || "").toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) || [];
   }
 
-  function terms(question) {
+  /**
+   * The words in a question worth searching for: lowercased, de-duplicated, stopwords removed. Includes combining marks, so Devanagari is not cut at its first matra.
+   */
+ function terms(question) {
     var seen = {}, out = [];
     words(question).forEach(function (w) {
       if (w.length < 2 || STOP.indexOf(w) !== -1 || seen[w]) return;
@@ -4626,7 +4737,10 @@ function palette(opts) {
 
   /* The snippet around the first place a term appears, so a hit shows its reason
      rather than its title. */
-  function snippet(text, termsIn, width) {
+  /**
+   * A window of text around the first place a term appears, so a hit shows its reason rather than its title.
+   */
+ function snippet(text, termsIn, width) {
     var body = String(text || "");
     width = width || 160;
     var lower = body.toLowerCase();
@@ -4644,7 +4758,10 @@ function palette(opts) {
   /* Ranked by how many of the question's words a record contains, with the title
      weighted above the body and a tag above both — the same instinct as the search
      box, applied to a sentence rather than a keyword. */
-  function search(records, question, opts) {
+  /**
+   * Rank the records against a question: title above tag, tag above body. No model, no network.
+   */
+ function search(records, question, opts) {
     opts = opts || {};
     var limit = opts.limit || 6;
     var ts = terms(question);
@@ -4682,7 +4799,10 @@ function palette(opts) {
 
   /* The context a model gets: numbered, truncated, and nothing else. It is given
      the records and asked to answer from them, not from what it happens to know. */
-  function prompt(question, hits, opts) {
+  /**
+   * The numbered context a model is given, with the rules it must follow: answer only from these, cite them.
+   */
+ function prompt(question, hits, opts) {
     opts = opts || {};
     var max = opts.maxChars || 1200;
     var sources = (hits || []).map(function (h, i) {
@@ -4706,7 +4826,10 @@ function palette(opts) {
 
   /* Which sources an answer actually used, and whether it used any at all. An
      answer with no citation is not shown — that is the rule this module exists for. */
-  function citations(answer, hits) {
+  /**
+   * Which sources an answer actually used, whether it used none, and whether it cited a number that does not exist.
+   */
+ function citations(answer, hits) {
     var text = String(answer || "");
     var used = [];
     var re = /\[(\d{1,2})\]/g, m;
@@ -4771,24 +4894,36 @@ function palette(opts) {
 
   /* The shape stored in local storage when a key is wrapped. `v` is here so a
      future change can tell an old envelope from a new one instead of guessing. */
-  function envelope(cipher, hint) {
+  /**
+   * The shape stored when a key is wrapped: a version, the ciphertext and a hint that identifies the key without revealing it.
+   */
+ function envelope(cipher, hint) {
     return { v: 1, cipher: String(cipher || ""), hint: String(hint || "") };
   }
 
-  function looksWrapped(value) {
+  /**
+   * Is this a wrapped key, or just something in storage?
+   */
+ function looksWrapped(value) {
     return !!(value && typeof value === "object" && value.v === 1 && typeof value.cipher === "string" && value.cipher);
   }
 
   /* A hint is shown when a passphrase is needed. It must not be the key, or part of
      it — the last four characters of an API key are enough to identify which key it
      is and not enough to use it. */
-  function hintFor(key) {
+  /**
+   * The last four characters of a key, for showing which key is stored. Never enough to use it.
+   */
+ function hintFor(key) {
     var s = String(key || "");
     if (s.length <= 4) return "";
     return "\u2026" + s.slice(-4);
   }
 
-  function checkPassphrase(passphrase) {
+  /**
+   * Is this passphrase long enough to be worth deriving from?
+   */
+ function checkPassphrase(passphrase) {
     var p = String(passphrase || "");
     if (p.length < MIN_PASSPHRASE) return { ok: false, error: "too short" };
     return { ok: true, error: null };
@@ -4796,7 +4931,10 @@ function palette(opts) {
 
   /* CK is crypto-kit. Passed in rather than imported, so the caller owns the
      dependency and a test can supply its own. */
-  function wrap(key, passphrase, CK) {
+  /**
+   * Encrypt a key with a passphrase, using crypto-kit's PBKDF2 and AES-GCM — the same code sealed records use.
+   */
+ function wrap(key, passphrase, CK) {
     var plain = String(key || "");
     if (!plain) return Promise.reject(new Error("no key to wrap"));
     var check = checkPassphrase(passphrase);
@@ -4807,7 +4945,10 @@ function palette(opts) {
     });
   }
 
-  function unwrap(env, passphrase, CK) {
+  /**
+   * Recover a key from an envelope, or fail loudly if the passphrase is wrong.
+   */
+ function unwrap(env, passphrase, CK) {
     if (!looksWrapped(env)) return Promise.reject(new Error("that is not a wrapped key"));
     if (!CK || !CK.openString) return Promise.reject(new Error("crypto-kit is not loaded"));
     return CK.openString(env.cipher, passphrase).then(function (plain) {
@@ -4853,14 +4994,20 @@ function palette(opts) {
     return (clock ? clock() : new Date()).toISOString();
   }
 
-  function rid(opts) {
+  /**
+   * A record id.
+   */
+ function rid(opts) {
     opts = opts || {};
     var r = opts.rand || Math.random;
     var t = opts.now || Date.now();
     return "r-" + Number(t).toString(36) + "-" + Math.floor(r() * 1679616).toString(36);
   }
 
-  function cleanTags(tags) {
+  /**
+   * Tags tidied the one way this app tidies them: trimmed, lowercased, de-duplicated.
+   */
+ function cleanTags(tags) {
     if (typeof tags === "string") tags = tags.split(/[,\s]+/);
     if (!Array.isArray(tags)) return [];
     var out = [];
@@ -4873,7 +5020,10 @@ function palette(opts) {
 
   /* ---------- create / update ---------- */
 
-  function newRecord(input, opts) {
+  /**
+   * A record with every field present and sane, from whatever a caller has.
+   */
+ function newRecord(input, opts) {
     input = input || {};
     opts = opts || {};
     var folder = FOLDERS.indexOf(input.folder) === -1 ? "inbox" : input.folder;
@@ -4891,7 +5041,10 @@ function palette(opts) {
     };
   }
 
-  function touch(rec, patch, clock) {
+  /**
+   * A copy of a record with fields changed and `updated` set. Never mutates.
+   */
+ function touch(rec, patch, clock) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     Object.keys(patch || {}).forEach(function (k) {
@@ -4906,7 +5059,10 @@ function palette(opts) {
     return out;
   }
 
-  function validate(rec) {
+  /**
+   * Every reason a record cannot be saved, named.
+   */
+ function validate(rec) {
     var errors = [];
     if (!rec || typeof rec !== "object") return { ok: false, errors: ["not a record"] };
     if (!rec.id || typeof rec.id !== "string") errors.push("missing id");
@@ -4923,7 +5079,10 @@ function palette(opts) {
 
   /* ---------- links ---------- */
 
-  function parseLinks(body) {
+  /**
+   * The [[link]] targets in a body, in order, without duplicates.
+   */
+ function parseLinks(body) {
     var out = [];
     var s = String(body == null ? "" : body);
     var re = /\[\[([^\[\]\n]{1,200})\]\]/g;
@@ -4936,7 +5095,10 @@ function palette(opts) {
   }
 
   /* title (lowercased) -> [record ids that link to it] */
-  function backlinks(records) {
+  /**
+   * Which records link to each title.
+   */
+ function backlinks(records) {
     var byTitle = {}, out = {};
     records = alive(records);
     (records || []).forEach(function (r) {
@@ -4962,7 +5124,10 @@ function palette(opts) {
      [[New|the log]] — and it does not touch a sealed record, because its text is not
      available to rewrite and pretending otherwise would corrupt it. */
 
-  function renameLinks(body, from, to) {
+  /**
+   * Rewrite the links to one title in a body, keeping any label. Null when nothing changed.
+   */
+ function renameLinks(body, from, to) {
     var oldTitle = String(from || "").trim();
     var newTitle = String(to || "").trim();
     if (!oldTitle || !newTitle || oldTitle.toLowerCase() === newTitle.toLowerCase()) return null;
@@ -4982,7 +5147,10 @@ function palette(opts) {
   /* Rename a record and every link that pointed at it. Returns the new record list
      plus what changed, so the app can say "3 links updated" instead of quietly
      rewriting other people's notes. */
-  function rename(records, id, newTitle, clock) {
+  /**
+   * Rename a record and rewrite every link that pointed at it. Sealed records are left alone.
+   */
+ function rename(records, id, newTitle, clock) {
     var list = (records || []).slice();
     var target = null;
     list.forEach(function (r) { if (r.id === id) target = r; });
@@ -5012,7 +5180,10 @@ function palette(opts) {
 
   /* ---------- search (fallback; the app prefers search-kit) ---------- */
 
-  function filter(records, q) {
+  /**
+   * The records matching a query, a folder and a tag.
+   */
+ function filter(records, q) {
     records = alive(records);
     var terms = String(q == null ? "" : q).toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return records.slice();
@@ -5039,7 +5210,10 @@ function palette(opts) {
 
   /* ---------- export / import ---------- */
 
-  function exportJSON(records, opts) {
+  /**
+   * The vault as the JSON an import can read back.
+   */
+ function exportJSON(records, opts) {
     opts = opts || {};
     var clean = (records || []).map(function (r) {
       var c = {};
@@ -5080,7 +5254,10 @@ function palette(opts) {
     return rec;
   }
 
-  function parseExport(text) {
+  /**
+   * An exported file read, or a reason it is not one.
+   */
+ function parseExport(text) {
     var parsed;
     try { parsed = JSON.parse(text); }
     catch (e) { return { ok: false, error: "not valid JSON", records: [] }; }
@@ -5089,7 +5266,10 @@ function palette(opts) {
     return { ok: true, error: null, records: incoming, format: parsed && parsed.format || "bare array" };
   }
 
-  function importJSON(text, existing) {
+  /**
+   * Records merged in from an exported file, with what was added, replaced and kept.
+   */
+ function importJSON(text, existing) {
     var read = parseExport(text);
     if (!read.ok) return { ok: false, error: read.error, added: [], replaced: [], kept: [] };
     var incoming = read.records;
@@ -5123,7 +5303,10 @@ function palette(opts) {
      Field-level, newest wins, tags unioned. Returns the merged record and the
      list of fields that actually differed, so the app can show what changed
      rather than pretending nothing happened. */
-  function merge(local, remote) {
+  /**
+   * Two copies of a record, field by field, newest wins and tags unioned.
+   */
+ function merge(local, remote) {
     var conflicts = [];
     if (!local) return { record: remote, conflicts: ["remote only"] };
     if (!remote) return { record: local, conflicts: [] };
@@ -5149,7 +5332,10 @@ function palette(opts) {
      records into what is new, what is identical, what cannot be read, and what
      genuinely differs — and for the last group it offers a merged record plus
      the list of fields that disagreed, so the app can ask rather than decide. */
-  function reconcile(incoming, existing) {
+  /**
+   * What an incoming set of records means for this vault: new, identical, updated or a branch.
+   */
+ function reconcile(incoming, existing) {
     var byId = {};
     (existing || []).forEach(function (r) { byId[r.id] = r; });
     var fresh = [], identical = [], conflicts = [], invalid = [], updated = [];
@@ -5198,7 +5384,10 @@ function palette(opts) {
      dominates the other's. That is the difference between a conflict worth asking
      about and an ordinary edit worth applying. */
 
-  function stamp(rec, deviceId, clock) {
+  /**
+   * Record that a device wrote this record, by bumping its version vector.
+   */
+ function stamp(rec, deviceId, clock) {
     if (!deviceId) return rec;
     var vv = {};
     Object.keys(rec.vv || {}).forEach(function (k) { vv[k] = Number(rec.vv[k]) || 0; });
@@ -5207,7 +5396,10 @@ function palette(opts) {
   }
 
   /* "equal" | "dominates" (a is newer) | "dominated" (b is newer) | "concurrent" */
-  function compareVV(a, b) {
+  /**
+   * Whether one version vector dominates, is dominated, is equal, or has branched.
+   */
+ function compareVV(a, b) {
     a = a || {}; b = b || {};
     var keys = {};
     Object.keys(a).forEach(function (k) { keys[k] = 1; });
@@ -5224,7 +5416,10 @@ function palette(opts) {
     return "equal";
   }
 
-  function hasVV(rec) {
+  /**
+   * Does this record carry a version vector?
+   */
+ function hasVV(rec) {
     return !!(rec && rec.vv && Object.keys(rec.vv).length);
   }
 
@@ -5245,7 +5440,10 @@ function palette(opts) {
 
      Every read path filters tombstones out, so a removed record is invisible
      everywhere except in Recently deleted. */
-  function remove(rec, clock) {
+  /**
+   * A tombstone: the record is deleted and the text kept so the deletion can travel and be undone.
+   */
+ function remove(rec, clock) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     out.deleted = true;
@@ -5254,7 +5452,10 @@ function palette(opts) {
     return out;
   }
 
-  function restore(rec, clock) {
+  /**
+   * Bring a deleted record back.
+   */
+ function restore(rec, clock) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     out.deleted = false;
@@ -5263,7 +5464,10 @@ function palette(opts) {
     return out;
   }
 
-  function purge(rec, clock) {
+  /**
+   * The real erase. No undo, because it cannot be reversed.
+   */
+ function purge(rec, clock) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     out.deleted = true;
@@ -5278,12 +5482,18 @@ function palette(opts) {
   }
 
   /* Tombstones, newest deletion first. */
-  function deleted(records) {
+  /**
+   * The records that are deleted but not purged.
+   */
+ function deleted(records) {
     return (records || []).filter(function (r) { return r && r.deleted; })
       .sort(function (a, b) { return String(b.deletedAt || "").localeCompare(String(a.deletedAt || "")); });
   }
 
-  function alive(records) {
+  /**
+   * The records that are neither deleted nor purged.
+   */
+ function alive(records) {
     return (records || []).filter(function (r) { return !r.deleted; });
   }
 
@@ -5297,14 +5507,20 @@ function palette(opts) {
   var MAX_FILE_BYTES = 8 * 1024 * 1024;   /* per file */
   var MAX_TOTAL_BYTES = 24 * 1024 * 1024; /* per record */
 
-  function fileId(rand) {
+  /**
+   * A fresh attachment id.
+   */
+ function fileId(rand) {
     var r = rand || Math.random;
     return "f-" + Date.now().toString(36) + "-" + Math.floor(r() * 1e6).toString(36);
   }
 
   /* Attach a file to a record. Returns {ok, record, error} — the caller stores
      the bytes; this only decides whether they may be stored at all. */
-  function attach(rec, file, opts) {
+  /**
+   * Add a file's metadata to a record, refusing what is too large or too many.
+   */
+ function attach(rec, file, opts) {
     opts = opts || {};
     var list = (rec.files || []).slice();
     if (list.length >= MAX_FILES) return { ok: false, record: rec, error: "too many files" };
@@ -5325,7 +5541,10 @@ function palette(opts) {
     return { ok: true, record: touch(rec, { files: list }, opts.clock), error: null, file: meta };
   }
 
-  function detach(rec, id, clock) {
+  /**
+   * Remove an attachment from a record.
+   */
+ function detach(rec, id, clock) {
     var list = (rec.files || []).filter(function (f) { return f.id !== id; });
     if (list.length === (rec.files || []).length) return { ok: false, record: rec, error: "no such file" };
     return { ok: true, record: touch(rec, { files: list }, clock), error: null };
@@ -5333,7 +5552,10 @@ function palette(opts) {
 
   /* Which attachment ids a set of records refers to — used by the sweep that
      clears orphans out of the file store. */
-  function fileIds(records) {
+  /**
+   * Every attachment id a set of records refers to, for the sweep that clears orphans.
+   */
+ function fileIds(records) {
     var out = {};
     (records || []).forEach(function (r) {
       (r.files || []).forEach(function (f) { if (f && f.id) out[f.id] = true; });
@@ -5345,7 +5567,10 @@ function palette(opts) {
 
   /* Every tag in use, with how many live records carry it. Sorted by count, then
      alphabetically, so the row a person sees does not jump around between saves. */
-  function tagCounts(records) {
+  /**
+   * Every tag with how many live records carry it, most used first.
+   */
+ function tagCounts(records) {
     var counts = {};
     alive(records).forEach(function (r) {
       (r.tags || []).forEach(function (g) { counts[g] = (counts[g] || 0) + 1; });
@@ -5357,7 +5582,10 @@ function palette(opts) {
 
   /* Apply one patch to many records. Returns the new records only — the caller
      saves them — and never touches a record it was not given an id for. */
-  function applyToMany(records, ids, patch, clock) {
+  /**
+   * One change applied to many records.
+   */
+ function applyToMany(records, ids, patch, clock) {
     var wanted = {};
     (ids || []).forEach(function (id) { wanted[id] = 1; });
     var out = [];
@@ -5369,7 +5597,10 @@ function palette(opts) {
   }
 
   /* Add or remove one tag across records, keeping the rest of the tag list. */
-  function retag(records, ids, tag, opts, clock) {
+  /**
+   * A record with a tag replaced.
+   */
+ function retag(records, ids, tag, opts, clock) {
     opts = opts || {};
     /* The editor splits a tag field on commas and spaces, so a bulk add does the
        same — otherwise "follow up" would mean two tags in one place and one tag
@@ -5390,7 +5621,10 @@ function palette(opts) {
 
   /* Rename a tag everywhere it is used. Returns the records that changed, and
      folds into an existing tag rather than creating a duplicate. */
-  function renameTag(records, from, to, clock) {
+  /**
+   * Rename a tag across the vault, folding into an existing one if it is taken.
+   */
+ function renameTag(records, from, to, clock) {
     var oldTag = cleanTags(from)[0];
     var newTag = cleanTags(to)[0];
     if (!oldTag || !newTag || oldTag === newTag) return [];
@@ -5406,7 +5640,10 @@ function palette(opts) {
 
   /* Where a query matches, as data rather than markup: the view escapes each
      piece and wraps the hits, so a search for "<script>" cannot become one. */
-  function highlightParts(text, query) {
+  /**
+   * A body split into the parts that matched a query and the parts that did not, so highlighting never rebuilds HTML from a regex.
+   */
+ function highlightParts(text, query) {
     var source = String(text == null ? "" : text);
     var terms = String(query == null ? "" : query).trim().split(/\s+/).filter(Boolean);
     if (!terms.length || !source) return [{ text: source, hit: false }];
@@ -5435,7 +5672,10 @@ function palette(opts) {
 
   /* ---------- stats ---------- */
 
-  function stats(records) {
+  /**
+   * How many records, how many tagged, how many deleted.
+   */
+ function stats(records) {
     records = alive(records);
     var byFolder = {};
     FOLDERS.forEach(function (f) { byFolder[f] = 0; });
@@ -5587,14 +5827,20 @@ function palette(opts) {
   }
 
   /* How many tokens does this text have at all? Zero means "cannot suggest". */
-  function tokenCount(s) { return tokens(s).length; }
+  /**
+   * How many words a draft has, which is what decides whether it can be compared at all.
+   */
+ function tokenCount(s) { return tokens(s).length; }
 
   /* ---------- feedback ----------
      A suggestion that is rejected should not come back unchanged. Two signals are
      kept: a per-record list of what you turned down for this note, and a running
      count per folder and per tag. The counts only nudge the weight — a tag rejected
      once is not banned, because the next note may be exactly the one it fits. */
-  function weight(feedback, kind, key) {
+  /**
+   * How much a folder or tag's past acceptances and rejections should count. A nudge, never a ban.
+   */
+ function weight(feedback, kind, key) {
     var f = (feedback && feedback[kind] && feedback[kind][key]) || null;
     if (!f) return 1;
     var accepted = Number(f.accepted) || 0;
@@ -5612,7 +5858,10 @@ function palette(opts) {
     return out;
   }
 
-  function suggest(draft, records, opts) {
+  /**
+   * A folder and some tags for a draft, from the records that read most like it.
+   */
+ function suggest(draft, records, opts) {
     opts = opts || {};
     var ml = opts.ml || ML();
     var draftText = typeof draft === "string" ? draft : text(draft || {});
@@ -5689,7 +5938,10 @@ function palette(opts) {
   /* Tags in two passes: words the vault already uses as tags win, then the
      draft's own most distinctive words. Reusing a tag matters more than
      inventing a good one — a tag used once is a tag that never joins anything. */
-  function lexicalTags(draftText, live, ml) {
+  /**
+   * Tags for a draft: words the vault already uses as tags first, then its own distinctive words.
+   */
+ function lexicalTags(draftText, live, ml) {
     var toks = tokens(draftText);
     var present = {};
     toks.forEach(function (t) { present[t] = 1; });
@@ -6013,12 +6265,18 @@ function palette(opts) {
     try { return require("../kits/srs-kit.js"); } catch (e) { return null; }
   }
 
-  function isCard(rec) {
+  /**
+   * True for a live record in the learning folder — anything else is not a card, whatever it contains.
+   */
+ function isCard(rec) {
     return !!(rec && !rec.deleted && !rec.sealed && rec.folder === FOLDER);
   }
 
   /* The card object, or a fresh one. Never mutates the record. */
-  function cardFor(rec, srs) {
+  /**
+   * The scheduling state for a record, normalised. A record with no `srs` gets a fresh card, so callers never have to check.
+   */
+ function cardFor(rec, srs) {
     srs = srs || Srs();
     var base = (rec && rec.srs) || null;
     if (!srs) return base || { ease: 2.5, interval: 0, reps: 0, lapses: 0, due: 0, last: 0 };
@@ -6027,7 +6285,10 @@ function palette(opts) {
 
   /* A card with no schedule yet is due immediately — a new card is not a
      card you have already learned. */
-  function isDue(rec, now) {
+  /**
+   * Is this card due? A card that has never been answered is always due — a new card is not one you have already learned.
+   */
+ function isDue(rec, now) {
     var c = cardFor(rec);
     if (!c.last) return true;
     return (c.due || 0) <= now;
@@ -6037,7 +6298,10 @@ function palette(opts) {
      add to a card, and it means a deck can be studied without moving records
      around. A card with two tags is in two decks, which is right: it belongs to
      both. `deck` of "" or "all" is the whole queue. */
-  function inDeck(rec, deck) {
+  /**
+   * Is this card in the given deck? A deck is a tag, and a card with two tags is in both.
+   */
+ function inDeck(rec, deck) {
     if (!deck || deck === "all") return true;
     return (rec.tags || []).indexOf(deck) !== -1;
   }
@@ -6049,21 +6313,33 @@ function palette(opts) {
      back — so the queue stops being a treadmill. */
   var LEECH_AT = 8;
 
-  function isLeech(rec, at) {
+  /**
+   * Has this card been failed enough times that showing it again is not teaching it?
+   */
+ function isLeech(rec, at) {
     var c = cardFor(rec);
     return (c.lapses || 0) >= (at == null ? LEECH_AT : at);
   }
 
-  function suspended(rec) {
+  /**
+   * Is this card set aside?
+   */
+ function suspended(rec) {
     return !!(rec && rec.srs && rec.srs.suspended);
   }
 
-  function leeches(records, at) {
+  /**
+   * The cards that are leeches and not yet set aside, worst first.
+   */
+ function leeches(records, at) {
     return (records || []).filter(isCard).filter(function (r) { return isLeech(r, at) && !suspended(r); })
       .sort(function (a, b) { return (cardFor(b).lapses || 0) - (cardFor(a).lapses || 0); });
   }
 
-  function suspend(rec, now) {
+  /**
+   * A copy of the record with the card set aside: out of the queue, and reversible.
+   */
+ function suspend(rec, now) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     out.srs = Object.assign({}, cardFor(rec), { suspended: true });
@@ -6071,7 +6347,10 @@ function palette(opts) {
     return out;
   }
 
-  function resume(rec, now) {
+  /**
+   * Bring a card back. The failures are cleared and it is due tomorrow rather than immediately, so it is not failed again on the way in.
+   */
+ function resume(rec, now) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     var c = Object.assign({}, cardFor(rec));
@@ -6088,7 +6367,10 @@ function palette(opts) {
 
   /* Reviews per day, newest last, for the last `days` days. A day with no reviews
      is present with a zero, because a gap is information. */
-  function history(records, days, now) {
+  /**
+   * Reviews per day for the last `days` days, with a day that had none present at zero — a gap is information.
+   */
+ function history(records, days, now) {
     days = days || 14;
     now = now == null ? Date.now() : now;
     var byDay = {};
@@ -6114,7 +6396,10 @@ function palette(opts) {
   }
 
   /* The cards that keep coming back, worst first. */
-  function hardest(records, n) {
+  /**
+   * The cards with the most lapses, worst first, for the panel under the queue.
+   */
+ function hardest(records, n) {
     return (records || []).filter(isCard)
       .map(function (r) { return { record: r, lapses: cardFor(r).lapses || 0, reps: cardFor(r).reps || 0 }; })
       .filter(function (x) { return x.lapses > 0; })
@@ -6122,7 +6407,10 @@ function palette(opts) {
       .slice(0, n || 5);
   }
 
-  function decks(records, now) {
+  /**
+   * The vault's decks, which are its tags: one per tag with how many cards, how many are due and how many have been seen, plus an `all` entry first.
+   */
+ function decks(records, now) {
     now = now == null ? Date.now() : now;
     var cards = (records || []).filter(isCard);
     var byTag = {}, out = [];
@@ -6150,7 +6438,10 @@ function palette(opts) {
     return [all].concat(out);
   }
 
-  function due(records, now, opts) {
+  /**
+   * The cards to study now, soonest first, optionally narrowed to one deck. Suspended cards are left out unless asked for.
+   */
+ function due(records, now, opts) {
     now = now == null ? Date.now() : now;
     var deck = opts && opts.deck;
     var withLeeches = !!(opts && opts.leeches);
@@ -6166,7 +6457,10 @@ function palette(opts) {
   /* Grade a card. quality is SM-2's 0..5; the app offers three buttons that map
      to 2 (forgot), 4 (good) and 5 (easy). Returns a NEW record — the caller saves
      it, this never writes. */
-  function grade(rec, quality, now, srs) {
+  /**
+   * Apply an answer (SM-2 quality 0–5) and return a new record. The caller saves it; nothing here touches storage.
+   */
+ function grade(rec, quality, now, srs) {
     srs = srs || Srs();
     now = now == null ? Date.now() : now;
     var card = cardFor(rec, srs);
@@ -6193,7 +6487,10 @@ function palette(opts) {
     return out;
   }
 
-  function stats(records, now) {
+  /**
+   * Totals for the review view: how many cards, how many due, how many seen, how many not.
+   */
+ function stats(records, now) {
     now = now == null ? Date.now() : now;
     var cards = (records || []).filter(isCard);
     var d = 0, learned = 0, next = null;
@@ -6268,7 +6565,10 @@ function palette(opts) {
     try { return require("../kits/case-kit.js"); } catch (e) { return null; }
   }
 
-  function isHealth(rec) {
+  /**
+   * True for a live record in the health folder.
+   */
+ function isHealth(rec) {
     return !!(rec && !rec.deleted && rec.folder === FOLDER);
   }
 
@@ -6280,7 +6580,10 @@ function palette(opts) {
 
   /* One case from many records. A sealed record contributes its title and date
      but never its text — the timeline must not leak a sealed body. */
-  function buildCase(records, opts) {
+  /**
+   * The health records as a case-kit case, with follow-ups handed over in the shape case-kit expects.
+   */
+ function buildCase(records, opts) {
     opts = opts || {};
     var C = opts.Case || Case();
     var live = (records || []).filter(isHealth).slice()
@@ -6312,7 +6615,10 @@ function palette(opts) {
     return c;
   }
 
-  function timeline(records, opts) {
+  /**
+   * The health records as events, oldest first, each with the severity and tags it carries.
+   */
+ function timeline(records, opts) {
     var C = (opts && opts.Case) || Case();
     var c = buildCase(records, opts);
     if (!C || c.unavailable) return [];
@@ -6321,7 +6627,10 @@ function palette(opts) {
     });
   }
 
-  function summary(records, opts) {
+  /**
+   * How many entries, the worst severity, the average and the last date — the line above the chart.
+   */
+ function summary(records, opts) {
     var C = (opts && opts.Case) || Case();
     var c = buildCase(records, opts);
     if (!C || c.unavailable) {
@@ -6340,7 +6649,10 @@ function palette(opts) {
 
   /* Severity over time, for the small sparkline the view draws. One point per
      record that declares a severity. */
-  function severitySeries(records) {
+  /**
+   * Severity readings in date order, clamped to 1–5, ready to plot.
+   */
+ function severitySeries(records) {
     return (records || []).filter(isHealth).slice()
       .sort(function (a, b) { return ms(a.created) - ms(b.created); })
       .filter(function (r) { return r.severity != null && !isNaN(Number(r.severity)); })
@@ -6356,7 +6668,10 @@ function palette(opts) {
 
      It lives on the record as `followUp` rather than as a separate record type,
      because it belongs to the episode it followed up. */
-  function followUpOf(rec) {
+  /**
+   * The follow-up on a record, or null. An empty follow-up is not a follow-up.
+   */
+ function followUpOf(rec) {
     var f = rec && rec.followUp;
     if (!f || typeof f !== "object") return null;
     var remedy = String(f.remedy || "").trim();
@@ -6368,7 +6683,10 @@ function palette(opts) {
   }
 
   /* Every follow-up in the vault, oldest first, with the record it belongs to. */
-  function followUps(records) {
+  /**
+   * Every follow-up in the vault, oldest first, each with the record it belongs to.
+   */
+ function followUps(records) {
     return (records || []).filter(function (r) {
       return r && !r.deleted && !r.purged && r.folder === FOLDER && followUpOf(r);
     }).map(function (r) {
@@ -6381,7 +6699,10 @@ function palette(opts) {
      and a point carries what a tooltip should say. `gapDays` is the largest silence
      between two points, so the chart can say "3 weeks with nothing recorded"
      rather than drawing a straight line across it as if that were an improvement. */
-  function severityChart(records) {
+  /**
+   * What a line chart needs: points placed by real time, the span, and the longest gap between readings.
+   */
+ function severityChart(records) {
     var points = severitySeries(records);
     if (!points.length) return { points: [], min: null, max: null, span: 0, gapDays: 0 };
 
@@ -7005,7 +7326,10 @@ function palette(opts) {
   /* Apply what another device sent. Returns the records to write plus a log of
      what happened, so the app can say "3 merged, 1 new" instead of silently
      changing things under the reader. */
-  function mergeIncoming(records, incoming, opts) {
+  /**
+   * Apply what another device sent. Returns the records to write and a log of what happened, including a branch left for the person to decide.
+   */
+ function mergeIncoming(records, incoming, opts) {
     opts = opts || {};
     var N = opts.Nidhi || Model();
     var now = opts.now == null ? Date.now() : opts.now;
@@ -7051,7 +7375,10 @@ function palette(opts) {
   /* What to put on the wire. Only the records, never the settings, never a
      sealed record's cipher unless it changed — the other device needs the
      record, not the app. */
-  function envelope(records, opts) {
+  /**
+   * What goes on the wire: the records, never the settings.
+   */
+ function envelope(records, opts) {
     opts = opts || {};
     return {
       type: PROTOCOL,
@@ -7064,7 +7391,10 @@ function palette(opts) {
 
   /* Read a message off the wire. Anything that is not this protocol is ignored
      rather than guessed at. */
-  function readEnvelope(msg) {
+  /**
+   * An incoming message validated, or a reason it is not one.
+   */
+ function readEnvelope(msg) {
     if (!msg || typeof msg !== "object") return null;
     if (msg.type !== PROTOCOL) return null;
     if (!Array.isArray(msg.records)) return null;
@@ -7076,7 +7406,10 @@ function palette(opts) {
      host prints one line; the app accepts it in the address field and fills the
      rest. A QR of the same string would be better and is the next step — this is
      the encoding a QR would carry, not a substitute for one. */
-  function pairCode(cfg) {
+  /**
+   * Address, room and PIN in one line, so pairing is one paste instead of three fields.
+   */
+ function pairCode(cfg) {
     cfg = cfg || {};
     var payload = { u: String(cfg.url || ""), p: String(cfg.pin || ""), r: String(cfg.room || "nidhi") };
     var text = JSON.stringify(payload);
@@ -7086,7 +7419,10 @@ function palette(opts) {
     return "nidhi:" + b64.replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
   }
 
-  function parsePairCode(text) {
+  /**
+   * A pairing line back into its three parts, or null if it is not one.
+   */
+ function parsePairCode(text) {
     var s = String(text || "").trim();
     if (s.indexOf("nidhi:") !== 0) return null;
     var b64 = s.slice(6).replace(/-/g, "+").replace(/_/g, "/");
@@ -7109,7 +7445,10 @@ function palette(opts) {
      to the room, and the app must not claim more than that. This probe posts a
      message no client will act on, which is the only way to find out whether
      the PIN is right before the app starts trusting the room. */
-  function probe(url, pin, opts) {
+  /**
+   * Ask a host whether it is there and whether the PIN is right, before joining.
+   */
+ function probe(url, pin, opts) {
     var base = String(url || "").replace(/\/+$/, "");
     if (!/^https?:\/\//.test(base)) return Promise.resolve({ ok: false, error: "the address must start with http://" });
     var body = { type: "nidhi/probe", board: (opts && opts.room) || "nidhi", pin: pin || "" };
@@ -7127,7 +7466,10 @@ function palette(opts) {
     });
   }
 
-  function connect(opts) {
+  /**
+   * Open a connection to a host. Optional — the app is complete without one.
+   */
+ function connect(opts) {
     opts = opts || {};
     var Lan = (typeof window !== "undefined" && window.Lan) || null;
     if (!Lan || !Lan.client) return { ok: false, error: "lan-kit is not loaded", close: function () {}, send: function () {} };
@@ -7189,8 +7531,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.39.0";
-  var BUILT = "2026-11-30T19:50:00Z";
+  var BUILD = "0.40.0";
+  var BUILT = "2026-11-30T20:40:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 

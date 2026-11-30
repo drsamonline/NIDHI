@@ -21,12 +21,18 @@
     try { return require("../kits/srs-kit.js"); } catch (e) { return null; }
   }
 
-  function isCard(rec) {
+  /**
+   * True for a live record in the learning folder — anything else is not a card, whatever it contains.
+   */
+ function isCard(rec) {
     return !!(rec && !rec.deleted && !rec.sealed && rec.folder === FOLDER);
   }
 
   /* The card object, or a fresh one. Never mutates the record. */
-  function cardFor(rec, srs) {
+  /**
+   * The scheduling state for a record, normalised. A record with no `srs` gets a fresh card, so callers never have to check.
+   */
+ function cardFor(rec, srs) {
     srs = srs || Srs();
     var base = (rec && rec.srs) || null;
     if (!srs) return base || { ease: 2.5, interval: 0, reps: 0, lapses: 0, due: 0, last: 0 };
@@ -35,7 +41,10 @@
 
   /* A card with no schedule yet is due immediately — a new card is not a
      card you have already learned. */
-  function isDue(rec, now) {
+  /**
+   * Is this card due? A card that has never been answered is always due — a new card is not one you have already learned.
+   */
+ function isDue(rec, now) {
     var c = cardFor(rec);
     if (!c.last) return true;
     return (c.due || 0) <= now;
@@ -45,7 +54,10 @@
      add to a card, and it means a deck can be studied without moving records
      around. A card with two tags is in two decks, which is right: it belongs to
      both. `deck` of "" or "all" is the whole queue. */
-  function inDeck(rec, deck) {
+  /**
+   * Is this card in the given deck? A deck is a tag, and a card with two tags is in both.
+   */
+ function inDeck(rec, deck) {
     if (!deck || deck === "all") return true;
     return (rec.tags || []).indexOf(deck) !== -1;
   }
@@ -57,21 +69,33 @@
      back — so the queue stops being a treadmill. */
   var LEECH_AT = 8;
 
-  function isLeech(rec, at) {
+  /**
+   * Has this card been failed enough times that showing it again is not teaching it?
+   */
+ function isLeech(rec, at) {
     var c = cardFor(rec);
     return (c.lapses || 0) >= (at == null ? LEECH_AT : at);
   }
 
-  function suspended(rec) {
+  /**
+   * Is this card set aside?
+   */
+ function suspended(rec) {
     return !!(rec && rec.srs && rec.srs.suspended);
   }
 
-  function leeches(records, at) {
+  /**
+   * The cards that are leeches and not yet set aside, worst first.
+   */
+ function leeches(records, at) {
     return (records || []).filter(isCard).filter(function (r) { return isLeech(r, at) && !suspended(r); })
       .sort(function (a, b) { return (cardFor(b).lapses || 0) - (cardFor(a).lapses || 0); });
   }
 
-  function suspend(rec, now) {
+  /**
+   * A copy of the record with the card set aside: out of the queue, and reversible.
+   */
+ function suspend(rec, now) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     out.srs = Object.assign({}, cardFor(rec), { suspended: true });
@@ -79,7 +103,10 @@
     return out;
   }
 
-  function resume(rec, now) {
+  /**
+   * Bring a card back. The failures are cleared and it is due tomorrow rather than immediately, so it is not failed again on the way in.
+   */
+ function resume(rec, now) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     var c = Object.assign({}, cardFor(rec));
@@ -96,7 +123,10 @@
 
   /* Reviews per day, newest last, for the last `days` days. A day with no reviews
      is present with a zero, because a gap is information. */
-  function history(records, days, now) {
+  /**
+   * Reviews per day for the last `days` days, with a day that had none present at zero — a gap is information.
+   */
+ function history(records, days, now) {
     days = days || 14;
     now = now == null ? Date.now() : now;
     var byDay = {};
@@ -122,7 +152,10 @@
   }
 
   /* The cards that keep coming back, worst first. */
-  function hardest(records, n) {
+  /**
+   * The cards with the most lapses, worst first, for the panel under the queue.
+   */
+ function hardest(records, n) {
     return (records || []).filter(isCard)
       .map(function (r) { return { record: r, lapses: cardFor(r).lapses || 0, reps: cardFor(r).reps || 0 }; })
       .filter(function (x) { return x.lapses > 0; })
@@ -130,7 +163,10 @@
       .slice(0, n || 5);
   }
 
-  function decks(records, now) {
+  /**
+   * The vault's decks, which are its tags: one per tag with how many cards, how many are due and how many have been seen, plus an `all` entry first.
+   */
+ function decks(records, now) {
     now = now == null ? Date.now() : now;
     var cards = (records || []).filter(isCard);
     var byTag = {}, out = [];
@@ -158,7 +194,10 @@
     return [all].concat(out);
   }
 
-  function due(records, now, opts) {
+  /**
+   * The cards to study now, soonest first, optionally narrowed to one deck. Suspended cards are left out unless asked for.
+   */
+ function due(records, now, opts) {
     now = now == null ? Date.now() : now;
     var deck = opts && opts.deck;
     var withLeeches = !!(opts && opts.leeches);
@@ -174,7 +213,10 @@
   /* Grade a card. quality is SM-2's 0..5; the app offers three buttons that map
      to 2 (forgot), 4 (good) and 5 (easy). Returns a NEW record — the caller saves
      it, this never writes. */
-  function grade(rec, quality, now, srs) {
+  /**
+   * Apply an answer (SM-2 quality 0–5) and return a new record. The caller saves it; nothing here touches storage.
+   */
+ function grade(rec, quality, now, srs) {
     srs = srs || Srs();
     now = now == null ? Date.now() : now;
     var card = cardFor(rec, srs);
@@ -201,7 +243,10 @@
     return out;
   }
 
-  function stats(records, now) {
+  /**
+   * Totals for the review view: how many cards, how many due, how many seen, how many not.
+   */
+ function stats(records, now) {
     now = now == null ? Date.now() : now;
     var cards = (records || []).filter(isCard);
     var d = 0, learned = 0, next = null;

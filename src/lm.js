@@ -57,7 +57,10 @@
      The first balanced {...} in the output, ignoring braces inside strings and
      escapes. Anything else — a markdown fence, an apology, two objects — is
      rejected rather than guessed at. */
-  function parseJSONObject(text) {
+  /**
+   * The first balanced JSON object in a model's output, ignoring braces inside strings. Null if there is not one.
+   */
+ function parseJSONObject(text) {
     var s = String(text == null ? "" : text);
     var start = s.indexOf("{");
     if (start === -1) return null;
@@ -86,7 +89,10 @@
   /* A draft is only usable if every field survives the rules the editor already
      enforces: a folder from the fixed list, tags the model would accept, a title
      that is not a sentence. */
-  function validateDraft(obj, opts) {
+  /**
+   * A model's draft checked against the editor's own rules: a folder from the fixed list, cleaned tags, a title.
+   */
+ function validateDraft(obj, opts) {
     opts = opts || {};
     var folders = opts.folders || [];
     var cleanTags = opts.cleanTags || function (t) { return t; };
@@ -112,7 +118,10 @@
 
   /* The instruction. Schema-locked and short: a model that is asked for prose
      will give prose, and this is not a chat. */
-  function buildPrompt(text, opts) {
+  /**
+   * The instruction a model is given: one JSON object, this schema, no prose.
+   */
+ function buildPrompt(text, opts) {
     opts = opts || {};
     var folders = opts.folders || [];
     return [
@@ -161,7 +170,10 @@
   /* One call, whatever the provider, returning raw text. lm-kit is not here:
      it cannot answer this prompt, and pretending otherwise would be the exact
      thing this repository exists not to do. */
-  function complete(providerId, cfg, prompt) {
+  /**
+   * One call to whichever provider is configured, returning raw text.
+   */
+ function complete(providerId, cfg, prompt) {
     cfg = cfg || {};
     if (providerId === "local") return callLocal(cfg, prompt);
     if (providerId === "byok") {
@@ -172,7 +184,10 @@
   }
 
   /* The whole feature, in one function: text in, a validated draft out. */
-  function draft(providerId, cfg, text, opts) {
+  /**
+   * The whole feature: text in, a validated draft out, or a reason it was refused.
+   */
+ function draft(providerId, cfg, text, opts) {
     opts = opts || {};
     var prompt = buildPrompt(text, opts);
     /* a refusal is an answer, not an exception: the caller always gets an object */
@@ -190,7 +205,10 @@
 
   /* ---------- lm-kit, in this tab ---------- */
 
-  function runLmKit(prompt, opts) {
+  /**
+   * The fleet's demo checkpoint, run in this tab through WebAssembly. No key, no network.
+   */
+ function runLmKit(prompt, opts) {
     opts = opts || {};
     var base = opts.base || "../kits/lm-kit/";
     var tokens = opts.tokens || 60;

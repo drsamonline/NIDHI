@@ -20,14 +20,20 @@
     return (clock ? clock() : new Date()).toISOString();
   }
 
-  function rid(opts) {
+  /**
+   * A record id.
+   */
+ function rid(opts) {
     opts = opts || {};
     var r = opts.rand || Math.random;
     var t = opts.now || Date.now();
     return "r-" + Number(t).toString(36) + "-" + Math.floor(r() * 1679616).toString(36);
   }
 
-  function cleanTags(tags) {
+  /**
+   * Tags tidied the one way this app tidies them: trimmed, lowercased, de-duplicated.
+   */
+ function cleanTags(tags) {
     if (typeof tags === "string") tags = tags.split(/[,\s]+/);
     if (!Array.isArray(tags)) return [];
     var out = [];
@@ -40,7 +46,10 @@
 
   /* ---------- create / update ---------- */
 
-  function newRecord(input, opts) {
+  /**
+   * A record with every field present and sane, from whatever a caller has.
+   */
+ function newRecord(input, opts) {
     input = input || {};
     opts = opts || {};
     var folder = FOLDERS.indexOf(input.folder) === -1 ? "inbox" : input.folder;
@@ -58,7 +67,10 @@
     };
   }
 
-  function touch(rec, patch, clock) {
+  /**
+   * A copy of a record with fields changed and `updated` set. Never mutates.
+   */
+ function touch(rec, patch, clock) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     Object.keys(patch || {}).forEach(function (k) {
@@ -73,7 +85,10 @@
     return out;
   }
 
-  function validate(rec) {
+  /**
+   * Every reason a record cannot be saved, named.
+   */
+ function validate(rec) {
     var errors = [];
     if (!rec || typeof rec !== "object") return { ok: false, errors: ["not a record"] };
     if (!rec.id || typeof rec.id !== "string") errors.push("missing id");
@@ -90,7 +105,10 @@
 
   /* ---------- links ---------- */
 
-  function parseLinks(body) {
+  /**
+   * The [[link]] targets in a body, in order, without duplicates.
+   */
+ function parseLinks(body) {
     var out = [];
     var s = String(body == null ? "" : body);
     var re = /\[\[([^\[\]\n]{1,200})\]\]/g;
@@ -103,7 +121,10 @@
   }
 
   /* title (lowercased) -> [record ids that link to it] */
-  function backlinks(records) {
+  /**
+   * Which records link to each title.
+   */
+ function backlinks(records) {
     var byTitle = {}, out = {};
     records = alive(records);
     (records || []).forEach(function (r) {
@@ -129,7 +150,10 @@
      [[New|the log]] — and it does not touch a sealed record, because its text is not
      available to rewrite and pretending otherwise would corrupt it. */
 
-  function renameLinks(body, from, to) {
+  /**
+   * Rewrite the links to one title in a body, keeping any label. Null when nothing changed.
+   */
+ function renameLinks(body, from, to) {
     var oldTitle = String(from || "").trim();
     var newTitle = String(to || "").trim();
     if (!oldTitle || !newTitle || oldTitle.toLowerCase() === newTitle.toLowerCase()) return null;
@@ -149,7 +173,10 @@
   /* Rename a record and every link that pointed at it. Returns the new record list
      plus what changed, so the app can say "3 links updated" instead of quietly
      rewriting other people's notes. */
-  function rename(records, id, newTitle, clock) {
+  /**
+   * Rename a record and rewrite every link that pointed at it. Sealed records are left alone.
+   */
+ function rename(records, id, newTitle, clock) {
     var list = (records || []).slice();
     var target = null;
     list.forEach(function (r) { if (r.id === id) target = r; });
@@ -179,7 +206,10 @@
 
   /* ---------- search (fallback; the app prefers search-kit) ---------- */
 
-  function filter(records, q) {
+  /**
+   * The records matching a query, a folder and a tag.
+   */
+ function filter(records, q) {
     records = alive(records);
     var terms = String(q == null ? "" : q).toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return records.slice();
@@ -206,7 +236,10 @@
 
   /* ---------- export / import ---------- */
 
-  function exportJSON(records, opts) {
+  /**
+   * The vault as the JSON an import can read back.
+   */
+ function exportJSON(records, opts) {
     opts = opts || {};
     var clean = (records || []).map(function (r) {
       var c = {};
@@ -247,7 +280,10 @@
     return rec;
   }
 
-  function parseExport(text) {
+  /**
+   * An exported file read, or a reason it is not one.
+   */
+ function parseExport(text) {
     var parsed;
     try { parsed = JSON.parse(text); }
     catch (e) { return { ok: false, error: "not valid JSON", records: [] }; }
@@ -256,7 +292,10 @@
     return { ok: true, error: null, records: incoming, format: parsed && parsed.format || "bare array" };
   }
 
-  function importJSON(text, existing) {
+  /**
+   * Records merged in from an exported file, with what was added, replaced and kept.
+   */
+ function importJSON(text, existing) {
     var read = parseExport(text);
     if (!read.ok) return { ok: false, error: read.error, added: [], replaced: [], kept: [] };
     var incoming = read.records;
@@ -290,7 +329,10 @@
      Field-level, newest wins, tags unioned. Returns the merged record and the
      list of fields that actually differed, so the app can show what changed
      rather than pretending nothing happened. */
-  function merge(local, remote) {
+  /**
+   * Two copies of a record, field by field, newest wins and tags unioned.
+   */
+ function merge(local, remote) {
     var conflicts = [];
     if (!local) return { record: remote, conflicts: ["remote only"] };
     if (!remote) return { record: local, conflicts: [] };
@@ -316,7 +358,10 @@
      records into what is new, what is identical, what cannot be read, and what
      genuinely differs — and for the last group it offers a merged record plus
      the list of fields that disagreed, so the app can ask rather than decide. */
-  function reconcile(incoming, existing) {
+  /**
+   * What an incoming set of records means for this vault: new, identical, updated or a branch.
+   */
+ function reconcile(incoming, existing) {
     var byId = {};
     (existing || []).forEach(function (r) { byId[r.id] = r; });
     var fresh = [], identical = [], conflicts = [], invalid = [], updated = [];
@@ -365,7 +410,10 @@
      dominates the other's. That is the difference between a conflict worth asking
      about and an ordinary edit worth applying. */
 
-  function stamp(rec, deviceId, clock) {
+  /**
+   * Record that a device wrote this record, by bumping its version vector.
+   */
+ function stamp(rec, deviceId, clock) {
     if (!deviceId) return rec;
     var vv = {};
     Object.keys(rec.vv || {}).forEach(function (k) { vv[k] = Number(rec.vv[k]) || 0; });
@@ -374,7 +422,10 @@
   }
 
   /* "equal" | "dominates" (a is newer) | "dominated" (b is newer) | "concurrent" */
-  function compareVV(a, b) {
+  /**
+   * Whether one version vector dominates, is dominated, is equal, or has branched.
+   */
+ function compareVV(a, b) {
     a = a || {}; b = b || {};
     var keys = {};
     Object.keys(a).forEach(function (k) { keys[k] = 1; });
@@ -391,7 +442,10 @@
     return "equal";
   }
 
-  function hasVV(rec) {
+  /**
+   * Does this record carry a version vector?
+   */
+ function hasVV(rec) {
     return !!(rec && rec.vv && Object.keys(rec.vv).length);
   }
 
@@ -412,7 +466,10 @@
 
      Every read path filters tombstones out, so a removed record is invisible
      everywhere except in Recently deleted. */
-  function remove(rec, clock) {
+  /**
+   * A tombstone: the record is deleted and the text kept so the deletion can travel and be undone.
+   */
+ function remove(rec, clock) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     out.deleted = true;
@@ -421,7 +478,10 @@
     return out;
   }
 
-  function restore(rec, clock) {
+  /**
+   * Bring a deleted record back.
+   */
+ function restore(rec, clock) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     out.deleted = false;
@@ -430,7 +490,10 @@
     return out;
   }
 
-  function purge(rec, clock) {
+  /**
+   * The real erase. No undo, because it cannot be reversed.
+   */
+ function purge(rec, clock) {
     var out = {};
     Object.keys(rec).forEach(function (k) { out[k] = rec[k]; });
     out.deleted = true;
@@ -445,12 +508,18 @@
   }
 
   /* Tombstones, newest deletion first. */
-  function deleted(records) {
+  /**
+   * The records that are deleted but not purged.
+   */
+ function deleted(records) {
     return (records || []).filter(function (r) { return r && r.deleted; })
       .sort(function (a, b) { return String(b.deletedAt || "").localeCompare(String(a.deletedAt || "")); });
   }
 
-  function alive(records) {
+  /**
+   * The records that are neither deleted nor purged.
+   */
+ function alive(records) {
     return (records || []).filter(function (r) { return !r.deleted; });
   }
 
@@ -464,14 +533,20 @@
   var MAX_FILE_BYTES = 8 * 1024 * 1024;   /* per file */
   var MAX_TOTAL_BYTES = 24 * 1024 * 1024; /* per record */
 
-  function fileId(rand) {
+  /**
+   * A fresh attachment id.
+   */
+ function fileId(rand) {
     var r = rand || Math.random;
     return "f-" + Date.now().toString(36) + "-" + Math.floor(r() * 1e6).toString(36);
   }
 
   /* Attach a file to a record. Returns {ok, record, error} — the caller stores
      the bytes; this only decides whether they may be stored at all. */
-  function attach(rec, file, opts) {
+  /**
+   * Add a file's metadata to a record, refusing what is too large or too many.
+   */
+ function attach(rec, file, opts) {
     opts = opts || {};
     var list = (rec.files || []).slice();
     if (list.length >= MAX_FILES) return { ok: false, record: rec, error: "too many files" };
@@ -492,7 +567,10 @@
     return { ok: true, record: touch(rec, { files: list }, opts.clock), error: null, file: meta };
   }
 
-  function detach(rec, id, clock) {
+  /**
+   * Remove an attachment from a record.
+   */
+ function detach(rec, id, clock) {
     var list = (rec.files || []).filter(function (f) { return f.id !== id; });
     if (list.length === (rec.files || []).length) return { ok: false, record: rec, error: "no such file" };
     return { ok: true, record: touch(rec, { files: list }, clock), error: null };
@@ -500,7 +578,10 @@
 
   /* Which attachment ids a set of records refers to — used by the sweep that
      clears orphans out of the file store. */
-  function fileIds(records) {
+  /**
+   * Every attachment id a set of records refers to, for the sweep that clears orphans.
+   */
+ function fileIds(records) {
     var out = {};
     (records || []).forEach(function (r) {
       (r.files || []).forEach(function (f) { if (f && f.id) out[f.id] = true; });
@@ -512,7 +593,10 @@
 
   /* Every tag in use, with how many live records carry it. Sorted by count, then
      alphabetically, so the row a person sees does not jump around between saves. */
-  function tagCounts(records) {
+  /**
+   * Every tag with how many live records carry it, most used first.
+   */
+ function tagCounts(records) {
     var counts = {};
     alive(records).forEach(function (r) {
       (r.tags || []).forEach(function (g) { counts[g] = (counts[g] || 0) + 1; });
@@ -524,7 +608,10 @@
 
   /* Apply one patch to many records. Returns the new records only — the caller
      saves them — and never touches a record it was not given an id for. */
-  function applyToMany(records, ids, patch, clock) {
+  /**
+   * One change applied to many records.
+   */
+ function applyToMany(records, ids, patch, clock) {
     var wanted = {};
     (ids || []).forEach(function (id) { wanted[id] = 1; });
     var out = [];
@@ -536,7 +623,10 @@
   }
 
   /* Add or remove one tag across records, keeping the rest of the tag list. */
-  function retag(records, ids, tag, opts, clock) {
+  /**
+   * A record with a tag replaced.
+   */
+ function retag(records, ids, tag, opts, clock) {
     opts = opts || {};
     /* The editor splits a tag field on commas and spaces, so a bulk add does the
        same — otherwise "follow up" would mean two tags in one place and one tag
@@ -557,7 +647,10 @@
 
   /* Rename a tag everywhere it is used. Returns the records that changed, and
      folds into an existing tag rather than creating a duplicate. */
-  function renameTag(records, from, to, clock) {
+  /**
+   * Rename a tag across the vault, folding into an existing one if it is taken.
+   */
+ function renameTag(records, from, to, clock) {
     var oldTag = cleanTags(from)[0];
     var newTag = cleanTags(to)[0];
     if (!oldTag || !newTag || oldTag === newTag) return [];
@@ -573,7 +666,10 @@
 
   /* Where a query matches, as data rather than markup: the view escapes each
      piece and wraps the hits, so a search for "<script>" cannot become one. */
-  function highlightParts(text, query) {
+  /**
+   * A body split into the parts that matched a query and the parts that did not, so highlighting never rebuilds HTML from a regex.
+   */
+ function highlightParts(text, query) {
     var source = String(text == null ? "" : text);
     var terms = String(query == null ? "" : query).trim().split(/\s+/).filter(Boolean);
     if (!terms.length || !source) return [{ text: source, hit: false }];
@@ -602,7 +698,10 @@
 
   /* ---------- stats ---------- */
 
-  function stats(records) {
+  /**
+   * How many records, how many tagged, how many deleted.
+   */
+ function stats(records) {
     records = alive(records);
     var byFolder = {};
     FOLDERS.forEach(function (f) { byFolder[f] = 0; });

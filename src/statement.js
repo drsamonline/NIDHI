@@ -27,7 +27,10 @@
   /* ---------- CSV ----------
      Quoted fields, doubled quotes, commas inside quotes, CRLF or LF. A statement
      with a comma in a merchant name is not an edge case. */
-  function parseCSV(text) {
+  /**
+   * CSV as a bank writes it: quoted fields, doubled quotes, commas inside quotes, CRLF.
+   */
+ function parseCSV(text) {
     var rows = [], field = "", row = [], inQuotes = false;
     var s = String(text == null ? "" : text).replace(/\r\n?/g, "\n");
     for (var i = 0; i < s.length; i++) {
@@ -61,7 +64,10 @@
      numbers could be a month. A value over 12 in the first place settles it the
      other way, and a four-digit year leads. It never silently swaps day and month
      without evidence. */
-  function parseDate(value) {
+  /**
+   * A date from a statement. dd/mm is the reading when both numbers could be a month, and an impossible date is refused rather than guessed.
+   */
+ function parseDate(value) {
     var s = String(value || "").trim().replace(/^["']|["']$/g, "");
     var m;
     if ((m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s))) return iso(m[1], m[2], m[3]);
@@ -79,7 +85,10 @@
   /* ---------- money ----------
      "1,200.50", "₹1 200.50", "(500.00)", "500.00 Dr", "1,20,000.00". Returns paise,
      or null. A Dr is money out, so it comes back negative. */
-  function parseAmount(value) {
+  /**
+   * Money as printed, in paise: rupee signs, lakh grouping, parentheses for negatives, a trailing Dr or Cr.
+   */
+ function parseAmount(value) {
     var s = String(value == null ? "" : value).trim();
     if (!s) return null;
     var negative = false;
@@ -106,7 +115,10 @@
 
   /* Which column is which. The header is the first row that names dates and money;
      if there is none, the columns are taken positionally. */
-  function findColumns(rows) {
+  /**
+   * Which column is the date, the description and the money — by header where there is one, by position where there is not.
+   */
+ function findColumns(rows) {
     for (var i = 0; i < Math.min(rows.length, 8); i++) {
       var cells = rows[i].map(function (c) { return String(c).trim(); });
       var date = -1, desc = -1, amount = -1, debit = -1, credit = -1;
@@ -124,7 +136,10 @@
     return { header: -1, date: 0, desc: 1, amount: 2, debit: -1, credit: -1 };
   }
 
-  function parse(text) {
+  /**
+   * A whole statement: the rows that could be read, the ones that could not with a reason, and how amounts were interpreted.
+   */
+ function parse(text) {
     var rows = parseCSV(text);
     if (!rows.length) return { ok: false, error: "nothing to read", rows: [], skipped: [], columns: null, header: null };
 
@@ -175,12 +190,18 @@
      The same statement imported twice must not double the ledger. Not every export
      carries a reference, so the fingerprint is date, amount, direction and the
      description with its case and spacing flattened. */
-  function fingerprint(row) {
+  /**
+   * A stable identity for a row, so importing the same statement twice does not double the ledger.
+   */
+ function fingerprint(row) {
     var note = String(row.note || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     return [row.date, row.amount, row.direction || "out", note].join("|");
   }
 
-  function fingerprintsOf(records) {
+  /**
+   * The fingerprints of the transactions already in the vault.
+   */
+ function fingerprintsOf(records) {
     var seen = {};
     (records || []).forEach(function (r) {
       if (!r || !r.tx || r.deleted) return;
@@ -199,7 +220,10 @@
      opts: { from, to, income, tags }
      `from` is the account the statement belongs to; `to` is where an outflow lands,
      `income` where an inflow comes from. */
-  function toRecords(rows, opts, existing) {
+  /**
+   * Rows as records to save, with the duplicates against the vault reported rather than silently skipped.
+   */
+ function toRecords(rows, opts, existing) {
     opts = opts || {};
     var from = opts.from || "bank";
     var expenseTo = opts.to || "expense";

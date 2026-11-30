@@ -19,7 +19,10 @@
   var VERSION = "0.1.0";
 
   /* tokens: how many requests may burst; perMs: how long one token takes back. */
-  function bucket(opts) {
+  /**
+   * A token bucket: a burst allowance and a refill rate, per key, with a bound on how many keys it remembers.
+   */
+ function bucket(opts) {
     opts = opts || {};
     var capacity = opts.capacity == null ? 20 : opts.capacity;
     var refillMs = opts.refillMs == null ? 3000 : opts.refillMs;

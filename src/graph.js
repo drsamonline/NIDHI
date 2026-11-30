@@ -22,7 +22,10 @@
   /* Nodes and edges from live records. A link to a title nobody has is not an edge
      and not an error — it is how you write a note about something you have not
      written yet — so it is counted separately and drawn as nothing. */
-  function build(records, opts) {
+  /**
+   * Records as nodes and [[links]] as edges. A link to a title nobody has is reported as dangling, not drawn.
+   */
+ function build(records, opts) {
     opts = opts || {};
     var parseLinks = opts.parseLinks || function (body) {
       var out = [], re = /\[\[([^\[\]\n]{1,200})\]\]/g, m;
@@ -90,7 +93,10 @@
    * vault draws the same picture, so a change on screen means a change in the
    * records.
    */
-  function layout(graph) {
+  /**
+   * Where to put the dots: a connected group on one arc, the busiest note nearest the centre, the unlinked on the outer ring. Deterministic, so the same vault draws the same picture.
+   */
+ function layout(graph) {
     var nodes = graph.nodes.slice();
     var n = nodes.length;
     if (!n) return [];
@@ -153,7 +159,10 @@
   /* A colour per folder, stable across sessions, so the same folder is the same
      colour in every picture. */
   var FOLDER_ORDER = ["notes", "books", "health", "finance", "learning", "case", "journal"];
-  function folderIndex(folder) {
+  /**
+   * A stable colour index per folder, so the same folder is the same colour in every picture.
+   */
+ function folderIndex(folder) {
     var i = FOLDER_ORDER.indexOf(folder);
     if (i !== -1) return i;
     var h = 0, s = String(folder || "");

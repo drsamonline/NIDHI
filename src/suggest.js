@@ -86,14 +86,20 @@
   }
 
   /* How many tokens does this text have at all? Zero means "cannot suggest". */
-  function tokenCount(s) { return tokens(s).length; }
+  /**
+   * How many words a draft has, which is what decides whether it can be compared at all.
+   */
+ function tokenCount(s) { return tokens(s).length; }
 
   /* ---------- feedback ----------
      A suggestion that is rejected should not come back unchanged. Two signals are
      kept: a per-record list of what you turned down for this note, and a running
      count per folder and per tag. The counts only nudge the weight — a tag rejected
      once is not banned, because the next note may be exactly the one it fits. */
-  function weight(feedback, kind, key) {
+  /**
+   * How much a folder or tag's past acceptances and rejections should count. A nudge, never a ban.
+   */
+ function weight(feedback, kind, key) {
     var f = (feedback && feedback[kind] && feedback[kind][key]) || null;
     if (!f) return 1;
     var accepted = Number(f.accepted) || 0;
@@ -111,7 +117,10 @@
     return out;
   }
 
-  function suggest(draft, records, opts) {
+  /**
+   * A folder and some tags for a draft, from the records that read most like it.
+   */
+ function suggest(draft, records, opts) {
     opts = opts || {};
     var ml = opts.ml || ML();
     var draftText = typeof draft === "string" ? draft : text(draft || {});
@@ -188,7 +197,10 @@
   /* Tags in two passes: words the vault already uses as tags win, then the
      draft's own most distinctive words. Reusing a tag matters more than
      inventing a good one — a tag used once is a tag that never joins anything. */
-  function lexicalTags(draftText, live, ml) {
+  /**
+   * Tags for a draft: words the vault already uses as tags first, then its own distinctive words.
+   */
+ function lexicalTags(draftText, live, ml) {
     var toks = tokens(draftText);
     var present = {};
     toks.forEach(function (t) { present[t] = 1; });

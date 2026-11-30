@@ -21,7 +21,10 @@
     try { return require("../kits/case-kit.js"); } catch (e) { return null; }
   }
 
-  function isHealth(rec) {
+  /**
+   * True for a live record in the health folder.
+   */
+ function isHealth(rec) {
     return !!(rec && !rec.deleted && rec.folder === FOLDER);
   }
 
@@ -33,7 +36,10 @@
 
   /* One case from many records. A sealed record contributes its title and date
      but never its text — the timeline must not leak a sealed body. */
-  function buildCase(records, opts) {
+  /**
+   * The health records as a case-kit case, with follow-ups handed over in the shape case-kit expects.
+   */
+ function buildCase(records, opts) {
     opts = opts || {};
     var C = opts.Case || Case();
     var live = (records || []).filter(isHealth).slice()
@@ -65,7 +71,10 @@
     return c;
   }
 
-  function timeline(records, opts) {
+  /**
+   * The health records as events, oldest first, each with the severity and tags it carries.
+   */
+ function timeline(records, opts) {
     var C = (opts && opts.Case) || Case();
     var c = buildCase(records, opts);
     if (!C || c.unavailable) return [];
@@ -74,7 +83,10 @@
     });
   }
 
-  function summary(records, opts) {
+  /**
+   * How many entries, the worst severity, the average and the last date — the line above the chart.
+   */
+ function summary(records, opts) {
     var C = (opts && opts.Case) || Case();
     var c = buildCase(records, opts);
     if (!C || c.unavailable) {
@@ -93,7 +105,10 @@
 
   /* Severity over time, for the small sparkline the view draws. One point per
      record that declares a severity. */
-  function severitySeries(records) {
+  /**
+   * Severity readings in date order, clamped to 1–5, ready to plot.
+   */
+ function severitySeries(records) {
     return (records || []).filter(isHealth).slice()
       .sort(function (a, b) { return ms(a.created) - ms(b.created); })
       .filter(function (r) { return r.severity != null && !isNaN(Number(r.severity)); })
@@ -109,7 +124,10 @@
 
      It lives on the record as `followUp` rather than as a separate record type,
      because it belongs to the episode it followed up. */
-  function followUpOf(rec) {
+  /**
+   * The follow-up on a record, or null. An empty follow-up is not a follow-up.
+   */
+ function followUpOf(rec) {
     var f = rec && rec.followUp;
     if (!f || typeof f !== "object") return null;
     var remedy = String(f.remedy || "").trim();
@@ -121,7 +139,10 @@
   }
 
   /* Every follow-up in the vault, oldest first, with the record it belongs to. */
-  function followUps(records) {
+  /**
+   * Every follow-up in the vault, oldest first, each with the record it belongs to.
+   */
+ function followUps(records) {
     return (records || []).filter(function (r) {
       return r && !r.deleted && !r.purged && r.folder === FOLDER && followUpOf(r);
     }).map(function (r) {
@@ -134,7 +155,10 @@
      and a point carries what a tooltip should say. `gapDays` is the largest silence
      between two points, so the chart can say "3 weeks with nothing recorded"
      rather than drawing a straight line across it as if that were an improvement. */
-  function severityChart(records) {
+  /**
+   * What a line chart needs: points placed by real time, the span, and the longest gap between readings.
+   */
+ function severityChart(records) {
     var points = severitySeries(records);
     if (!points.length) return { points: [], min: null, max: null, span: 0, gapDays: 0 };
 

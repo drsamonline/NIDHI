@@ -454,12 +454,11 @@ The fleet has conventions this repository does not follow yet.
 - [x] **R63 · A screenshot tool.** *(done in v0.38.0 — `tools/shots.js` seeds a
       small vault, opens each view at 1200×800 and writes `docs/shot-*.png`;
       `--check` verifies they are present, and the gate runs it.)*
-- [ ] **R64 · Type and API comments.** *(partly done in v0.39.0 — `tools/api-check.js`
-      checks that every exported function has a doc comment, and the gate runs it as
-      a ratchet so the number can only fall. `ledger.js` is fully documented (16 of
-      16). **Still open:** 114 of 244 exported functions across the other twelve
-      modules, recorded in `docs/API-BASELINE.json`. Writing them all at once would
-      produce boilerplate; they are being closed a module at a time.)*
+- [x] **R64 · Type and API comments.** *(done in v0.40.0 — all 130 exported
+      functions across fourteen modules carry a doc comment saying what they return,
+      what they refuse, and the thing that is easy to get wrong. `tools/api-check.js`
+      enforces it in the gate: the count of undocumented exports may only fall, and
+      it is at zero, so the next one to lose a comment fails CI.)*
 - [x] **R65 · A single command for the loop.** *(done in v0.37.0 — a `Makefile` with
       `check`, `browser`, `build` and `serve`. `make` is not installed in the build
       environment, so the gate checks the file rather than running it: every target

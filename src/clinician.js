@@ -38,7 +38,10 @@
 
   /* Wiki links are the vault's own syntax. A clinician should read "Reading list",
      not "[[Reading list]]", so the brackets come off and the text stays. */
-  function plain(text) {
+  /**
+   * The vault's wiki syntax removed from a string, keeping the words.
+   */
+ function plain(text) {
     return String(text || "")
       .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2")
       .replace(/\[\[([^\]]+)\]\]/g, "$1");
@@ -47,7 +50,10 @@
   /* The entries, in order, with the fields a clinician actually reads. A sealed
      record contributes its existence and nothing else — the point of sealing is
      that the text is not available, and a summary must not quietly defeat it. */
-  function entries(records) {
+  /**
+   * The health records as rows a clinician reads, in order, with sealed text omitted and wiki brackets removed.
+   */
+ function entries(records) {
     return (records || [])
       .filter(function (r) { return r && !r.deleted && !r.purged && r.folder === "health"; })
       .slice()
@@ -67,7 +73,10 @@
 
   /* One page. Inline CSS, no scripts, no external anything — it prints, it opens
      from a USB stick, and it does not call home from a doctor's computer. */
-  function report(records, opts) {
+  /**
+   * One self-contained printable page, with the disclaimer it must carry.
+   */
+ function report(records, opts) {
     opts = opts || {};
     var rows = entries(records);
     var name = String(opts.name || "").trim();

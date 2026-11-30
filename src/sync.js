@@ -36,7 +36,10 @@
   /* Apply what another device sent. Returns the records to write plus a log of
      what happened, so the app can say "3 merged, 1 new" instead of silently
      changing things under the reader. */
-  function mergeIncoming(records, incoming, opts) {
+  /**
+   * Apply what another device sent. Returns the records to write and a log of what happened, including a branch left for the person to decide.
+   */
+ function mergeIncoming(records, incoming, opts) {
     opts = opts || {};
     var N = opts.Nidhi || Model();
     var now = opts.now == null ? Date.now() : opts.now;
@@ -82,7 +85,10 @@
   /* What to put on the wire. Only the records, never the settings, never a
      sealed record's cipher unless it changed — the other device needs the
      record, not the app. */
-  function envelope(records, opts) {
+  /**
+   * What goes on the wire: the records, never the settings.
+   */
+ function envelope(records, opts) {
     opts = opts || {};
     return {
       type: PROTOCOL,
@@ -95,7 +101,10 @@
 
   /* Read a message off the wire. Anything that is not this protocol is ignored
      rather than guessed at. */
-  function readEnvelope(msg) {
+  /**
+   * An incoming message validated, or a reason it is not one.
+   */
+ function readEnvelope(msg) {
     if (!msg || typeof msg !== "object") return null;
     if (msg.type !== PROTOCOL) return null;
     if (!Array.isArray(msg.records)) return null;
@@ -107,7 +116,10 @@
      host prints one line; the app accepts it in the address field and fills the
      rest. A QR of the same string would be better and is the next step — this is
      the encoding a QR would carry, not a substitute for one. */
-  function pairCode(cfg) {
+  /**
+   * Address, room and PIN in one line, so pairing is one paste instead of three fields.
+   */
+ function pairCode(cfg) {
     cfg = cfg || {};
     var payload = { u: String(cfg.url || ""), p: String(cfg.pin || ""), r: String(cfg.room || "nidhi") };
     var text = JSON.stringify(payload);
@@ -117,7 +129,10 @@
     return "nidhi:" + b64.replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
   }
 
-  function parsePairCode(text) {
+  /**
+   * A pairing line back into its three parts, or null if it is not one.
+   */
+ function parsePairCode(text) {
     var s = String(text || "").trim();
     if (s.indexOf("nidhi:") !== 0) return null;
     var b64 = s.slice(6).replace(/-/g, "+").replace(/_/g, "/");
@@ -140,7 +155,10 @@
      to the room, and the app must not claim more than that. This probe posts a
      message no client will act on, which is the only way to find out whether
      the PIN is right before the app starts trusting the room. */
-  function probe(url, pin, opts) {
+  /**
+   * Ask a host whether it is there and whether the PIN is right, before joining.
+   */
+ function probe(url, pin, opts) {
     var base = String(url || "").replace(/\/+$/, "");
     if (!/^https?:\/\//.test(base)) return Promise.resolve({ ok: false, error: "the address must start with http://" });
     var body = { type: "nidhi/probe", board: (opts && opts.room) || "nidhi", pin: pin || "" };
@@ -158,7 +176,10 @@
     });
   }
 
-  function connect(opts) {
+  /**
+   * Open a connection to a host. Optional — the app is complete without one.
+   */
+ function connect(opts) {
     opts = opts || {};
     var Lan = (typeof window !== "undefined" && window.Lan) || null;
     if (!Lan || !Lan.client) return { ok: false, error: "lan-kit is not loaded", close: function () {}, send: function () {} };

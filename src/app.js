@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.39.0";
-  var BUILT = "2026-11-30T19:50:00Z";
+  var BUILD = "0.40.0";
+  var BUILT = "2026-11-30T20:40:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 

@@ -25,24 +25,36 @@
 
   /* The shape stored in local storage when a key is wrapped. `v` is here so a
      future change can tell an old envelope from a new one instead of guessing. */
-  function envelope(cipher, hint) {
+  /**
+   * The shape stored when a key is wrapped: a version, the ciphertext and a hint that identifies the key without revealing it.
+   */
+ function envelope(cipher, hint) {
     return { v: 1, cipher: String(cipher || ""), hint: String(hint || "") };
   }
 
-  function looksWrapped(value) {
+  /**
+   * Is this a wrapped key, or just something in storage?
+   */
+ function looksWrapped(value) {
     return !!(value && typeof value === "object" && value.v === 1 && typeof value.cipher === "string" && value.cipher);
   }
 
   /* A hint is shown when a passphrase is needed. It must not be the key, or part of
      it — the last four characters of an API key are enough to identify which key it
      is and not enough to use it. */
-  function hintFor(key) {
+  /**
+   * The last four characters of a key, for showing which key is stored. Never enough to use it.
+   */
+ function hintFor(key) {
     var s = String(key || "");
     if (s.length <= 4) return "";
     return "\u2026" + s.slice(-4);
   }
 
-  function checkPassphrase(passphrase) {
+  /**
+   * Is this passphrase long enough to be worth deriving from?
+   */
+ function checkPassphrase(passphrase) {
     var p = String(passphrase || "");
     if (p.length < MIN_PASSPHRASE) return { ok: false, error: "too short" };
     return { ok: true, error: null };
@@ -50,7 +62,10 @@
 
   /* CK is crypto-kit. Passed in rather than imported, so the caller owns the
      dependency and a test can supply its own. */
-  function wrap(key, passphrase, CK) {
+  /**
+   * Encrypt a key with a passphrase, using crypto-kit's PBKDF2 and AES-GCM — the same code sealed records use.
+   */
+ function wrap(key, passphrase, CK) {
     var plain = String(key || "");
     if (!plain) return Promise.reject(new Error("no key to wrap"));
     var check = checkPassphrase(passphrase);
@@ -61,7 +76,10 @@
     });
   }
 
-  function unwrap(env, passphrase, CK) {
+  /**
+   * Recover a key from an envelope, or fail loudly if the passphrase is wrong.
+   */
+ function unwrap(env, passphrase, CK) {
     if (!looksWrapped(env)) return Promise.reject(new Error("that is not a wrapped key"));
     if (!CK || !CK.openString) return Promise.reject(new Error("crypto-kit is not loaded"));
     return CK.openString(env.cipher, passphrase).then(function (plain) {

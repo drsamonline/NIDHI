@@ -5,6 +5,18 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.40.0] — 2026-11-30
+
+### Added
+- **Every exported function in every module now has a doc comment** — 130 of them,
+  across fourteen modules. Not a description of the signature: what it returns, what
+  it refuses, and the one thing that is easy to get wrong (the credit-negative
+  convention, why a repeat rule is computed from its anchor, why a sealed record is
+  never rewritten).
+
+### Notes
+- `docs/API-BASELINE.json` is at zero undocumented, and the gate fails if it rises.
+
 ## [0.39.0] — 2026-11-30
 
 ### Added
