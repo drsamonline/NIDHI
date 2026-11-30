@@ -134,7 +134,8 @@ fi
 
 # 5d. an item a commit claims to ship must actually be ticked
 #
-#     Only a "Shipped:" trailer counts. An earlier version of this check read every
+#     Only a "Shipped:" trailer counts; "Touched:" names partial work and is not
+#     checked against the ticks, because an item that is partly done is not ticked. An earlier version of this check read every
 #     R-id in the message, which meant a commit listing what *remains* was read as
 #     claiming it had shipped — the check failed on its own author.
 SHIPPED="$(git log -1 --format=%B 2>/dev/null | grep -i '^shipped:' | grep -oE '\bR[0-9]{2}[a-z]?\b' | sort -u)"

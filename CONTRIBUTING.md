@@ -70,6 +70,16 @@ node tools/e2e-lm.js     # the optional model
 
 ## Commits
 
-One change per commit, with the reason in the message. If a commit fixes a bug, say
+One change per commit, with the reason in the message.
+
+A release commit carries a trailer naming what it finished:
+
+```
+Shipped: R63, R65
+```
+
+Those ids must be ticked in `ROADMAP.md` or the gate fails. Partial work uses
+`Touched:` instead, which is not checked — an item that is half done is not ticked,
+and claiming otherwise is how a roadmap stops being true. If a commit fixes a bug, say
 what the bug was and how it was found — "found by the browser suite" is the most
 useful sentence in a message.
