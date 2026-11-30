@@ -5,6 +5,21 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.31.0] — 2026-11-30
+
+### Added
+- **Ask the vault.** A question returns the records that answer it, with the place
+  that matched. Works with no model, no key and no network.
+- With a model configured, the same records are given as numbered context and the
+  answer must cite them. **An answer that cites nothing is not shown** — the matches
+  are, which is the part that was true anyway.
+
+### Fixed
+- The roadmap had lost its model section: R69–R74 were written in v0.16.0, the patch
+  that added them matched nothing, and fourteen releases cited ids that were not in
+  the file. The section is restored, and the runner now fails on an id cited in
+  README, CLAIMS or CHANGELOG that ROADMAP.md does not contain.
+
 ## [0.30.0] — 2026-11-30
 
 ### Added

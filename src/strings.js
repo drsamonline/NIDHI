@@ -395,6 +395,15 @@
     "toast.renamed": "Renamed, and {n} link(s) now point at the new title.",
     "suggest.reject": "Not this one",
     "suggest.rejected": "Noted — #{tag} will not be offered for this note again.",
+    "ask.title": "Ask",
+    "ask.note": "Answered from your own records. Nothing is sent unless a model is on.",
+    "ask.placeholder": "What did I write about…?",
+    "ask.go": "Ask",
+    "ask.nothing": "Nothing in the vault matches that.",
+    "ask.from": "From your records",
+    "ask.noModel": "That is the matching text. Turn on a model in ✦ Model for a written answer.",
+    "ask.uncited": "The model answered without naming a record, so the answer is not shown. The matches above are.",
+    "ask.cited": "Answered from {n} record(s).",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -763,6 +772,15 @@
     "toast.renamed": "नाम बदला, और {n} कड़ियाँ अब नए शीर्षक की ओर इशारा करती हैं।",
     "suggest.reject": "यह नहीं",
     "suggest.rejected": "ठीक — #{tag} इस अभिलेख के लिए फिर नहीं सुझाया जाएगा।",
+    "ask.title": "पूछें",
+    "ask.note": "आपके अपने अभिलेखों से उत्तर। जब तक मॉडल चालू न हो, कुछ नहीं भेजा जाता।",
+    "ask.placeholder": "मैंने किस बारे में लिखा था…?",
+    "ask.go": "पूछें",
+    "ask.nothing": "तिजोरी में इससे मेल खाता कुछ नहीं।",
+    "ask.from": "आपके अभिलेखों से",
+    "ask.noModel": "यही मेल खाता पाठ है। लिखित उत्तर के लिए ✦ मॉडल में मॉडल चालू करें।",
+    "ask.uncited": "मॉडल ने कोई अभिलेख नाम नहीं लिया, इसलिए उत्तर नहीं दिखाया गया। ऊपर के मेल सही हैं।",
+    "ask.cited": "{n} अभिलेखों से उत्तर।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -1131,6 +1149,15 @@
     "toast.renamed": "નામ બદલાયું, અને {n} કડીઓ હવે નવા શીર્ષક તરફ છે.",
     "suggest.reject": "આ નહીં",
     "suggest.rejected": "નોંધ્યું — #{tag} આ રેકોર્ડ માટે ફરી નહીં સૂચવાય.",
+    "ask.title": "પૂછો",
+    "ask.note": "તમારા પોતાના રેકોર્ડમાંથી જવાબ. મોડેલ ચાલુ ન હોય ત્યાં સુધી કંઈ મોકલાતું નથી.",
+    "ask.placeholder": "મેં શેના વિશે લખ્યું હતું…?",
+    "ask.go": "પૂછો",
+    "ask.nothing": "તિજોરીમાં એની સાથે મળતું કંઈ નથી.",
+    "ask.from": "તમારા રેકોર્ડમાંથી",
+    "ask.noModel": "આ જ મળતું લખાણ છે. લખેલા જવાબ માટે ✦ મોડેલમાં મોડેલ ચાલુ કરો.",
+    "ask.uncited": "મોડેલે કોઈ રેકોર્ડનું નામ ન આપ્યું, તેથી જવાબ દેખાડ્યો નથી. ઉપરના મેળ સાચા છે.",
+    "ask.cited": "{n} રેકોર્ડમાંથી જવાબ.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

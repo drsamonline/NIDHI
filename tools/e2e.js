@@ -765,6 +765,53 @@ srv.listen(0,async()=>{
      chart.width>200 && chart.height>50 && Math.abs(chart.width/chart.height - 640/150) < 0.8,
      chart.width+'x'+chart.height+' ratio '+(chart.width/chart.height).toFixed(2));
 
+  // ---- R72: asking the vault works with no model at all ----
+  await p.click('#ask-btn');
+  await new Promise(r=>setTimeout(r,400));
+  await p.evaluate(()=>{document.getElementById('ask-q').value='what did the walk do to my sugar';});
+  await p.click('#ask-go');
+  await new Promise(r=>setTimeout(r,800));
+
+  const asked = await p.evaluate(()=>({
+    hits:document.querySelectorAll('#ask-out .hit').length,
+    first:(document.querySelector('#ask-out .hit')||{}).textContent||'',
+    note:(document.querySelector('#ask-out p')||{}).textContent||'',
+    working:!!document.getElementById('ask-working')
+  }));
+  ok('a question returns the matching records', asked.hits>=1, JSON.stringify(asked.hits));
+  ok('with a snippet of where it matched', /walk|sugar|glucose/i.test(asked.first), asked.first.slice(0,80));
+  ok('and no model was needed', !asked.working);
+  ok('it says a model would give a written answer', /model/i.test(asked.note), asked.note);
+
+  const hitId = await p.evaluate(()=>{
+    const h=document.querySelector('#ask-out .hit');
+    return h ? h.getAttribute('data-open') : null;
+  });
+  await p.evaluate(()=>document.querySelector('#ask-out .hit').dispatchEvent(new MouseEvent('click',{bubbles:true})));
+  await new Promise(r=>setTimeout(r,600));
+  const openedHit = await p.evaluate(()=>({
+    sheet:document.getElementById('ask-sheet').hidden,
+    editor:!document.getElementById('editor').hidden,
+    id:window.__nidhi.state.editing ? window.__nidhi.state.editing.id : null
+  }));
+  ok('clicking a hit opens that record', openedHit.editor && openedHit.id===hitId, JSON.stringify(openedHit));
+  await p.evaluate(()=>{const c=document.getElementById('e-cancel'); if(c) c.click();});
+  await new Promise(r=>setTimeout(r,300));
+
+  // a question nothing matches says so
+  await p.click('#ask-btn');
+  await new Promise(r=>setTimeout(r,300));
+  await p.evaluate(()=>{document.getElementById('ask-q').value='zebra quantum banana';});
+  await p.click('#ask-go');
+  await new Promise(r=>setTimeout(r,500));
+  const none = await p.evaluate(()=>({
+    hits:document.querySelectorAll('#ask-out .hit').length,
+    text:document.getElementById('ask-out').textContent
+  }));
+  ok('a question with no match says so', none.hits===0 && /Nothing|कुछ नहीं|કંઈ નથી/.test(none.text), none.text);
+  await p.evaluate(()=>document.getElementById('ask-close').click());
+  await new Promise(r=>setTimeout(r,300));
+
   // ---- R42: a rejected suggestion does not come back unchanged ----
   await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
   await new Promise(r=>setTimeout(r,300));

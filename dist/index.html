@@ -467,6 +467,10 @@ button.reject {
 }
 button.reject:hover { color: var(--accent); }
 
+/* ask */
+.hit { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 10px; margin: 0 0 8px; background: var(--surface); cursor: pointer; }
+.hit:hover, .hit:focus { border-color: var(--accent); outline: none; }
+
 </style>
 </head>
 <body>
@@ -486,6 +490,7 @@ button.reject:hover { color: var(--accent); }
       <option value="gu">ગુ</option>
     </select>
     <button id="theme" title="Toggle light and dark" aria-label="Toggle light and dark">◐</button>
+    <button id="ask-btn" title="Ask the vault" aria-label="Ask the vault">&#8981;</button>
     <button id="map-btn" title="Map the links" aria-label="Map the links">&#9673;</button>
     <button id="help-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
     <button id="model-btn" title="Model (optional)" aria-label="Model">✦</button>
@@ -722,6 +727,19 @@ button.reject:hover { color: var(--accent); }
 </div>
 
 <input id="e-file-input" type="file" multiple hidden>
+
+<div id="ask-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="ask-title">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h2 id="ask-title">Ask</h2>
+      <button id="ask-close">Close</button>
+    </div>
+    <p class="mut" id="ask-note" style="font-size:.8rem"></p>
+    <div class="row"><input id="ask-q" type="text" placeholder="What did I write about…?" autocomplete="off"></div>
+    <div class="actions" style="margin-top:10px"><button id="ask-go" class="primary">Ask</button></div>
+    <div id="ask-out" style="margin-top:14px"></div>
+  </div>
+</div>
 
 <div id="map-sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="map-title">
   <div class="sheet-in">
@@ -2432,6 +2450,15 @@ function palette(opts) {
     "toast.renamed": "Renamed, and {n} link(s) now point at the new title.",
     "suggest.reject": "Not this one",
     "suggest.rejected": "Noted — #{tag} will not be offered for this note again.",
+    "ask.title": "Ask",
+    "ask.note": "Answered from your own records. Nothing is sent unless a model is on.",
+    "ask.placeholder": "What did I write about…?",
+    "ask.go": "Ask",
+    "ask.nothing": "Nothing in the vault matches that.",
+    "ask.from": "From your records",
+    "ask.noModel": "That is the matching text. Turn on a model in ✦ Model for a written answer.",
+    "ask.uncited": "The model answered without naming a record, so the answer is not shown. The matches above are.",
+    "ask.cited": "Answered from {n} record(s).",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2800,6 +2827,15 @@ function palette(opts) {
     "toast.renamed": "नाम बदला, और {n} कड़ियाँ अब नए शीर्षक की ओर इशारा करती हैं।",
     "suggest.reject": "यह नहीं",
     "suggest.rejected": "ठीक — #{tag} इस अभिलेख के लिए फिर नहीं सुझाया जाएगा।",
+    "ask.title": "पूछें",
+    "ask.note": "आपके अपने अभिलेखों से उत्तर। जब तक मॉडल चालू न हो, कुछ नहीं भेजा जाता।",
+    "ask.placeholder": "मैंने किस बारे में लिखा था…?",
+    "ask.go": "पूछें",
+    "ask.nothing": "तिजोरी में इससे मेल खाता कुछ नहीं।",
+    "ask.from": "आपके अभिलेखों से",
+    "ask.noModel": "यही मेल खाता पाठ है। लिखित उत्तर के लिए ✦ मॉडल में मॉडल चालू करें।",
+    "ask.uncited": "मॉडल ने कोई अभिलेख नाम नहीं लिया, इसलिए उत्तर नहीं दिखाया गया। ऊपर के मेल सही हैं।",
+    "ask.cited": "{n} अभिलेखों से उत्तर।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -3168,6 +3204,15 @@ function palette(opts) {
     "toast.renamed": "નામ બદલાયું, અને {n} કડીઓ હવે નવા શીર્ષક તરફ છે.",
     "suggest.reject": "આ નહીં",
     "suggest.rejected": "નોંધ્યું — #{tag} આ રેકોર્ડ માટે ફરી નહીં સૂચવાય.",
+    "ask.title": "પૂછો",
+    "ask.note": "તમારા પોતાના રેકોર્ડમાંથી જવાબ. મોડેલ ચાલુ ન હોય ત્યાં સુધી કંઈ મોકલાતું નથી.",
+    "ask.placeholder": "મેં શેના વિશે લખ્યું હતું…?",
+    "ask.go": "પૂછો",
+    "ask.nothing": "તિજોરીમાં એની સાથે મળતું કંઈ નથી.",
+    "ask.from": "તમારા રેકોર્ડમાંથી",
+    "ask.noModel": "આ જ મળતું લખાણ છે. લખેલા જવાબ માટે ✦ મોડેલમાં મોડેલ ચાલુ કરો.",
+    "ask.uncited": "મોડેલે કોઈ રેકોર્ડનું નામ ન આપ્યું, તેથી જવાબ દેખાડ્યો નથી. ઉપરના મેળ સાચા છે.",
+    "ask.cited": "{n} રેકોર્ડમાંથી જવાબ.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -4486,6 +4531,172 @@ function palette(opts) {
     build: build,
     layout: layout,
     folderIndex: folderIndex
+  };
+});
+
+</script>
+<script>
+/* ../src/ask.js */
+/* nidhi — ask the vault.
+ *
+ * Two halves, and the first one always works.
+ *
+ *   search()   the question against the records, ranked, with a snippet of the
+ *              place that matched. No model, no network, no key.
+ *   prompt()   the same hits, numbered, as the context for a model that is
+ *              configured — and citations() checks the answer against them.
+ *
+ * The rule this is built around: an answer that does not name where it came from
+ * is not shown. With a model you get a short answer and the records it used; with
+ * no model you get the records, which is the part that was true anyway.
+ *
+ * PolyForm Noncommercial 1.0.0. (c) 2026 Dr Sohil Momin.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.NidhiAsk = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  var VERSION = "0.1.0";
+
+  /* Words that carry no meaning for retrieval. Kept short on purpose: a stoplist
+     that is too clever throws away the word that mattered. */
+  var STOP = ("a an and are as at be but by for from has have how i if in into is it its " +
+    "me my of on or that the their there they this to was were what when where which who " +
+    "why will with you your about did do does").split(" ");
+
+  /* \p{M} matters: vowel signs and the virama are combining marks, not letters, so
+     without it every Devanagari word is cut at its first matra — शर्करा becomes
+     शर and कर, and the question stops meaning anything. */
+  function words(text) {
+    return String(text || "").toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) || [];
+  }
+
+  function terms(question) {
+    var seen = {}, out = [];
+    words(question).forEach(function (w) {
+      if (w.length < 2 || STOP.indexOf(w) !== -1 || seen[w]) return;
+      seen[w] = 1;
+      out.push(w);
+    });
+    return out;
+  }
+
+  /* The snippet around the first place a term appears, so a hit shows its reason
+     rather than its title. */
+  function snippet(text, termsIn, width) {
+    var body = String(text || "");
+    width = width || 160;
+    var lower = body.toLowerCase();
+    var at = -1;
+    termsIn.forEach(function (t) {
+      var i = lower.indexOf(t);
+      if (i !== -1 && (at === -1 || i < at)) at = i;
+    });
+    if (at === -1) return body.slice(0, width) + (body.length > width ? "\u2026" : "");
+    var start = Math.max(0, at - Math.floor(width / 3));
+    var piece = body.slice(start, start + width).replace(/\s+/g, " ").trim();
+    return (start > 0 ? "\u2026" : "") + piece + (start + width < body.length ? "\u2026" : "");
+  }
+
+  /* Ranked by how many of the question's words a record contains, with the title
+     weighted above the body and a tag above both — the same instinct as the search
+     box, applied to a sentence rather than a keyword. */
+  function search(records, question, opts) {
+    opts = opts || {};
+    var limit = opts.limit || 6;
+    var ts = terms(question);
+    if (!ts.length) return { hits: [], terms: [], note: "no words to look for" };
+
+    var hits = [];
+    (records || []).forEach(function (r) {
+      if (!r || r.deleted || r.purged || r.sealed) return;
+      var title = String(r.title || "").toLowerCase();
+      var body = String(r.body || "").toLowerCase();
+      var tagList = Array.isArray(r.tags) ? r.tags : String(r.tags || "").split(",");
+      var tags = tagList.join(" ").toLowerCase();
+      var score = 0, matched = [];
+      ts.forEach(function (t) {
+        var s = 0;
+        if (title.indexOf(t) !== -1) s += 3;
+        if (tags.indexOf(t) !== -1) s += 2;
+        if (body.indexOf(t) !== -1) s += 1;
+        if (s) { score += s; matched.push(t); }
+      });
+      if (!score) return;
+      hits.push({
+        record: r,
+        score: score,
+        matched: matched,
+        snippet: snippet(r.body, matched) || snippet(r.title, matched)
+      });
+    });
+
+    hits.sort(function (a, b) {
+      return b.score - a.score || String(a.record.title).localeCompare(String(b.record.title));
+    });
+    return { hits: hits.slice(0, limit), terms: ts, total: hits.length, note: null };
+  }
+
+  /* The context a model gets: numbered, truncated, and nothing else. It is given
+     the records and asked to answer from them, not from what it happens to know. */
+  function prompt(question, hits, opts) {
+    opts = opts || {};
+    var max = opts.maxChars || 1200;
+    var sources = (hits || []).map(function (h, i) {
+      var body = String(h.record.body || "").slice(0, max);
+      return "[" + (i + 1) + "] " + (h.record.title || "(untitled)") +
+        (h.record.tags && h.record.tags.length ? " (tags: " + h.record.tags.join(", ") + ")" : "") +
+        "\n" + body;
+    }).join("\n\n");
+
+    return [
+      "Answer the question using only the numbered records below. If they do not contain the answer, say so plainly.",
+      "Cite the records you use as [1], [2] and so on. Never cite a number that is not below.",
+      "Two or three sentences. No preamble.",
+      "",
+      "RECORDS:",
+      sources || "(none)",
+      "",
+      "QUESTION: " + String(question || "")
+    ].join("\n");
+  }
+
+  /* Which sources an answer actually used, and whether it used any at all. An
+     answer with no citation is not shown — that is the rule this module exists for. */
+  function citations(answer, hits) {
+    var text = String(answer || "");
+    var used = [];
+    var re = /\[(\d{1,2})\]/g, m;
+    while ((m = re.exec(text)) !== null) {
+      var n = Number(m[1]);
+      if (n >= 1 && n <= (hits || []).length && used.indexOf(n) === -1) used.push(n);
+    }
+    used.sort(function (a, b) { return a - b; });
+    return {
+      used: used,
+      records: used.map(function (n) { return hits[n - 1].record; }),
+      uncited: used.length === 0,
+      invented: (function () {
+        var bad = [];
+        var re2 = /\[(\d{1,2})\]/g, m2;
+        while ((m2 = re2.exec(text)) !== null) {
+          var k = Number(m2[1]);
+          if (k < 1 || k > (hits || []).length) bad.push(k);
+        }
+        return bad;
+      })()
+    };
+  }
+
+  return {
+    VERSION: VERSION,
+    terms: terms,
+    snippet: snippet,
+    search: search,
+    prompt: prompt,
+    citations: citations
   };
 });
 
@@ -6746,15 +6957,16 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.30.0";
-  var BUILT = "2026-11-30T11:00:00Z";
+  var BUILD = "0.31.0";
+  var BUILT = "2026-11-30T12:10:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
   var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM,
-      St = window.NidhiStatement, Cl = window.NidhiClinician, Gr = window.NidhiGraph;
+      St = window.NidhiStatement, Cl = window.NidhiClinician, Gr = window.NidhiGraph,
+      Ak = window.NidhiAsk;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -8391,6 +8603,67 @@ function palette(opts) {
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
   }
 
+  /* ---------- asking the vault ----------
+     The retrieval half needs nothing but the records, so it always works. When a
+     model is configured it answers from those records and must cite them; an answer
+     that cites nothing is not shown, because an uncited sentence about your own
+     health notes is worse than the notes themselves. */
+  function openAsk(opener) {
+    state.sheetOpener = opener || document.activeElement;
+    $("ask-title").textContent = t("ask.title", "Ask");
+    $("ask-close").textContent = t("action.close", "Close");
+    $("ask-note").textContent = t("ask.note", "Answered from your own records. Nothing is sent unless a model is on.");
+    $("ask-q").placeholder = t("ask.placeholder", "What did I write about\u2026?");
+    $("ask-go").textContent = t("ask.go", "Ask");
+    $("ask-out").innerHTML = "";
+    $("ask-sheet").hidden = false;
+    $("ask-q").focus();
+  }
+
+  function askVault() {
+    if (!Ak) return;
+    var q = $("ask-q").value.trim();
+    var out = $("ask-out");
+    if (!q) { out.innerHTML = ""; return; }
+
+    var found = Ak.search(state.records, q);
+    if (!found.hits.length) {
+      out.innerHTML = '<p class="mut">' + esc(t("ask.nothing", "Nothing in the vault matches that.")) + "</p>";
+      return;
+    }
+
+    var list = '<h3 style="font-size:1rem;margin:0 0 6px">' + esc(t("ask.from", "From your records")) + "</h3>" +
+      found.hits.map(function (h, i) {
+        return '<div class="hit" data-open="' + esc(h.record.id) + '" tabindex="0" role="button">' +
+          '<b>[' + (i + 1) + "] " + esc(h.record.title || t("list.untitled", "Untitled")) + "</b>" +
+          '<div class="mut" style="font-size:.8rem">' + esc(h.snippet) + "</div></div>";
+      }).join("");
+
+    if (!lmEnabled()) {
+      out.innerHTML = list +
+        '<p class="mut" style="font-size:.76rem;margin:8px 0 0">' +
+        esc(t("ask.noModel", "That is the matching text. Turn on a model in \u2726 Model for a written answer.")) + "</p>";
+      return;
+    }
+
+    var cfg = lmConfig();
+    out.innerHTML = list + '<p class="mut" id="ask-working">' + esc(t("lm.working", "")) + "</p>";
+    Lm.complete(cfg.provider, cfg, Ak.prompt(q, found.hits)).then(function (answer) {
+      var c = Ak.citations(answer, found.hits);
+      if (c.uncited || c.invented.length) {
+        $("ask-working").textContent = t("ask.uncited",
+          "The model answered without naming a record, so the answer is not shown. The matches above are.");
+        return;
+      }
+      var host = $("ask-working");
+      host.className = "";
+      host.innerHTML = '<div class="answer" style="font-size:.9rem;margin:10px 0">' + esc(answer) + "</div>" +
+        '<div class="mut" style="font-size:.76rem">' + esc(tf("ask.cited", { n: c.used.length })) + "</div>";
+    }).catch(function (e) {
+      $("ask-working").textContent = tf("lm.failed", { error: e.message });
+    });
+  }
+
   /* ---------- the map ----------
      Records as dots, links as lines. It answers a question the list cannot: what
      is connected to what, and what is connected to nothing. */
@@ -9230,6 +9503,16 @@ function palette(opts) {
     $("e-preview-btn").addEventListener("click", togglePreview);
     $("e-draft-btn").addEventListener("click", draftFromText);
     $("clinician-btn").addEventListener("click", clinicianSummary);
+    $("ask-btn").addEventListener("click", function (e) { openAsk(e.currentTarget); });
+    $("ask-close").addEventListener("click", function () { $("ask-sheet").hidden = true; });
+    $("ask-go").addEventListener("click", askVault);
+    $("ask-q").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); askVault(); } });
+    $("ask-out").addEventListener("click", function (e) {
+      var h = e.target.closest("[data-open]");
+      if (!h) return;
+      var rec = state.records.filter(function (r) { return r.id === h.getAttribute("data-open"); })[0];
+      if (rec) { $("ask-sheet").hidden = true; openEditor(rec); }
+    });
     $("map-btn").addEventListener("click", function (e) { openMap(e.currentTarget); });
     $("map-close").addEventListener("click", function () { $("map-sheet").hidden = true; });
     $("map-body").addEventListener("click", function (e) {
@@ -9352,6 +9635,7 @@ function palette(opts) {
       var mod = e.ctrlKey || e.metaKey;
       /* Escape closes the topmost thing first: the help, then the editor. */
       if (e.key === "Escape") {
+        if (closeSheet("ask-sheet")) { e.preventDefault(); return; }
         if (closeSheet("map-sheet")) { e.preventDefault(); return; }
         if (closeSheet("model-sheet")) { e.preventDefault(); return; }
         if (closeSheet("export-sheet")) { e.preventDefault(); return; }

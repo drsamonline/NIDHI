@@ -478,6 +478,35 @@ Written down so the absence is a decision rather than an oversight.
       checked with `git ls-files -s` before committing, and the workflow calls
       `bash tools/run-tests.sh`.
 
+## P5b — the optional model (added at the owner's request)
+
+- [x] **R69 · A provider layer that is off by default.** *(done in v0.16.0 —
+      `src/lm.js` with four providers, a strict JSON extractor, and validation
+      against the editor's own rules. Nothing is sent when it is off, and no key
+      means no request.)*
+- [x] **R70 · lm-kit in the tab.** *(done in v0.16.0 — the fleet's 44 KB WASM kernel
+      and 1.1 MB demo checkpoint run from `kits/lm-kit/`, no key, no network. Wired
+      to a Try button and explicitly not to the drafter, because the checkpoint's
+      own README says its values are mostly wrong.)*
+- [ ] **R71 · A trained checkpoint.** lm-kit's production models are not trained and
+      the demo is capacity-limited. When a real one exists, swapping it in is a file
+      replacement and the drafter could run offline with no key. Not started, and not
+      pretending otherwise.
+- [x] **R72 · Ask the vault.** *(done in v0.31.0 — `src/ask.js` retrieves with no
+      model at all: the question's words against titles, tags and bodies, with a
+      snippet of the place that matched. With a model configured the same records go
+      in as numbered context and the answer must cite them; an answer that cites
+      nothing, or cites a number that is not in the context, is not shown.)*
+- [ ] **R73 · Key handling.** A model key sits in local storage, readable by any
+      script on the page — the Model sheet says so. A passphrase-wrapped key via
+      crypto-kit would be better, and is not built.
+- [x] **R74 · A roadmap that cannot silently lose an item.** This section was written
+      in v0.16.0 and never committed: the patch that added it matched nothing, and
+      fourteen releases cited R71–R73 as if they existed. Nothing checked that a
+      cited id was actually in the file. *Done when:* the runner fails on an id cited
+      in README, CLAIMS or CHANGELOG that ROADMAP.md does not contain. *(done in
+      v0.31.0, and proven by renaming a cited id and watching the gate fail.)*
+
 ## If you only do five
 
 The order I would actually work in, given everything above:

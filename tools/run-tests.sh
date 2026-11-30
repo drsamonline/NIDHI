@@ -44,7 +44,7 @@ echo "nidhi — checks"
 echo
 
 # 1. syntax
-run "js syntax (src)"        bash -c 'node --check src/nidhi.js && node --check src/app.js && node --check src/suggest.js && node --check src/cards.js && node --check src/timeline.js && node --check src/ledger.js && node --check src/sync.js && node --check src/strings.js && node --check src/dates.js && node --check src/exporters.js && node --check src/markdown.js && node --check src/lm.js && node --check src/statement.js && node --check src/clinician.js && node --check src/graph.js && node --check tools/tls-front.js && node --check tools/sync-host.js'
+run "js syntax (src)"        bash -c 'node --check src/nidhi.js && node --check src/app.js && node --check src/suggest.js && node --check src/cards.js && node --check src/timeline.js && node --check src/ledger.js && node --check src/sync.js && node --check src/strings.js && node --check src/dates.js && node --check src/exporters.js && node --check src/markdown.js && node --check src/lm.js && node --check src/statement.js && node --check src/clinician.js && node --check src/graph.js && node --check tools/tls-front.js && node --check src/ask.js && node --check tools/sync-host.js'
 run "python syntax (tools)"  bash -c 'python3 -m py_compile tools/verify.py tools/snapshot.py tools/build.py && echo compiled'
 
 # 2. the model and the suggester
@@ -60,6 +60,7 @@ run "statement import" node tests/test-statement.js
 run "clinician summary" node tests/test-clinician.js
 run "link graph" node tests/test-graph.js
 run "tls front" node tests/test-tls.js
+run "ask the vault" node tests/test-ask.js
 run "sync tests (merge, wire, host round trip)" node tests/test-sync.js
 
 # 3. the single-file build
@@ -112,6 +113,21 @@ if grep -q "^## \[$FILE_VERSION\]" CHANGELOG.md; then
 else
   FAIL=$((FAIL+1)); ROWS+=("| CHANGELOG has an entry for this version | **FAIL** | no section for \`$FILE_VERSION\` |")
   echo "  FAIL  CHANGELOG has no entry for $FILE_VERSION"
+fi
+
+# 5c. an id cited anywhere must exist in the roadmap
+MISSING=""
+for doc in README.md CLAIMS.md CHANGELOG.md; do
+  for id in $(grep -oE '\bR[0-9]{2}[a-z]?\b' "$doc" 2>/dev/null | sort -u); do
+    if ! grep -q "\*\*$id " ROADMAP.md; then MISSING="$MISSING $id($doc)"; fi
+  done
+done
+if [ -z "$MISSING" ]; then
+  PASS=$((PASS+1)); ROWS+=("| every roadmap id cited in the docs exists | pass | checked README, CLAIMS, CHANGELOG |")
+  echo "  PASS  every roadmap id cited in the docs exists"
+else
+  FAIL=$((FAIL+1)); ROWS+=("| every roadmap id cited in the docs exists | **FAIL** | cited but not in ROADMAP.md:$MISSING |")
+  echo "  FAIL  cited but not in ROADMAP.md:$MISSING"
 fi
 
 # 6. claims

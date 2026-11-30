@@ -9,15 +9,16 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.30.0";
-  var BUILT = "2026-11-30T11:00:00Z";
+  var BUILD = "0.31.0";
+  var BUILT = "2026-11-30T12:10:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
   var N = window.Nidhi, Loom = window.Loom, Search = window.Search, CK = window.CryptoKit, Sg = window.NidhiSuggest;
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
   var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM,
-      St = window.NidhiStatement, Cl = window.NidhiClinician, Gr = window.NidhiGraph;
+      St = window.NidhiStatement, Cl = window.NidhiClinician, Gr = window.NidhiGraph,
+      Ak = window.NidhiAsk;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -1654,6 +1655,67 @@
     }).catch(function (e) { say(tf("toast.sealFailed", { error: e.message }), "bad"); });
   }
 
+  /* ---------- asking the vault ----------
+     The retrieval half needs nothing but the records, so it always works. When a
+     model is configured it answers from those records and must cite them; an answer
+     that cites nothing is not shown, because an uncited sentence about your own
+     health notes is worse than the notes themselves. */
+  function openAsk(opener) {
+    state.sheetOpener = opener || document.activeElement;
+    $("ask-title").textContent = t("ask.title", "Ask");
+    $("ask-close").textContent = t("action.close", "Close");
+    $("ask-note").textContent = t("ask.note", "Answered from your own records. Nothing is sent unless a model is on.");
+    $("ask-q").placeholder = t("ask.placeholder", "What did I write about\u2026?");
+    $("ask-go").textContent = t("ask.go", "Ask");
+    $("ask-out").innerHTML = "";
+    $("ask-sheet").hidden = false;
+    $("ask-q").focus();
+  }
+
+  function askVault() {
+    if (!Ak) return;
+    var q = $("ask-q").value.trim();
+    var out = $("ask-out");
+    if (!q) { out.innerHTML = ""; return; }
+
+    var found = Ak.search(state.records, q);
+    if (!found.hits.length) {
+      out.innerHTML = '<p class="mut">' + esc(t("ask.nothing", "Nothing in the vault matches that.")) + "</p>";
+      return;
+    }
+
+    var list = '<h3 style="font-size:1rem;margin:0 0 6px">' + esc(t("ask.from", "From your records")) + "</h3>" +
+      found.hits.map(function (h, i) {
+        return '<div class="hit" data-open="' + esc(h.record.id) + '" tabindex="0" role="button">' +
+          '<b>[' + (i + 1) + "] " + esc(h.record.title || t("list.untitled", "Untitled")) + "</b>" +
+          '<div class="mut" style="font-size:.8rem">' + esc(h.snippet) + "</div></div>";
+      }).join("");
+
+    if (!lmEnabled()) {
+      out.innerHTML = list +
+        '<p class="mut" style="font-size:.76rem;margin:8px 0 0">' +
+        esc(t("ask.noModel", "That is the matching text. Turn on a model in \u2726 Model for a written answer.")) + "</p>";
+      return;
+    }
+
+    var cfg = lmConfig();
+    out.innerHTML = list + '<p class="mut" id="ask-working">' + esc(t("lm.working", "")) + "</p>";
+    Lm.complete(cfg.provider, cfg, Ak.prompt(q, found.hits)).then(function (answer) {
+      var c = Ak.citations(answer, found.hits);
+      if (c.uncited || c.invented.length) {
+        $("ask-working").textContent = t("ask.uncited",
+          "The model answered without naming a record, so the answer is not shown. The matches above are.");
+        return;
+      }
+      var host = $("ask-working");
+      host.className = "";
+      host.innerHTML = '<div class="answer" style="font-size:.9rem;margin:10px 0">' + esc(answer) + "</div>" +
+        '<div class="mut" style="font-size:.76rem">' + esc(tf("ask.cited", { n: c.used.length })) + "</div>";
+    }).catch(function (e) {
+      $("ask-working").textContent = tf("lm.failed", { error: e.message });
+    });
+  }
+
   /* ---------- the map ----------
      Records as dots, links as lines. It answers a question the list cannot: what
      is connected to what, and what is connected to nothing. */
@@ -2493,6 +2555,16 @@
     $("e-preview-btn").addEventListener("click", togglePreview);
     $("e-draft-btn").addEventListener("click", draftFromText);
     $("clinician-btn").addEventListener("click", clinicianSummary);
+    $("ask-btn").addEventListener("click", function (e) { openAsk(e.currentTarget); });
+    $("ask-close").addEventListener("click", function () { $("ask-sheet").hidden = true; });
+    $("ask-go").addEventListener("click", askVault);
+    $("ask-q").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); askVault(); } });
+    $("ask-out").addEventListener("click", function (e) {
+      var h = e.target.closest("[data-open]");
+      if (!h) return;
+      var rec = state.records.filter(function (r) { return r.id === h.getAttribute("data-open"); })[0];
+      if (rec) { $("ask-sheet").hidden = true; openEditor(rec); }
+    });
     $("map-btn").addEventListener("click", function (e) { openMap(e.currentTarget); });
     $("map-close").addEventListener("click", function () { $("map-sheet").hidden = true; });
     $("map-body").addEventListener("click", function (e) {
@@ -2615,6 +2687,7 @@
       var mod = e.ctrlKey || e.metaKey;
       /* Escape closes the topmost thing first: the help, then the editor. */
       if (e.key === "Escape") {
+        if (closeSheet("ask-sheet")) { e.preventDefault(); return; }
         if (closeSheet("map-sheet")) { e.preventDefault(); return; }
         if (closeSheet("model-sheet")) { e.preventDefault(); return; }
         if (closeSheet("export-sheet")) { e.preventDefault(); return; }
