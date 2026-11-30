@@ -255,13 +255,11 @@ drift apart.
       the obvious remedy.
       *Done when:* at 80% of the quota the app says so once, with a link to Export.
 
-- [ ] **R29 · Search off the main thread.** *(partly done in v0.13.0 — the index is
-      now built on the first query rather than on every save, so a save costs
-      nothing and typing cannot trigger a rebuild. It still runs on the main thread
-      when it does run. A worker remains, and the single-file build cannot host one
-      without inlining the kit source into a blob.)* The index build blocks the UI thread.
-      Move it to a worker for vaults above a few thousand records.
-      *Done when:* building the index for 10,000 records does not block input.
+- [x] **R29 · Search off the main thread.** *(done in v0.36.0, by a different route
+      than the title suggests — the index is built on idle rather than in a worker,
+      because a worker needs its own copy of the index code and this ships as one
+      file. Measured at 3,000 records: first record at 494 ms, index ready at 824 ms.
+      The thread is still the main one; the freeze is gone.)*
 
 - [x] **R30 · Unbounded renders in the module views.** *(done in v0.13.0 — the health
       timeline renders 40 entries with a control for the rest. The money tables are

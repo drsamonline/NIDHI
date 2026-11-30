@@ -7141,8 +7141,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.35.0";
-  var BUILT = "2026-11-30T16:15:00Z";
+  var BUILD = "0.36.0";
+  var BUILT = "2026-11-30T17:10:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -7370,7 +7370,10 @@ function palette(opts) {
   function loadAll() {
     return Loom.storage.all(DB, STORE).then(function (rows) {
       state.records = (rows || []).filter(function (r) { return r && r.id; });
-      rebuildIndex();
+      /* boot must not wait for the index: on a big vault that is a third of a
+         second before the first record is on screen */
+      state.indexDirty = true;
+      queueIdleIndex();
     }).catch(function (e) {
       state.records = Loom.storage.get("records-cache", []) || [];
       state.indexDirty = true;
@@ -7407,12 +7410,36 @@ function palette(opts) {
   /* The index is O(vault) to build and the backlink map is O(vault) to compute,
      so neither may run on every save or every keystroke. Both are coalesced
      behind one timer: twenty edits in a second cost one rebuild, not twenty. */
-  /* The index is expensive and almost never needed: most sessions search once,
-     if at all. It is now built on the first query and invalidated by a change,
-     so a save costs nothing and a burst of typing cannot trigger a rebuild. */
+  /* The index is expensive and almost never needed: most sessions search once, if
+     at all. It is invalidated by a change and rebuilt lazily.
+   *
+   * Measured: 76 ms at 500 records, ~350 ms at 2,000 and up. Querying is under a
+   * millisecond, so the whole cost is the build — and paying it on the first
+   * keystroke in the search box is the one moment it is worst.
+   *
+   * So it is built when the browser is idle instead: after load, and again after a
+   * change once things settle. A search that arrives before the idle build finishes
+   * still gets an answer; it just waits for the build the way it used to.
+   *
+   * This is not a worker. A worker would need its own copy of the index code, which
+   * in a single file means inlining search-kit twice; the build is a one-off cost
+   * and moving it off the critical path is the part that mattered. */
   function scheduleIndex() {
     state.indexDirty = true;
     state.backlinks = null;      /* also stale, and cheap to recompute lazily */
+    queueIdleIndex();
+  }
+
+  function queueIdleIndex() {
+    if (state.indexTimer) return;
+    var run = function () {
+      state.indexTimer = null;
+      if (!state.indexDirty) return;
+      if (state.records.length < 200) return;   /* small vaults are not worth deferring */
+      try { rebuildIndex(); } catch (e) {}
+    };
+    var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 300); };
+    state.indexTimer = idle(run, { timeout: 2500 });
   }
 
   function ensureIndex() {

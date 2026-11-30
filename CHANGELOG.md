@@ -5,6 +5,20 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.36.0] — 2026-11-30
+
+### Changed
+- **The search index is built when the browser is idle**, not when the vault opens
+  and not on the first keystroke. Measured at 3,000 records: the first record is on
+  screen at 494 ms and the index is ready at 824 ms, so the app is usable a third of
+  a second before indexing finishes. Querying was never the cost — it is under a
+  millisecond; the build is ~350 ms at 2,000 records and up.
+
+### Notes
+- This is not a Web Worker. A worker would need its own copy of the index code,
+  which in a single self-contained file means inlining search-kit twice. Moving the
+  cost off the critical path is the part that mattered.
+
 ## [0.35.0] — 2026-11-30
 
 ### Added

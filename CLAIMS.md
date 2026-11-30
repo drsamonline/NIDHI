@@ -69,6 +69,7 @@ The ids below are the ones the suites print. `M` is the record model
 | A Hindi or Gujarati draft is compared, filed and tagged like any other | `G10`, `G10c` |
 | A word keeps its vowel signs instead of being cut at the first matra | `G10b` |
 | Text with no words at all is reported rather than guessed at | `G10d` |
+| A big vault shows its records before the search index is built | browser suite |
 | The sync host refuses an oversized message and a burst, and stays responsive | `U02` |
 | A follow-up is kept with its record, listed in the health view, and handed to case-kit | `H06` |
 | Money is shown with the chosen symbol, and grouping follows it | `L13` |

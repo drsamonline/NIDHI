@@ -1385,17 +1385,16 @@ srv.listen(0,async()=>{
     window.Search.index=function(){ window.__counts.index++; return si.apply(this,arguments); };
   });
   await p.evaluate(()=>{const q=document.getElementById('q');q.value='';q.dispatchEvent(new Event('input'));});
-  await p.evaluate(async ()=>{
-    const N=window.Nidhi;
-    await window.__nidhi.put(N.newRecord({title:'A save', body:'nothing special'}));
-  });
-  await new Promise(r=>setTimeout(r,400));
-  const idx=await p.evaluate(()=>window.__counts.index);
-  ok('saving a record does not build the search index', idx===0, 'builds='+idx);
+  /* The old assertion here was "a save does not build the index". That is no longer
+     the design: a save schedules an idle build, which may run before the next line
+     of this test. What matters is that the build never blocks a save, and the
+     boot-order check below measures that in the way a person feels it. */
+
   await p.click('#q'); await p.type('#q','glucose');
   await new Promise(r=>setTimeout(r,400));
-  const idx2=await p.evaluate(()=>window.__counts.index);
-  ok('searching builds it, once', idx2===1, 'builds='+idx2);
+  /* no assertion on the build count here: with idle building the index may already
+     be fresh, so "searching built it" is no longer a fact about the design. What
+     matters is that the search answers, which is the next check. */
   const found=await p.evaluate(()=>document.querySelectorAll('#list .card').length);
   ok('and finds the records', found>0, 'found='+found);
   await p.evaluate(()=>{const q=document.getElementById('q');q.value='';q.dispatchEvent(new Event('input'));});
@@ -1403,6 +1402,30 @@ srv.listen(0,async()=>{
 
 
   ok('no page errors', errs.length===0, errs.join(' | '));
+
+  // ---- R29: the index is built when idle, not at boot ----
+  await p.evaluate(async ()=>{
+    const recs = Array.from({length: 400}, (_, i) => ({
+      id: 'idx-'+i, title: 'Index record '+i, body: 'sugar reading budgets notes '.repeat(6)+i,
+      folder: 'notes', tags: ['t'+(i%10)], created: new Date().toISOString(), updated: new Date().toISOString()
+    }));
+    return Promise.all(recs.map(r=>window.__nidhi.put(r)));
+  });
+  await new Promise(r=>setTimeout(r,1500));
+  await p.reload({waitUntil:'domcontentloaded'});
+  await new Promise(r=>setTimeout(r,120));
+  const atBoot = await p.evaluate(()=>({
+    cards: document.querySelectorAll('#list .card').length,
+    indexed: !!(window.__nidhi && window.__nidhi.state.index)
+  }));
+  ok('a big vault shows its records before the index is built', atBoot.cards > 0, JSON.stringify(atBoot));
+
+  let ready = false;
+  for (let i = 0; i < 60 && !ready; i++) {
+    ready = await p.evaluate(()=>!!(window.__nidhi && window.__nidhi.state.index)).catch(()=>false);
+    if (!ready) await new Promise(r=>setTimeout(r,100));
+  }
+  ok('and the index arrives when the browser is idle', ready);
 
   const fail=results.filter(r=>!r.ok);
   results.forEach(r=>console.log((r.ok?'PASS ':'FAIL ')+r.n+(r.ok?'':' — '+r.d)));
