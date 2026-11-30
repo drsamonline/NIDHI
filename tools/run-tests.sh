@@ -131,6 +131,35 @@ else
   echo "  FAIL  cited but not in ROADMAP.md:$MISSING"
 fi
 
+# 5d. an item a commit says it shipped must actually be ticked
+#     (three releases lost a tick to a patch that matched nothing, and nothing noticed)
+SHIPPED="$(git log -1 --format=%B 2>/dev/null | grep -oE '\bR[0-9]{2}[a-z]?\b' | sort -u)"
+UNSENT=""
+for id in $SHIPPED; do
+  if ! grep -q "^- \[x\] \*\*$id " ROADMAP.md; then UNSENT="$UNSENT $id"; fi
+done
+if [ -z "$UNSENT" ]; then
+  PASS=$((PASS+1)); ROWS+=("| every item the last commit names is ticked | pass | $(echo $SHIPPED | wc -w) id(s) checked |")
+  echo "  PASS  every item the last commit names is ticked"
+else
+  FAIL=$((FAIL+1)); ROWS+=("| every item the last commit names is ticked | **FAIL** | named but not ticked:$UNSENT |")
+  echo "  FAIL  named in the commit but not ticked in ROADMAP.md:$UNSENT"
+fi
+
+# and a ticked item has to say what was done
+UNTOLD=""
+for id in $(grep -oE '^- \[x\] \*\*R[0-9]{2}[a-z]?' ROADMAP.md | grep -oE 'R[0-9]{2}[a-z]?'); do
+  LINE=$(grep -A8 "^- \[x\] \*\*$id " ROADMAP.md | tr '\n' ' ' | tr -s ' ')
+  case "$LINE" in *"done in v"*|*"done in the library"*) : ;; *) UNTOLD="$UNTOLD $id" ;; esac
+done
+if [ -z "$UNTOLD" ]; then
+  PASS=$((PASS+1)); ROWS+=("| every ticked item says when it was done | pass | checked every [x] |")
+  echo "  PASS  every ticked item says when it was done"
+else
+  FAIL=$((FAIL+1)); ROWS+=("| every ticked item says when it was done | **FAIL** | no version:$UNTOLD |")
+  echo "  FAIL  ticked without saying when:$UNTOLD"
+fi
+
 # 6. claims
 # Every id in CLAIMS.md must be an id some suite actually printed, or one this
 # runner provides itself (integrity, build, snapshot). A prefix whitelist was not

@@ -5,6 +5,19 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.33.0] — 2026-11-30
+
+### Added
+- **The currency is a setting.** Rupee, dollar, euro or pound, remembered across
+  reloads. Grouping follows the symbol — lakh grouping for ₹, thousands for the
+  others, because 1,20,000.00 is not how anyone writes $120,000.00.
+
+### Fixed
+- Two roadmap items (R32, R43) were built releases ago and never ticked: the ticks
+  were written against line text that had since changed. The runner now fails when a
+  commit names an item that is not ticked, and when a ticked item does not say which
+  release did it.
+
 ## [0.32.0] — 2026-11-30
 
 ### Added

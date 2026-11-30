@@ -277,6 +277,21 @@
     return (neg ? "-" : "") + s;
   }
 
+  /* Money as a person reads it, with whatever symbol they use. The vault stores
+     minor units and does not care which currency they belong to — a paise, a cent
+     and a fils are all one hundredth. The symbol is the only thing that differs, so
+     it is a setting rather than a rewrite. */
+  function money(paise, symbol) {
+    var sym = symbol == null ? "\u20b9" : String(symbol);
+    var neg = Number(paise) < 0;
+    var p = Math.abs(Math.round(Number(paise) || 0));
+    /* lakh grouping is right for rupees and wrong for dollars: 1,20,000.00 is not
+       how anyone writes $120,000.00 */
+    var locale = sym === "\u20b9" ? "en-IN" : "en-US";
+    var whole = Math.floor(p / 100).toLocaleString(locale);
+    return (neg ? "\u2212" : "") + sym + whole + "." + String(p % 100).padStart(2, "0");
+  }
+
   /* "450" or "450.5" typed by a person -> 45000 paise, or null if it is not money. */
   function toPaise(input) {
     var s = String(input == null ? "" : input).replace(/[,\s\u20b9]/g, "");
@@ -323,6 +338,7 @@
     dueInstances: dueInstances,
     REPEATS: REPEATS,
     rupees: rupees,
+    money: money,
     toPaise: toPaise
   };
 });

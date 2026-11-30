@@ -765,6 +765,37 @@ srv.listen(0,async()=>{
      chart.width>200 && chart.height>50 && Math.abs(chart.width/chart.height - 640/150) < 0.8,
      chart.width+'x'+chart.height+' ratio '+(chart.width/chart.height).toFixed(2));
 
+  // ---- R34: the currency is a setting, not an assumption ----
+  await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
+  await new Promise(r=>setTimeout(r,400));
+  const rupeesFirst = await p.evaluate(()=>document.getElementById('money-stats').textContent);
+  ok('money shows rupees by default', /₹/.test(rupeesFirst), rupeesFirst.slice(0, 60));
+
+  await p.select('#currency', '$');
+  await new Promise(r=>setTimeout(r,500));
+  const dollars = await p.evaluate(()=>({
+    stats:document.getElementById('money-stats').textContent,
+    body:document.getElementById('money-body').textContent,
+    stored:localStorage.getItem('nidhi:currency')
+  }));
+  ok('choosing a currency changes the display', /\$/.test(dollars.stats) && !/₹/.test(dollars.body),
+     dollars.stats.slice(0, 60));
+  ok('and it is remembered', dollars.stored === '"$"', String(dollars.stored));
+
+  await p.reload({waitUntil:'networkidle0'});
+  await new Promise(r=>setTimeout(r,900));
+  await p.evaluate(()=>document.querySelector('[data-view="money"]').click());
+  await new Promise(r=>setTimeout(r,500));
+  const currencyKept = await p.evaluate(()=>({
+    picked:document.getElementById('currency').value,
+    stats:document.getElementById('money-stats').textContent
+  }));
+  ok('the choice survives a reload', currencyKept.picked === '$', currencyKept.picked);
+  ok('and the money is still in dollars', /\$/.test(currencyKept.stats), currencyKept.stats.slice(0, 60));
+
+  await p.select('#currency', '₹');
+  await new Promise(r=>setTimeout(r,400));
+
   // ---- R73: the model key is not stored in the clear when a passphrase is given ----
   await p.click('#model-btn');
   await new Promise(r=>setTimeout(r,400));

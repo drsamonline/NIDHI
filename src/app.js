@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.32.0";
-  var BUILT = "2026-11-30T13:15:00Z";
+  var BUILD = "0.33.0";
+  var BUILT = "2026-11-30T14:20:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -899,10 +899,9 @@
     var months = Lg.byMonth(state.records);
     var spend = Lg.spendByAccount(state.records);
     var txCount = state.records.filter(Lg.isTxRecord).length;
-    $("money-stats").innerHTML = "<span>" + esc(t("money.netWorth", "net worth")) + " <b>₹" + Lg.rupees(nw) +
+    $("money-stats").innerHTML = "<span>" + esc(t("money.netWorth", "net worth")) + " <b>" + money(nw) +
       "</b></span><span><b>" + txCount + "</b> " + esc(t("money.transactions", "transactions")) + "</span>" +
-      (months.length ? "<span>" + esc(t("money.thisMonthOut", "this month out")) + " <b>₹" +
-        Lg.rupees(months[months.length - 1].out) + "</b></span>" : "");
+      (months.length ? "<span>" + esc(t("money.thisMonthOut", "this month out")) + " <b>" + money(months[months.length - 1].out) + "</b></span>" : "");
 
     var html = "";
     if (state.hosts && state.hosts.length) {
@@ -923,9 +922,8 @@
         esc(t("money.closing", "Closing")) + "</th></tr></thead><tbody>" +
         months.map(function (m) {
           var net = m.in - m.out;
-          return "<tr><td>" + esc(Dt ? Dt.formatMonth(m.month, state.lang) : m.month) + '</td><td class="num pos">₹' + Lg.rupees(m.in) + '</td><td class="num neg">₹' +
-            Lg.rupees(m.out) + '</td><td class="num ' + (net < 0 ? "neg" : "") + '">₹' + Lg.rupees(net) +
-            '</td><td class="num ' + (m.closing < 0 ? "neg" : "") + '">₹' + Lg.rupees(m.closing) + "</td></tr>";
+          return "<tr><td>" + esc(Dt ? Dt.formatMonth(m.month, state.lang) : m.month) + '</td><td class="num pos">' + money(m.in) + '</td><td class="num neg">' + money(m.out) + '</td><td class="num ' + (net < 0 ? "neg" : "") + '">' + money(net) +
+            '</td><td class="num ' + (m.closing < 0 ? "neg" : "") + '">' + money(m.closing) + "</td></tr>";
         }).join("") + "</tbody></table>";
       /* the individual transactions, so a wrong one can be found and fixed */
       var txs = state.records.filter(function (r) { return r.tx && !r.deleted && !r.purged; })
@@ -950,7 +948,7 @@
                 '<button data-tx="cancel">' + esc(t("money.cancelTx", "Cancel")) + "</button></div></td></tr>";
             }
             return "<tr><td>" + esc(r.tx.date || "") + "</td><td>" + esc(r.tx.note || r.title || "") +
-              '</td><td class="num">₹' + Lg.rupees(r.tx.amount) + "</td>" +
+              '</td><td class="num">' + money(r.tx.amount) + "</td>" +
               '<td class="txacts"><button data-tx="edit" data-id="' + esc(r.id) + '" class="linkish">' +
               esc(t("money.edit", "Edit")) + "</button>" +
               ' <button data-tx="del" data-id="' + esc(r.id) + '" class="linkish danger">' +
@@ -967,12 +965,12 @@
           bars.map(function (b) {
             return "<div class='budget" + (b.over ? " over" : "") + "'>" +
               "<div class='bhead'><span class='btag'>#" + esc(b.tag) + "</span>" +
-              "<span class='bnum'>₹" + Lg.rupees(b.spent) + " / ₹" + Lg.rupees(b.limit) + "</span>" +
+              "<span class='bnum'>" + money(b.spent) + " / " + money(b.limit) + "</span>" +
               "<button class='linkish' data-budget='" + esc(b.tag) + "'>" + esc(t("money.setBudget", "Change")) + "</button></div>" +
               "<div class='bbar'><i style='width:" + b.pct + "%'></i></div>" +
               "<div class='bfoot mut'>" + (b.over
-                ? tf("money.overBy", { amount: "₹" + Lg.rupees(-b.left) })
-                : tf("money.leftOf", { amount: "₹" + Lg.rupees(b.left) })) + "</div></div>";
+                ? tf("money.overBy", { amount: money(-b.left) })
+                : tf("money.leftOf", { amount: money(b.left) })) + "</div></div>";
           }).join("") + "</div>";
       }
       html += "<p><button class='linkish' id='budget-add'>" + esc(t("money.addBudget", "Set a budget")) + "</button></p>";
@@ -983,7 +981,7 @@
         html += "<h3>" + esc(t("money.spendByAccount", "Spend by account")) + "</h3><table><thead><tr><th>" +
           esc(t("money.account", "Account")) + "</th><th class='num'>" + esc(t("money.total", "Total")) + "</th></tr></thead><tbody>" +
           spend.map(function (x) {
-            return "<tr><td>" + esc(x.account) + '</td><td class="num">₹' + Lg.rupees(x.paise) + "</td></tr>";
+            return "<tr><td>" + esc(x.account) + '</td><td class="num">' + money(x.paise) + "</td></tr>";
           }).join("") + "</tbody></table>";
       }
       var bal = Lg.balances(state.records);
@@ -992,8 +990,7 @@
         "</th></tr></thead><tbody>" +
         Object.keys(bal).sort().map(function (a) {
           var accType = Lg.typeOf(a, accounts);   /* not `t` — that is the translator */
-          return "<tr><td>" + esc(a) + "</td><td>" + esc(accType) + '</td><td class="num ' + (bal[a] < 0 ? "neg" : "") + '">₹' +
-            Lg.rupees(Math.abs(bal[a])) + (bal[a] < 0 ? " " + esc(t("money.credit", "cr")) : "") + "</td></tr>";
+          return "<tr><td>" + esc(a) + "</td><td>" + esc(accType) + '</td><td class="num ' + (bal[a] < 0 ? "neg" : "") + '">' + money(Math.abs(bal[a])) + (bal[a] < 0 ? " " + esc(t("money.credit", "cr")) : "") + "</td></tr>";
         }).join("") + "</tbody></table>";
     }
     $("money-body").innerHTML = html;
@@ -1218,7 +1215,7 @@
         var next = Lg.addPeriod(r.tx.anchor || r.tx.date, r.tx.repeat, Number(r.tx.posted) || 0);
         var mine = due.filter(function (d) { return d.template.id === r.id; }).length;
         return "<div class='rule'><div class='bhead'><span class='btag'>" + esc(r.title || "—") + "</span>" +
-          "<span class='bnum'>₹" + Lg.rupees(r.tx.amount) + " · " + esc(every[r.tx.repeat] || r.tx.repeat) + "</span>" +
+          "<span class='bnum'>" + money(r.tx.amount) + " · " + esc(every[r.tx.repeat] || r.tx.repeat) + "</span>" +
           "<button class='linkish' data-stop-rule='" + esc(r.id) + "'>" + esc(t("money.stopRule", "Stop")) + "</button></div>" +
           "<div class='bfoot mut'>" + (mine
             ? esc(tf("money.dueNow", { n: mine }))
@@ -1276,6 +1273,10 @@
     put(next).then(function () { say(t("money.ruleStopped", "The rule is stopped."), "good"); render(); });
   }
 
+  /* The symbol is a setting, not a constant. Everything that shows money goes
+     through here so there is one place to change it. */
+  function money(paise) { return Lg.money(paise, Loom.storage.get("currency", "\u20b9")); }
+
   function postTransaction(e) {
     if (e) e.preventDefault();
     if (!Lg) return;
@@ -1290,7 +1291,7 @@
     if (!res.ok) { say(tf("toast.cannotPost", { errors: res.errors.join("; ") }), "bad"); return; }
     var rec = N.newRecord({
       title: ($("tx-note").value || "").trim() || (res.tx.from + " \u2192 " + res.tx.to),
-      body: "\u20b9" + Lg.rupees(res.tx.amount) + " from " + res.tx.from + " to " + res.tx.to,
+      body: money(res.tx.amount) + " from " + res.tx.from + " to " + res.tx.to,
       folder: "finance",
       tags: ["transaction"]
     });
@@ -1298,7 +1299,7 @@
     put(rec).then(function () {
       $("tx-amount").value = ""; $("tx-note").value = "";
       render();
-      say(tf("toast.posted", { amount: Lg.rupees(res.tx.amount) }), "good");
+      say(tf("toast.posted", { amount: money(res.tx.amount) }), "good");
     });
   }
 
@@ -2067,7 +2068,7 @@
       esc(t("money.note", "What for")) + "</th><th class='num'>" + esc(t("money.total", "Total")) + "</th></tr></thead><tbody>" +
       parsed.rows.slice(0, 12).map(function (r) {
         return "<tr><td>" + esc(r.date) + "</td><td>" + esc(r.note) + '</td><td class="num">' +
-          (r.direction === "in" ? "+" : "−") + "₹" + Lg.rupees(r.amount) + "</td></tr>";
+          (r.direction === "in" ? "+" : "−") + money(r.amount) + "</td></tr>";
       }).join("") + "</tbody></table>" +
       (parsed.rows.length > 12 ? '<p class="mut" style="font-size:.75rem">' +
         esc(tf("statement.more", { n: parsed.rows.length - 12 })) + "</p>" : "") +
@@ -2605,6 +2606,10 @@
     $("e-preview-btn").addEventListener("click", togglePreview);
     $("e-draft-btn").addEventListener("click", draftFromText);
     $("clinician-btn").addEventListener("click", clinicianSummary);
+    $("currency").addEventListener("change", function () {
+      Loom.storage.set("currency", $("currency").value);
+      renderMoney();
+    });
     $("ask-btn").addEventListener("click", function (e) { openAsk(e.currentTarget); });
     $("ask-close").addEventListener("click", function () { $("ask-sheet").hidden = true; });
     $("ask-go").addEventListener("click", askVault);
@@ -2789,6 +2794,7 @@
       $("lang").value = state.lang;
       paintChrome();
       state.deck = Loom.storage.get("review-deck", "all") || "all";
+      $("currency").value = Loom.storage.get("currency", "\u20b9");
       $("sync-url").value = Loom.storage.get("sync-url", "");
       $("sync-room").value = Loom.storage.get("sync-room", "nidhi");
       $("sync-pin").value = Loom.storage.get("sync-pin", "");

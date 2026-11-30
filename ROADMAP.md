@@ -296,7 +296,10 @@ drift apart.
       saved as PDF is not read, and saying so is better than a half-parser.)* Every bank exports CSV; nothing here reads one.
       *Done when:* a CSV can be mapped to `amount`, `date`, `description` and
       imported as postings, with duplicates flagged rather than silently added.
-- [ ] **R34 · Currency.** Rupees only, implicitly. State it, or support more.
+- [x] **R34 · Currency.** *(done in v0.33.0 — a setting with rupee, dollar, euro and
+      pound; the symbol and the grouping both follow it, since lakh grouping is right
+      for ₹ and wrong for $. The vault still stores minor units, so nothing about the
+      records changed.)*
       *Done when:* either the README says "rupees only, by design" or an account
       carries a currency and totals do not mix.
 - [x] **R35 · Closing balances.** *(done in v0.15.0 — each month carries the running
@@ -465,19 +468,19 @@ Written down so the absence is a decision rather than an oversight.
 
 ## Found and fixed while doing the above
 
-- [x] **R66 · The claims gate checked prefixes, not checks.** It verified that a
+- [x] **R66 · The claims gate checked prefixes, not checks.** *(done in v0.5.0.)* It verified that a
       claim's id started with a known letter (`M`, `G`, `B`…), not that any check
       with that id existed. A claim for `M99` passed. Each suite now prints the ids
       it actually ran, and the gate fails when a claim names one that no suite
       produced — verified by adding `M99` to `CLAIMS.md` and watching it fail.
 
-- [x] **R67 · The single file kept a dead link.** `build.py` inlined scripts and
+- [x] **R67 · The single file kept a dead link.** *(done in v0.10.0.)* `build.py` inlined scripts and
       styles but left the app's `<a href="../">` brand link, which points at the
       landing page when served from `play/` and at nothing inside one file. CI
       caught it on its first run. The build now keeps the element and drops the
       link, and the local runner and the workflow check the same rule so they
       cannot disagree again.
-- [x] **R68 · CI depended on an executable bit.** The first workflow run exited
+- [x] **R68 · CI depended on an executable bit.** *(done in v0.5.0.)* The first workflow run exited
       126: `Permission denied`. `git add -A` recorded the working tree's 644
       because chmod is not permitted in this environment, silently reverting the
       755 set in the index. Fixed at both ends — the index is re-stamped and

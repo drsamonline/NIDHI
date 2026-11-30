@@ -481,6 +481,19 @@ const DAY = 86400000;
   ok("C09 and the default does not", !Cards.isLeech(mild));
 }
 
+/* L13 — money is a symbol and a grouping, not a constant */
+{
+  eq("L13 rupees by default", L.money(45050), "\u20b9450.50");
+  eq("L13 a negative is marked", L.money(-45050), "\u2212\u20b9450.50");
+  eq("L13 lakh grouping for rupees", L.money(12000000), "\u20b91,20,000.00");
+  eq("L13 international grouping for dollars", L.money(12000000, "$"), "$120,000.00");
+  eq("L13 a euro", L.money(123456, "\u20ac"), "\u20ac1,234.56");
+  eq("L13 zero", L.money(0, "\u00a3"), "\u00a30.00");
+  eq("L13 a symbol with a space is respected", L.money(100, "\u20b9 "), "\u20b9 1.00");
+  eq("L13 nonsense is treated as zero", L.money("abc", "$"), "$0.00");
+  ok("L13 and it never prints NaN", L.money(NaN, "$").indexOf("NaN") === -1);
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi modules — " + (pass + fail) + " checks");
