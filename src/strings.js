@@ -392,6 +392,7 @@
     "map.alt": "A map of {n} records and the {e} links between them",
     "map.dangling": "{n} link(s) point at a record nobody has written yet.",
     "sync.readable": "A plain http host lets anyone on this network read the stream; the PIN only stops them writing. Start the host with --tls to encrypt it.",
+    "toast.renamed": "Renamed, and {n} link(s) now point at the new title.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -757,6 +758,7 @@
     "map.alt": "{n} अभिलेखों और उनके बीच की {e} कड़ियों का नक्शा",
     "map.dangling": "{n} कड़ियाँ ऐसे अभिलेख की ओर हैं जो अभी लिखा नहीं गया।",
     "sync.readable": "सादा http होस्ट पर इस नेटवर्क का कोई भी व्यक्ति धारा पढ़ सकता है; पिन केवल लिखने से रोकता है। एन्क्रिप्ट करने के लिए होस्ट को --tls से चलाएँ।",
+    "toast.renamed": "नाम बदला, और {n} कड़ियाँ अब नए शीर्षक की ओर इशारा करती हैं।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -1122,6 +1124,7 @@
     "map.alt": "{n} રેકોર્ડ અને તેમની વચ્ચેની {e} કડીઓનો નકશો",
     "map.dangling": "{n} કડીઓ એવા રેકોર્ડ તરફ છે જે હજી લખાયો નથી.",
     "sync.readable": "સાદા http હોસ્ટ પર આ નેટવર્કનું કોઈ પણ વ્યક્તિ સ્ટ્રીમ વાંચી શકે છે; પિન ફક્ત લખવાથી રોકે છે. એન્ક્રિપ્ટ કરવા હોસ્ટને --tls સાથે ચલાવો.",
+    "toast.renamed": "નામ બદલાયું, અને {n} કડીઓ હવે નવા શીર્ષક તરફ છે.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 

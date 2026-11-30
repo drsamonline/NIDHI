@@ -9,8 +9,8 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.28.0";
-  var BUILT = "2026-11-30T09:15:00Z";
+  var BUILD = "0.29.0";
+  var BUILT = "2026-11-30T10:05:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -1534,6 +1534,27 @@
     });
     var v = N.validate(next);
     if (!v.ok) { say(tf("toast.cannotSave", { errors: v.errors.join("; ") }), "bad"); return; }
+
+    /* A title is an address. Renaming without rewriting the links turns every one of
+       them into a dangling pointer, so the rename does both — and says how many notes
+       it touched, because those are other people's words, not this one's. */
+    var renamedTitle = String(next.title || "").trim();
+    if (renamedTitle && renamedTitle !== String(rec.title || "").trim()) {
+      var renamed = N.rename(state.records, rec.id, renamedTitle);
+      if (renamed.ok && renamed.links) {
+        var others = renamed.records.filter(function (r) { return r.id !== rec.id; });
+        var mine = renamed.records.filter(function (r) { return r.id === rec.id; })[0] || next;
+        return Promise.all(others.map(put)).then(function () {
+          clearDraft(mine);
+          return put(mine).then(function () {
+            say(tf("toast.renamed", { n: renamed.links }), "good");
+            closeEditor();
+            render();
+          });
+        });
+      }
+    }
+
     clearDraft(next);
     put(next).then(function () { say(t("toast.saved", "Saved."), "good"); closeEditor(); render(); });
   }

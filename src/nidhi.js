@@ -119,6 +119,64 @@
     return out;
   }
 
+  /* ---------- renaming ----------
+     A title is an address: [[Sugar log]] means that record. Renaming it without
+     rewriting the links turns every one of them into a dangling pointer, and the
+     link-health report is the only thing that would ever tell you. So the rename
+     rewrites them.
+
+     It rewrites the link target and leaves the label alone — [[Old|the log]] becomes
+     [[New|the log]] — and it does not touch a sealed record, because its text is not
+     available to rewrite and pretending otherwise would corrupt it. */
+
+  function renameLinks(body, from, to) {
+    var oldTitle = String(from || "").trim();
+    var newTitle = String(to || "").trim();
+    if (!oldTitle || !newTitle || oldTitle.toLowerCase() === newTitle.toLowerCase()) return null;
+
+    var changed = false;
+    var out = String(body || "").replace(/\[\[([^\[\]\n]{1,200})\]\]/g, function (whole, inner) {
+      var bar = inner.indexOf("|");
+      var target = (bar === -1 ? inner : inner.slice(0, bar)).trim();
+      var label = bar === -1 ? null : inner.slice(bar + 1);
+      if (target.toLowerCase() !== oldTitle.toLowerCase()) return whole;
+      changed = true;
+      return "[[" + newTitle + (label === null ? "" : "|" + label) + "]]";
+    });
+    return changed ? out : null;
+  }
+
+  /* Rename a record and every link that pointed at it. Returns the new record list
+     plus what changed, so the app can say "3 links updated" instead of quietly
+     rewriting other people's notes. */
+  function rename(records, id, newTitle, clock) {
+    var list = (records || []).slice();
+    var target = null;
+    list.forEach(function (r) { if (r.id === id) target = r; });
+    if (!target) return { ok: false, records: list, links: 0, error: "no such record" };
+
+    var oldTitle = String(target.title || "");
+    var wanted = String(newTitle || "").trim();
+    if (!wanted) return { ok: false, records: list, links: 0, error: "a record needs a title" };
+    if (wanted === oldTitle) return { ok: true, records: list, links: 0, error: null };
+
+    var links = 0;
+    var out = list.map(function (r) {
+      var next = r;
+      if (r.id === id) next = touch(r, { title: wanted }, clock);
+      if (!r.sealed) {
+        var rewritten = renameLinks(r.body, oldTitle, wanted);
+        if (rewritten !== null) {
+          next = touch(next, { body: rewritten }, clock);
+          links++;
+        }
+      }
+      return next;
+    });
+
+    return { ok: true, records: out, links: links, error: null, from: oldTitle, to: wanted };
+  }
+
   /* ---------- search (fallback; the app prefers search-kit) ---------- */
 
   function filter(records, q) {
@@ -572,6 +630,8 @@
     validate: validate,
     parseLinks: parseLinks,
     backlinks: backlinks,
+    rename: rename,
+    renameLinks: renameLinks,
     filter: filter,
     exportJSON: exportJSON,
     parseExport: parseExport,

@@ -401,6 +401,40 @@ const FIXED = () => new Date("2026-11-28T06:00:00.000Z");
   eq("M23 without vectors the old rule still applies", N.reconcile([oldRemote], [oldLocal]).conflicts.length, 1);
 }
 
+/* M24 — renaming rewrites the links that pointed at the old title */
+{
+  const recs = [
+    { ...N.newRecord({ title: "Sugar log", body: "the log" }, { id: "a", clock: FIXED }), folder: "notes" },
+    { ...N.newRecord({ title: "Reading list", body: "see [[Sugar log]] and [[Sugar log|the log]]" }, { id: "b", clock: FIXED }), folder: "notes" },
+    { ...N.newRecord({ title: "Other", body: "[[sugar LOG]] here" }, { id: "c", clock: FIXED }), folder: "notes" },
+    { ...N.newRecord({ title: "Untouched", body: "[[Something else]]" }, { id: "d", clock: FIXED }), folder: "notes" }
+  ];
+  const r = N.rename(recs, "a", "Glucose log", FIXED);
+  ok("M24 the rename succeeds", r.ok, r.error);
+  eq("M24 the record is renamed", r.records[0].title, "Glucose log");
+  eq("M24 two records had links", r.links, 2);
+  eq("M24 a plain link is rewritten", r.records[1].body, "see [[Glucose log]] and [[Glucose log|the log]]");
+  eq("M24 a label is kept", r.records[1].body.indexOf("|the log]]") !== -1, true);
+  eq("M24 a link in another case is rewritten", r.records[2].body, "[[Glucose log]] here");
+  eq("M24 an unrelated record is untouched", r.records[3].body, "[[Something else]]");
+  eq("M24 the caller's list is untouched", recs[1].body, "see [[Sugar log]] and [[Sugar log|the log]]");
+
+  const sealed = [{ ...N.newRecord({ title: "Sugar log", body: "" }, { id: "a", clock: FIXED }), folder: "notes" },
+                  { ...N.newRecord({ title: "Hidden", body: "x" }, { id: "b", clock: FIXED }), folder: "notes", sealed: true, cipher: "abc" }];
+  sealed[1].body = "[[Sugar log]]";
+  const s2 = N.rename(sealed, "a", "Glucose log", FIXED);
+  eq("M24 a sealed record is not rewritten", s2.records[1].body, "[[Sugar log]]");
+  eq("M24 and is not counted", s2.links, 0);
+
+  eq("M24 renaming to the same title changes nothing", N.rename(recs, "a", "Sugar log", FIXED).links, 0);
+  ok("M24 an empty title is refused", !N.rename(recs, "a", "  ", FIXED).ok);
+  ok("M24 an unknown record is refused", !N.rename(recs, "nope", "X", FIXED).ok);
+
+  eq("M24 renameLinks rewrites one link", N.renameLinks("a [[Old]] b", "Old", "New"), "a [[New]] b");
+  eq("M24 and leaves a different one", N.renameLinks("a [[Other]] b", "Old", "New"), null);
+  eq("M24 a link inside a sentence keeps the sentence", N.renameLinks("see [[Old]] for more", "Old", "New"), "see [[New]] for more");
+}
+
 /* report */
 console.log("ids: " + [...ran].sort().join(" "));
 console.log("nidhi record model — " + (pass + fail) + " checks");

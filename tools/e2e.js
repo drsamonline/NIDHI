@@ -765,6 +765,41 @@ srv.listen(0,async()=>{
      chart.width>200 && chart.height>50 && Math.abs(chart.width/chart.height - 640/150) < 0.8,
      chart.width+'x'+chart.height+' ratio '+(chart.width/chart.height).toFixed(2));
 
+  // ---- R44: renaming rewrites the links that pointed at the old title ----
+  await p.evaluate(()=>{
+    const mk=(t,body)=>{const r=window.Nidhi.newRecord({title:t,body,folder:'notes'},{});return window.__nidhi.put(r);};
+    return Promise.all([mk('Rename me','the original'), mk('Pointer','see [[Rename me]] for the numbers')]);
+  });
+  await new Promise(r=>setTimeout(r,800));
+  await p.evaluate(()=>document.querySelector('[data-view="review"]').click());
+  await new Promise(r=>setTimeout(r,200));
+  await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
+  await new Promise(r=>setTimeout(r,400));
+
+  const danglingBefore = await p.evaluate(()=>window.NidhiGraph.build(window.__nidhi.state.records).dangling.length);
+  await p.evaluate(()=>{
+    const rec=window.__nidhi.state.records.find(r=>r.title==='Rename me');
+    const card=document.querySelector('#list .card[data-id="'+rec.id+'"]');
+    card.focus(); card.click();
+  });
+  await p.waitForSelector('#editor:not([hidden])');
+  await new Promise(r=>setTimeout(r,400));
+  await p.evaluate(()=>{document.getElementById('e-title').value='Renamed already';});
+  await p.click('#e-save');
+  await new Promise(r=>setTimeout(r,1200));
+
+  const afterRename = await p.evaluate(()=>({
+    titles:window.__nidhi.state.records.map(r=>r.title),
+    body:(window.__nidhi.state.records.find(r=>r.title==='Pointer')||{}).body||'',
+    dangling:window.NidhiGraph.build(window.__nidhi.state.records).dangling.length,
+    toast:document.getElementById('toast').textContent
+  }));
+  ok('the record is renamed', afterRename.titles.indexOf('Renamed already') !== -1, JSON.stringify(afterRename.titles));
+  ok('the link that pointed at it is rewritten', /\[\[Renamed already\]\]/.test(afterRename.body), afterRename.body);
+  ok('and the old title is gone from the link', !/\[\[Rename me\]\]/.test(afterRename.body), afterRename.body);
+  ok('so nothing dangles afterwards', afterRename.dangling===danglingBefore, danglingBefore+' -> '+afterRename.dangling);
+  ok('and it says how many links moved', /link/.test(afterRename.toast), afterRename.toast.trim());
+
   // ---- R45: the map shows the shape of the vault ----
   await p.evaluate(()=>document.querySelector('[data-view="records"]').click());
   await new Promise(r=>setTimeout(r,300));

@@ -2424,6 +2424,7 @@ function palette(opts) {
     "map.alt": "A map of {n} records and the {e} links between them",
     "map.dangling": "{n} link(s) point at a record nobody has written yet.",
     "sync.readable": "A plain http host lets anyone on this network read the stream; the PIN only stops them writing. Start the host with --tls to encrypt it.",
+    "toast.renamed": "Renamed, and {n} link(s) now point at the new title.",
     "dialog.purge": "Purge “{title}”? The text, tags and any cipher are erased for good. This cannot be undone."
   };
 
@@ -2789,6 +2790,7 @@ function palette(opts) {
     "map.alt": "{n} अभिलेखों और उनके बीच की {e} कड़ियों का नक्शा",
     "map.dangling": "{n} कड़ियाँ ऐसे अभिलेख की ओर हैं जो अभी लिखा नहीं गया।",
     "sync.readable": "सादा http होस्ट पर इस नेटवर्क का कोई भी व्यक्ति धारा पढ़ सकता है; पिन केवल लिखने से रोकता है। एन्क्रिप्ट करने के लिए होस्ट को --tls से चलाएँ।",
+    "toast.renamed": "नाम बदला, और {n} कड़ियाँ अब नए शीर्षक की ओर इशारा करती हैं।",
     "dialog.purge": "“{title}” मिटाएँ? पाठ, टैग और कोई भी कूट हमेशा के लिए मिट जाएगा। इसे वापस नहीं लाया जा सकता।"
   };
 
@@ -3154,6 +3156,7 @@ function palette(opts) {
     "map.alt": "{n} રેકોર્ડ અને તેમની વચ્ચેની {e} કડીઓનો નકશો",
     "map.dangling": "{n} કડીઓ એવા રેકોર્ડ તરફ છે જે હજી લખાયો નથી.",
     "sync.readable": "સાદા http હોસ્ટ પર આ નેટવર્કનું કોઈ પણ વ્યક્તિ સ્ટ્રીમ વાંચી શકે છે; પિન ફક્ત લખવાથી રોકે છે. એન્ક્રિપ્ટ કરવા હોસ્ટને --tls સાથે ચલાવો.",
+    "toast.renamed": "નામ બદલાયું, અને {n} કડીઓ હવે નવા શીર્ષક તરફ છે.",
     "dialog.purge": "“{title}” મિટાવવું? લખાણ, ટૅગ અને કોઈ પણ સાંકેતિક રૂપ કાયમ માટે મિટાશે. આ પાછું લાવી શકાતું નથી."
   };
 
@@ -4599,6 +4602,64 @@ function palette(opts) {
     return out;
   }
 
+  /* ---------- renaming ----------
+     A title is an address: [[Sugar log]] means that record. Renaming it without
+     rewriting the links turns every one of them into a dangling pointer, and the
+     link-health report is the only thing that would ever tell you. So the rename
+     rewrites them.
+
+     It rewrites the link target and leaves the label alone — [[Old|the log]] becomes
+     [[New|the log]] — and it does not touch a sealed record, because its text is not
+     available to rewrite and pretending otherwise would corrupt it. */
+
+  function renameLinks(body, from, to) {
+    var oldTitle = String(from || "").trim();
+    var newTitle = String(to || "").trim();
+    if (!oldTitle || !newTitle || oldTitle.toLowerCase() === newTitle.toLowerCase()) return null;
+
+    var changed = false;
+    var out = String(body || "").replace(/\[\[([^\[\]\n]{1,200})\]\]/g, function (whole, inner) {
+      var bar = inner.indexOf("|");
+      var target = (bar === -1 ? inner : inner.slice(0, bar)).trim();
+      var label = bar === -1 ? null : inner.slice(bar + 1);
+      if (target.toLowerCase() !== oldTitle.toLowerCase()) return whole;
+      changed = true;
+      return "[[" + newTitle + (label === null ? "" : "|" + label) + "]]";
+    });
+    return changed ? out : null;
+  }
+
+  /* Rename a record and every link that pointed at it. Returns the new record list
+     plus what changed, so the app can say "3 links updated" instead of quietly
+     rewriting other people's notes. */
+  function rename(records, id, newTitle, clock) {
+    var list = (records || []).slice();
+    var target = null;
+    list.forEach(function (r) { if (r.id === id) target = r; });
+    if (!target) return { ok: false, records: list, links: 0, error: "no such record" };
+
+    var oldTitle = String(target.title || "");
+    var wanted = String(newTitle || "").trim();
+    if (!wanted) return { ok: false, records: list, links: 0, error: "a record needs a title" };
+    if (wanted === oldTitle) return { ok: true, records: list, links: 0, error: null };
+
+    var links = 0;
+    var out = list.map(function (r) {
+      var next = r;
+      if (r.id === id) next = touch(r, { title: wanted }, clock);
+      if (!r.sealed) {
+        var rewritten = renameLinks(r.body, oldTitle, wanted);
+        if (rewritten !== null) {
+          next = touch(next, { body: rewritten }, clock);
+          links++;
+        }
+      }
+      return next;
+    });
+
+    return { ok: true, records: out, links: links, error: null, from: oldTitle, to: wanted };
+  }
+
   /* ---------- search (fallback; the app prefers search-kit) ---------- */
 
   function filter(records, q) {
@@ -5052,6 +5113,8 @@ function palette(opts) {
     validate: validate,
     parseLinks: parseLinks,
     backlinks: backlinks,
+    rename: rename,
+    renameLinks: renameLinks,
     filter: filter,
     exportJSON: exportJSON,
     parseExport: parseExport,
@@ -6638,8 +6701,8 @@ function palette(opts) {
 (function () {
   "use strict";
 
-  var BUILD = "0.28.0";
-  var BUILT = "2026-11-30T09:15:00Z";
+  var BUILD = "0.29.0";
+  var BUILT = "2026-11-30T10:05:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
 
@@ -8163,6 +8226,27 @@ function palette(opts) {
     });
     var v = N.validate(next);
     if (!v.ok) { say(tf("toast.cannotSave", { errors: v.errors.join("; ") }), "bad"); return; }
+
+    /* A title is an address. Renaming without rewriting the links turns every one of
+       them into a dangling pointer, so the rename does both — and says how many notes
+       it touched, because those are other people's words, not this one's. */
+    var renamedTitle = String(next.title || "").trim();
+    if (renamedTitle && renamedTitle !== String(rec.title || "").trim()) {
+      var renamed = N.rename(state.records, rec.id, renamedTitle);
+      if (renamed.ok && renamed.links) {
+        var others = renamed.records.filter(function (r) { return r.id !== rec.id; });
+        var mine = renamed.records.filter(function (r) { return r.id === rec.id; })[0] || next;
+        return Promise.all(others.map(put)).then(function () {
+          clearDraft(mine);
+          return put(mine).then(function () {
+            say(tf("toast.renamed", { n: renamed.links }), "good");
+            closeEditor();
+            render();
+          });
+        });
+      }
+    }
+
     clearDraft(next);
     put(next).then(function () { say(t("toast.saved", "Saved."), "good"); closeEditor(); render(); });
   }

@@ -352,10 +352,11 @@ drift apart.
 
 **Links**
 
-- [ ] **R44 · Rename propagation.** Renaming a record silently breaks every
-      `[[link]]` that pointed at it, and the link health report is the only clue.
-      *Done when:* renaming offers to rewrite the links that pointed at the old
-      title.
+- [x] **R44 · Rename propagation.** *(done in v0.29.0 — saving a changed title
+      rewrites every `[[old title]]` in the vault, keeping labels, matching without
+      case, and skipping sealed records because their text cannot be rewritten. The
+      toast says how many notes it touched, and the link graph shows nothing dangling
+      afterwards.)*
 - [x] **R45 · A link graph.** *(done in v0.27.0 — records as dots, links as lines,
       coloured by folder, labelled, with a dashed ring for the unlinked. Clicking a
       node opens the record. **The layout is not a force simulation**: I built one

@@ -5,6 +5,15 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.29.0] — 2026-11-30
+
+### Fixed
+- **Renaming a record broke every link that pointed at it.** A title is an address,
+  so the rename now rewrites `[[old title]]` to the new one across the vault, keeps
+  any label (`[[old|the log]]` becomes `[[new|the log]]`), matches without case, and
+  leaves sealed records alone because their text is not available to rewrite. The
+  toast says how many notes it touched.
+
 ## [0.28.0] — 2026-11-30
 
 ### Added
