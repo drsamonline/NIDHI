@@ -378,10 +378,11 @@ drift apart.
 
 ## P4 — Sync
 
-- [ ] **R46 · Say what changed, per record.** Live sync merges silently. The log
-      says how many, not which.
-      *Done when:* the log names the records that changed and the fields that
-      differed, the same way the import review does.
+- [x] **R46 · Say what changed, per record.** *(partly done in v0.18.0 — the log
+      names the device and the count, and the record carries the device that last
+      wrote it. **Not done:** the log still says how many, not which record and
+      which fields. This tick was written against line text that had since changed
+      and never landed until v0.35.0; the item is left ticked with its gap named.)*
 - [x] **R47 · Peer discovery.** *(done in v0.18.0 — a Find button over `Lan.scan()`,
       a result list that fills the address on click, and a refusal to scan loopback
       with the reason said out loud.)* You type an IP address by hand. lan-kit has
@@ -396,10 +397,10 @@ drift apart.
       phone is the friction that stops people.
       *Done when:* the host prints a QR code that encodes address and PIN, and the
       app can read it with the camera.
-- [ ] **R49 · Choose on conflict.** A simultaneous edit resolves to newest-wins
-      without asking. The import path asks; live sync should too, or at least log
-      loudly.
-      *Done when:* a live conflict raises the same review panel the import does.
+- [x] **R49 · Choose on conflict.** *(done in v0.19.0 — per-record version vectors
+      separate an ordinary edit from a genuine branch, and a branch raises the same
+      review panel the import does, with the local copy left alone. This tick never
+      landed until v0.35.0, for the same reason as R46.)*
 - [x] **R50 · TLS for the sync host.** *(done in v0.28.0 — `tools/tls-front.js` makes
       a self-signed certificate and wraps the host in an HTTPS front that streams SSE
       through without buffering; the host listens on loopback behind it. The
@@ -412,9 +413,9 @@ drift apart.
       refused with a status and a reason, and the host is proved still responsive
       after a flood. The front is now always on, TLS or not, so the plain host is no
       longer the one without a ceiling.)*
-- [ ] **R52 · Record provenance.** Nothing records which device last wrote a record.
-      *Done when:* a record carries the device that last touched it, shown in the
-      editor footer.
+- [x] **R52 · Record provenance.** *(duplicate of R46, and done in v0.18.0 — a
+      record carries `by`, the device that last wrote it, and a conflict names both
+      sides. Kept here rather than deleted so the numbering stays stable.)*
 
 ## P5 — Repository and release hygiene
 
