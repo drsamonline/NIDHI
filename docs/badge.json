@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
   "label": "checks",
-  "message": "32/33",
-  "color": "critical"
+  "message": "33/33",
+  "color": "brightgreen"
 }

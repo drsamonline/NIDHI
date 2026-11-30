@@ -18,7 +18,8 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const puppeteer = require("puppeteer-core");
+/* puppeteer is required only when actually taking pictures: --check must work on a
+   machine with no browser installed, which is exactly where it runs in CI. */
 
 const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(ROOT, "docs");
@@ -65,6 +66,7 @@ async function main() {
     return;
   }
 
+  const puppeteer = require("puppeteer-core");
   const srv = await serve();
   const port = srv.address().port;
   const browser = await puppeteer.launch({
