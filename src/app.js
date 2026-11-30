@@ -2116,6 +2116,11 @@
 
   function currentKey() {
     var c = lmConfig();
+    /* Ollama on localhost needs no key at all, so asking for one would break the
+       provider that keeps the promise */
+    if (Lm && Lm.PROVIDERS && Lm.PROVIDERS[c.provider] && !Lm.PROVIDERS[c.provider].key) {
+      return Promise.resolve("");
+    }
     if (c.key) return Promise.resolve(c.key);
     if (Kw && Kw.looksWrapped(c.keyCipher)) {
       if (unlockedKey) return Promise.resolve(unlockedKey);

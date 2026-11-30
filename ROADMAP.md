@@ -282,7 +282,10 @@ drift apart.
       correct a typo in an amount. Editing means deleting and retyping.
       *Done when:* a transaction can be edited, and the edit keeps the double-entry
       invariant.
-- [ ] **R32 · Recurring transactions and budgets.** Rent, salary and a monthly cap
+- [x] **R32 · Recurring transactions and budgets.** *(done in v0.20.0 and v0.22.0 —
+      budgets are a monthly limit per tag; recurring is a repeat on the post form with
+      a due list and a one-press post. This tick was written in a form that did not
+      match the line, so it never landed until v0.32.0.)* Rent, salary and a monthly cap
       per account are the two things a household ledger is for.
       *Done when:* a repeat rule generates entries on demand, and a budget shows
       spent-of-cap for the current month.
@@ -345,7 +348,10 @@ drift apart.
       note for good; three net rejections across the vault retire a tag until it is
       accepted as often as refused. The counts live in local storage, not in the
       vault, because they are a preference and should not travel in an export.)*
-- [ ] **R43 · A tokeniser for Indian scripts.** ml-kit's `words()` matches
+- [x] **R43 · A tokeniser for Indian scripts.** *(done in v0.14.0 — `\p{M}` in the
+      word pattern, so a Devanagari word is not cut at its first matra, and ml-kit is
+      handed a surrogate. This tick never landed until v0.32.0, for the same reason
+      as R32.)* ml-kit's `words()` matches
       `[a-z0-9']` only, so a record written in Devanagari or Gujarati gets "not
       enough Latin-script words to compare" — in an app that ships Hindi and
       Gujarati.
