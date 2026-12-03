@@ -4,7 +4,7 @@
 
 <!-- visual:start -->
 <p align="center">
-  <img src="assets/readme/card.svg" alt="NIDHI — A private record vault. Records, folders, tags and [[links]] between them — offline, no account, no server, no telemetry. Everything stays on the device you opened it on." width="100%">
+  <img src="assets/readme/card.svg" alt="NIDHI — A private record vault. Records, folders, tags and links between them — offline, in one HTML file, on your disk." width="100%">
 </p>
 <!-- visual:end -->
 
