@@ -2,6 +2,12 @@
 
 # NIDHI
 
+<!-- visual:start -->
+<p align="center">
+  <img src="assets/readme/card.svg" alt="NIDHI — A private record vault. Records, folders, tags and [[links]] between them — offline, no account, no server, no telemetry. Everything stays on the device you opened it on." width="100%">
+</p>
+<!-- visual:end -->
+
 **A private record vault.** Records, folders, tags and links between them — offline, in one HTML file, on your disk.
 
 [![licence](https://img.shields.io/badge/licence-PolyForm%20Noncommercial%201.0.0-7a2e2e?style=flat-square)](LICENSE)
