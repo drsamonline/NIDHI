@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nidhi — a private record vault</title>
+<meta name="description" content="Nidhi is a private record vault: records, folders, tags and links between them. One HTML file, offline, no account, no telemetry.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="Nidhi — a private record vault">
+<meta property="og:description" content="Records, folders, tags and links between them. Offline, one file, no account.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://drsamonline.github.io/NIDHI/">
+<meta property="og:image" content="https://drsamonline.github.io/NIDHI/docs/shot-records.png">
+<link rel="canonical" href="https://drsamonline.github.io/NIDHI/">
+<script>document.documentElement.classList.add("js");</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%237a2e2e'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='19' fill='%23fbf7f0' text-anchor='middle'%3EN%3C/text%3E%3C/svg%3E">
+<style>
+/* ---------------------------------------------------------------- tokens */
+:root{
+  --bg0:#fbf7f0; --bg1:#f4ede1; --surface:#ffffff; --line:#e3d9c8; --line-soft:#efe6d8;
+  --ink:#241c14; --ink-soft:#5a4c3c; --faint:#8a7a66;
+  --accent:#7a2e2e; --accent-soft:#a4514f; --gold:#b8862b; --ok:#2e7d32;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --pad:clamp(20px,5vw,64px);
+  --rule:1px solid var(--line);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg0:#141110; --bg1:#1d1917; --surface:#241f1c; --line:#3a322d; --line-soft:#2a2421;
+    --ink:#f4ede1; --ink-soft:#cfc3b2; --faint:#9c8d7c;
+    --accent:#e0a3a1; --accent-soft:#c47f7d; --gold:#e0c07a;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg0); color:var(--ink); font-family:var(--sans);
+  font-size:clamp(15px,1.05vw,17px); line-height:1.62; -webkit-font-smoothing:antialiased;
+  /* a paper tooth, made of two gradients rather than an image */
+  background-image:
+    radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--gold) 6%, transparent) 0%, transparent 42%),
+    radial-gradient(circle at 82% 78%, color-mix(in srgb, var(--accent) 5%, transparent) 0%, transparent 46%);
+  background-attachment:fixed;
+}
+h1,h2,h3,h4{font-family:var(--serif); font-weight:600; line-height:1.14; margin:0; letter-spacing:-.01em}
+p{margin:0}
+a{color:inherit}
+img{max-width:100%; display:block}
+code{font-family:var(--mono); font-size:.88em; background:var(--bg1); padding:.15em .4em; border-radius:4px; border:1px solid var(--line-soft)}
+.wrap{max-width:1120px; margin:0 auto; padding:0 var(--pad)}
+
+/* ------------------------------------------------------------------ head */
+header.top{
+  position:sticky; top:0; z-index:30; backdrop-filter:blur(10px);
+  background:color-mix(in srgb, var(--bg0) 88%, transparent);
+  border-bottom:var(--rule);
+}
+.top .row{display:flex; align-items:center; gap:18px; height:62px}
+.mark{display:flex; align-items:baseline; gap:10px; text-decoration:none}
+.mark b{font-family:var(--serif); font-size:1.18rem; letter-spacing:.2em; font-weight:600; color:var(--accent)}
+.mark span{font-family:var(--mono); font-size:.68rem; color:var(--faint); letter-spacing:.06em}
+.top nav{margin-left:auto; display:flex; gap:22px; align-items:center; font-size:.86rem}
+.top nav a{text-decoration:none; color:var(--ink-soft); border-bottom:1px solid transparent; padding-bottom:2px}
+.top nav a:hover{color:var(--accent); border-bottom-color:var(--accent)}
+.top .cta{
+  background:var(--accent); color:var(--bg0); padding:8px 15px; border-radius:3px;
+  border-bottom:none !important; font-weight:600;
+}
+.top .cta:hover{background:var(--accent-soft); color:var(--bg0)}
+@media (max-width:720px){
+  .top nav a:not(.cta){display:none}
+  .mark span{display:none}
+  .top .row{height:56px; gap:10px}
+  .top .cta{padding:7px 12px; font-size:.8rem; white-space:nowrap}
+}
+
+/* ------------------------------------------------------------------ hero */
+.hero{padding:clamp(40px,7vw,86px) 0 clamp(30px,4vw,52px); display:grid; gap:clamp(30px,5vw,64px); grid-template-columns:1.15fr .85fr; align-items:center}
+@media (max-width:900px){ .hero{grid-template-columns:1fr; padding-top:36px} }
+.eyebrow{
+  font-family:var(--mono); font-size:.72rem; letter-spacing:.22em; text-transform:uppercase;
+  color:var(--faint); display:flex; align-items:center; gap:10px; margin-bottom:18px;
+}
+.eyebrow::before{content:""; width:26px; height:1px; background:var(--gold)}
+h1.display{font-size:clamp(34px,9.6vw,84px); letter-spacing:-.03em; margin-bottom:6px; overflow-wrap:break-word}
+h1.display em{font-style:normal; color:var(--accent)}
+.lede{font-size:clamp(17px,1.5vw,20px); color:var(--ink-soft); max-width:34ch; margin:16px 0 26px}
+.lede b{color:var(--ink); font-weight:600}
+.actions{display:flex; flex-wrap:wrap; gap:12px; align-items:center}
+.btn{
+  display:inline-flex; align-items:center; gap:9px; text-decoration:none; font-weight:600; font-size:.94rem;
+  padding:12px 20px; border-radius:3px; border:1px solid var(--line); background:var(--surface); color:var(--ink);
+  transition:transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.btn:hover{transform:translateY(-1px); border-color:var(--accent-soft)}
+.btn.solid{background:var(--accent); border-color:var(--accent); color:#fbf7f0}
+.btn.solid:hover{background:var(--accent-soft)}
+.btn small{font-weight:400; opacity:.75; font-family:var(--mono); font-size:.76rem}
+.hero-note{margin-top:18px; font-family:var(--mono); font-size:.74rem; color:var(--faint); letter-spacing:.03em}
+
+/* the card stack */
+.stack{position:relative; aspect-ratio:1/0.98; max-width:420px; justify-self:center; width:100%}
+.stack .card{
+  position:absolute; inset:0; border-radius:6px; border:1px solid var(--line);
+  background:var(--surface); box-shadow:0 18px 40px -28px rgba(36,28,20,.55);
+}
+.stack .c1{transform:rotate(-6deg) translate(-8px,10px) scale(.94); opacity:.55}
+.stack .c2{transform:rotate(3.5deg) translate(10px,4px) scale(.97); opacity:.75}
+.stack .c3{padding:26px 24px; display:flex; flex-direction:column; gap:12px; animation:settle .7s cubic-bezier(.2,.8,.3,1) both}
+@keyframes settle{from{transform:translateY(14px) rotate(-1.5deg); opacity:0} to{transform:none; opacity:1}}
+.stack .c3 .k{font-family:var(--mono); font-size:.66rem; letter-spacing:.18em; text-transform:uppercase; color:var(--faint)}
+.stack .c3 h3{font-size:1.32rem}
+.stack .c3 .body{font-family:var(--mono); font-size:.78rem; line-height:1.85; color:var(--ink-soft); white-space:pre-wrap}
+.stack .c3 .tags{display:flex; gap:6px; flex-wrap:wrap; margin-top:auto; padding-top:8px; border-top:1px solid var(--line-soft)}
+.tag{font-family:var(--mono); font-size:.66rem; padding:3px 9px; border-radius:99px; border:1px solid var(--line); background:var(--bg1); color:var(--ink-soft)}
+.tag.sealed{border-color:var(--gold); color:var(--gold)}
+.stack .stamp{
+  position:absolute; right:-14px; bottom:-16px; width:86px; height:86px; border-radius:50%;
+  border:2px solid var(--gold); display:grid; place-items:center; text-align:center;
+  font-family:var(--mono); font-size:.52rem; letter-spacing:.14em; text-transform:uppercase; color:var(--gold);
+  background:color-mix(in srgb, var(--gold) 8%, var(--bg0)); transform:rotate(-9deg);
+}
+
+/* ------------------------------------------------------------------ bands */
+.band{border-top:var(--rule); padding:clamp(40px,6vw,74px) 0}
+.band h2{font-size:clamp(26px,3.2vw,38px); margin-bottom:10px}
+.band .sub{color:var(--ink-soft); max-width:56ch; margin-bottom:clamp(26px,4vw,42px)}
+
+/* the rooms: a ruled ledger list */
+.rooms{border-top:var(--rule)}
+.room{
+  display:grid; grid-template-columns:64px 1fr auto; gap:18px; align-items:baseline;
+  padding:16px 4px; border-bottom:var(--rule);
+}
+.room .n{font-family:var(--mono); font-size:.74rem; color:var(--faint); letter-spacing:.1em}
+.room h3{font-size:1.06rem; margin-bottom:2px}
+.room p{font-size:.88rem; color:var(--ink-soft)}
+.room .what{font-family:var(--mono); font-size:.7rem; color:var(--faint); text-align:right; letter-spacing:.05em}
+@media (max-width:640px){ .room{grid-template-columns:40px 1fr} .room .what{display:none} }
+
+/* feature pairs */
+.feature{display:grid; grid-template-columns:1fr 1fr; gap:clamp(24px,4vw,54px); align-items:center; padding:clamp(24px,4vw,44px) 0}
+.feature:nth-child(even) .copy{order:2}
+@media (max-width:820px){ .feature{grid-template-columns:1fr} .feature:nth-child(even) .copy{order:0} }
+.feature h3{font-size:clamp(21px,2.4vw,27px); margin-bottom:10px}
+.feature p{color:var(--ink-soft); font-size:.95rem; margin-bottom:12px}
+.feature ul{margin:0; padding-left:0; list-style:none; display:grid; gap:7px}
+.feature li{font-size:.88rem; color:var(--ink-soft); padding-left:20px; position:relative}
+.feature li::before{content:"—"; position:absolute; left:0; color:var(--gold)}
+.shot{
+  border:var(--rule); border-radius:8px; overflow:hidden; background:var(--surface);
+  box-shadow:0 24px 50px -38px rgba(36,28,20,.6);
+}
+.shot .bar{display:flex; gap:5px; padding:9px 11px; border-bottom:var(--rule); background:var(--bg1)}
+.shot .bar i{width:8px; height:8px; border-radius:50%; background:var(--line); display:block}
+.shot .bar span{margin-left:8px; font-family:var(--mono); font-size:.64rem; color:var(--faint); letter-spacing:.06em}
+.shot img{width:100%; height:auto}
+
+/* honesty box */
+.honest{
+  border:1px solid var(--gold); border-radius:6px; padding:clamp(22px,3.4vw,34px);
+  background:color-mix(in srgb, var(--gold) 7%, var(--surface)); position:relative; overflow:hidden;
+}
+.honest::after{
+  content:"NOT CLAIMED"; position:absolute; right:-44px; top:52px; transform:rotate(38deg);
+  font-family:var(--mono); font-size:.62rem; letter-spacing:.3em; color:color-mix(in srgb, var(--gold) 60%, transparent);
+  border-top:1px solid color-mix(in srgb, var(--gold) 45%, transparent); border-bottom:1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  padding:4px 52px;
+}
+.honest h2{font-size:clamp(22px,2.6vw,29px); margin-bottom:14px}
+.honest dl{margin:0; display:grid; gap:12px}
+.honest dt{font-weight:600; font-size:.94rem}
+.honest dd{margin:2px 0 0; font-size:.88rem; color:var(--ink-soft)}
+@media (max-width:600px){ .honest::after{display:none} }
+
+/* kits table */
+.kits{width:100%; border-collapse:collapse; font-size:.88rem}
+.kits th{text-align:left; font-family:var(--mono); font-size:.68rem; letter-spacing:.14em; text-transform:uppercase; color:var(--faint); padding:0 10px 10px 0; border-bottom:var(--rule)}
+.kits td{padding:11px 10px 11px 0; border-bottom:var(--rule); vertical-align:top; color:var(--ink-soft)}
+.kits td:first-child{font-family:var(--mono); font-size:.82rem; color:var(--accent); white-space:nowrap}
+.kits a{text-decoration:none; border-bottom:1px solid var(--line)}
+.kits a:hover{border-bottom-color:var(--accent)}
+
+/* run block */
+.run{display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.step{border:var(--rule); border-radius:6px; padding:16px 18px; background:var(--surface)}
+.step b{display:block; font-family:var(--mono); font-size:.68rem; letter-spacing:.16em; text-transform:uppercase; color:var(--faint); margin-bottom:8px}
+.step code{display:block; background:none; border:0; padding:0; font-size:.82rem; color:var(--ink); line-height:1.7}
+.step p{font-size:.82rem; color:var(--ink-soft); margin-top:8px}
+
+/* phone figure */
+.phone{display:grid; grid-template-columns:200px 1fr; gap:clamp(20px,3vw,38px); align-items:center; margin-top:clamp(26px,4vw,44px); padding-top:clamp(22px,3vw,32px); border-top:var(--rule)}
+.phone figure{margin:0; border:var(--rule); border-radius:16px; overflow:hidden; background:var(--surface); box-shadow:0 24px 50px -34px rgba(36,28,20,.6)}
+.phone img{width:100%; height:auto}
+@media (max-width:640px){ .phone{grid-template-columns:1fr} .phone figure{max-width:220px} }
+
+/* ------------------------------------------------------------------ foot */
+footer.bot{border-top:var(--rule); padding:34px 0 46px; margin-top:20px}
+.bot .row{display:flex; flex-wrap:wrap; gap:18px; align-items:baseline; justify-content:space-between}
+.bot .fine{font-family:var(--mono); font-size:.72rem; color:var(--faint); letter-spacing:.03em; line-height:1.9}
+.bot a{text-decoration:none; border-bottom:1px solid var(--line)}
+.bot a:hover{border-bottom-color:var(--accent); color:var(--accent)}
+
+/* motion */
+.js .reveal{opacity:0; transform:translateY(12px); transition:opacity .5s ease, transform .5s ease}
+.js .reveal.in{opacity:1; transform:none}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none !important; transition:none !important}
+  .js .reveal{opacity:1; transform:none}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap row">
+    <a class="mark" href="./"><b>NIDHI</b><span>a private record vault</span></a>
+    <nav>
+      <a href="#rooms">Rooms</a>
+      <a href="#how">How it works</a>
+      <a href="#honest">What it won't claim</a>
+      <a href="docs/ARCHITECTURE.md">Docs</a>
+      <a class="cta" href="play/">Open the vault</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <section class="wrap hero">
+    <div>
+      <div class="eyebrow">Offline · one file · no account</div>
+      <h1 class="display">Your records,<br>kept <em>whole</em>.</h1>
+      <p class="lede">Nidhi is a record vault: notes, logs and ledgers in one place, linked to each other, sitting in a single HTML file on <b>your</b> disk. Nothing is uploaded. Nothing phones home.</p>
+      <div class="actions">
+        <a class="btn solid" href="play/">Open the vault <small>→</small></a>
+        <a class="btn" href="dist/index.html" download>Download one file <small>170 KB</small></a>
+      </div>
+      <p class="hero-note">Works from a USB stick. No install, no build, no server.<br>
+        Live now at <a href="https://drsamonline.github.io/NIDHI/play/" style="color:var(--accent);border-bottom:1px solid var(--line)">drsamonline.github.io/NIDHI/play</a></p>
+    </div>
+
+    <div class="stack" aria-hidden="true">
+      <div class="card c1"></div>
+      <div class="card c2"></div>
+      <div class="card c3">
+        <div class="k">health · 28 Nov 2026</div>
+        <h3>Itch, forearm</h3>
+        <div class="body">Worse after 9pm, better in the morning.
+Started after the new soap.
+
+severity 4/5
+see [[Sulphur 30 — notes]]
+linked from [[Dr Rao — follow-up]]</div>
+        <div class="k" style="margin-top:auto">updated 06:20 · 214 bytes</div>
+        <div class="tags" style="margin-top:0"><span class="tag">#skin</span><span class="tag">health</span><span class="tag sealed">sealed</span></div>
+      </div>
+      <div class="stamp">offline<br>only</div>
+    </div>
+  </section>
+
+  <section class="band wrap" id="rooms">
+    <h2>Six rooms, one habit</h2>
+    <p class="sub">Every record belongs somewhere. The folders are fixed because a vault you have to design is a vault you stop using.</p>
+    <div class="rooms">
+      <div class="room"><span class="n">01</span><div><h3>inbox</h3><p>Whatever arrives before you have decided where it lives.</p></div><span class="what">untriaged</span></div>
+      <div class="room"><span class="n">02</span><div><h3>notes</h3><p>Reading, thinking, the long version of a thought.</p></div><span class="what">prose</span></div>
+      <div class="room"><span class="n">03</span><div><h3>learning</h3><p>Each record becomes a flashcard; SM-2 decides what is due.</p></div><span class="what">review</span></div>
+      <div class="room"><span class="n">04</span><div><h3>finance</h3><p>Double-entry. A transaction that does not balance cannot be posted.</p></div><span class="what">ledger</span></div>
+      <div class="room"><span class="n">05</span><div><h3>health</h3><p>A dated timeline with a severity trend, oldest first.</p></div><span class="what">timeline</span></div>
+      <div class="room"><span class="n">06</span><div><h3>relationships</h3><p>People, what was said, what to follow up.</p></div><span class="what">people</span></div>
+    </div>
+  </section>
+
+  <section class="band wrap" id="how">
+    <h2>What it actually does</h2>
+    <p class="sub">Four views over one store of records. Everything below is in the app today and covered by a check in <a href="CLAIMS.md" style="color:var(--accent)">CLAIMS.md</a>.</p>
+
+    <div class="feature reveal">
+      <div class="copy">
+        <h3>Records that link to each other</h3>
+        <p>Type <code>[[Another record]]</code> and the link is live. Backlinks are computed both ways, and a link to something that does not exist is shown as missing rather than quietly dropped.</p>
+        <ul>
+          <li>Ranked search as you type, over titles, text and tags</li>
+          <li>Six folders, tags, created and updated times</li>
+          <li>Seal a record with a passphrase — the plaintext leaves the disk</li>
+        </ul>
+      </div>
+      <div class="shot">
+        <div class="bar"><i></i><i></i><i></i><span>play/ · records</span></div>
+        <img src="docs/shot-records.png" alt="The records list, showing five records with folders, tags and dates" loading="lazy" width="1080" height="720">
+      </div>
+    </div>
+
+    <div class="feature reveal">
+      <div class="copy">
+        <h3>Tags, selection, and a way back</h3>
+        <p>Tags are a filter row, ranked by how many records carry them. Select several records and move them, tag them or delete them in one action — and the last of those can be undone for twelve seconds.</p>
+        <ul>
+          <li>Tag and folder and search combine, rather than replace each other</li>
+          <li>Bulk edits go through the same rules as a single save</li>
+          <li>Undo covers a move, a tag and a delete; a purge is the one thing it will not pretend to reverse</li>
+        </ul>
+      </div>
+      <div class="shot">
+        <div class="bar"><i></i><i></i><i></i><span>play/ · select</span></div>
+        <img src="docs/shot-select.png" alt="Two records selected, with a bar offering move, add tag, delete and cancel" loading="lazy" width="1080" height="720">
+      </div>
+    </div>
+
+    <div class="feature reveal">
+      <div class="copy">
+        <h3>Review, on a schedule</h3>
+        <p>Anything in the learning folder becomes a card: the title is the front, the text is the back. SM-2 decides when you see it again, and the schedule is stored on the record — so it survives export, import and merge.</p>
+        <ul>
+          <li>Again, Good, Easy — real SM-2 qualities, not decoration</li>
+          <li>A new card is due immediately; a lapse resets the interval</li>
+          <li>A daily cap so a backlog never becomes a wall</li>
+        </ul>
+      </div>
+      <div class="shot">
+        <div class="bar"><i></i><i></i><i></i><span>play/ · review</span></div>
+        <img src="docs/shot-review.png" alt="A review card showing the question and the answer with three grading buttons" loading="lazy" width="1080" height="720">
+      </div>
+    </div>
+
+    <div class="feature reveal">
+      <div class="copy">
+        <h3>Money that has to balance</h3>
+        <p>Double-entry bookkeeping, in integer paise. Every transaction writes both sides, and one that does not balance is refused — so the books cannot quietly drift by a rupee a month.</p>
+        <ul>
+          <li>Net worth is assets minus liabilities, computed, not typed</li>
+          <li>Spend by account and a month table, in ₹ with Indian grouping</li>
+          <li>A deleted transaction stops counting, but stays as a tombstone</li>
+        </ul>
+      </div>
+      <div class="shot">
+        <div class="bar"><i></i><i></i><i></i><span>play/ · money</span></div>
+        <img src="docs/shot-money.png" alt="The money view showing a posting form, a month table, spend by account and balances" loading="lazy" width="1080" height="720">
+      </div>
+    </div>
+
+    <div class="feature reveal">
+      <div class="copy">
+        <h3>A timeline you can read</h3>
+        <p>Health records become a case-kit case: dated entries, tags as symptom tags, an optional severity from 1 to 5. The trend is drawn from the severities you actually recorded.</p>
+        <ul>
+          <li>Oldest first, because a history reads forwards</li>
+          <li>A sealed record contributes its date, never its text</li>
+          <li>Worst and average severity, computed over the real entries</li>
+        </ul>
+      </div>
+      <div class="shot">
+        <div class="bar"><i></i><i></i><i></i><span>play/ · health</span></div>
+        <img src="docs/shot-health.png" alt="The health view showing a severity sparkline and a dated timeline" loading="lazy" width="1080" height="720">
+      </div>
+    </div>
+  </section>
+
+  <section class="band wrap" id="honest">
+    <div class="honest reveal">
+      <h2>What it will not claim</h2>
+      <dl>
+        <dt>It is not conflict-free.</dt>
+        <dd>Two devices merge newest-wins, field by field. If you edit the same record on both at once you get the newer text and a line in the log, not a merge of both paragraphs. There is no CRDT here.</dd>
+        <dt>It does not read receipts.</dt>
+        <dd>No OCR, and no attachments at all yet. You type the figure into the ledger form. Both are on the <a href="ROADMAP.md" style="color:var(--accent)">roadmap</a>.</dd>
+        <dt>It is not quantum-resistant.</dt>
+        <dd>AES-256-GCM with a passphrase, which is the right tool for a file on a disk. A post-quantum KEM solves a different problem — exchanging a key over a channel — and there is no channel here.</dd>
+        <dt>It does not publish a test total.</dt>
+        <dd>Every suite is counted separately, with the date it ran, in <a href="AUDIT_REPORT.md" style="color:var(--accent)">AUDIT_REPORT.md</a>. Numbers from different suites are never added up.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="band wrap">
+    <h2>Built from the fleet</h2>
+    <p class="sub">Nidhi is the 188th repository in <a href="https://github.com/drsamonline" style="color:var(--accent)">drsamonline</a> and reuses it rather than reinventing it. Every kit below is vendored unmodified, with its licence.</p>
+    <table class="kits">
+      <thead><tr><th>Kit</th><th>What it supplies</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://github.com/drsamonline/web-kit">web-kit</a></td><td>Storage, theme, and English / Hindi / Gujarati</td></tr>
+        <tr><td><a href="https://github.com/drsamonline/search-kit">search-kit</a></td><td>The inverted index and tf-idf ranking behind search</td></tr>
+        <tr><td><a href="https://github.com/drsamonline/ml-kit">ml-kit</a></td><td>tf-idf and cosine for the folder and tag suggestions</td></tr>
+        <tr><td><a href="https://github.com/drsamonline/srs-kit">srs-kit</a></td><td>SM-2 scheduling for review</td></tr>
+        <tr><td><a href="https://github.com/drsamonline/case-kit">case-kit</a></td><td>The timeline and summary behind the health view</td></tr>
+        <tr><td><a href="https://github.com/drsamonline/crypto-kit">crypto-kit</a></td><td>AES-256-GCM and PBKDF2 for sealing a record</td></tr>
+        <tr><td><a href="https://github.com/drsamonline/lan-kit">lan-kit</a></td><td>The room behind optional two-device sync</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="band wrap">
+    <h2>Three ways to run it</h2>
+    <p class="sub">No install step exists. Pick the one that matches how much you trust the browser.</p>
+    <div class="run">
+      <div class="step">
+        <b>One file</b>
+        <code>download dist/index.html</code>
+        <code>double-click it</code>
+        <p>Everything inlined, 170 KB, works with the network off. Sealing is unavailable because a <code>file://</code> page is not a secure context.</p>
+      </div>
+      <div class="step">
+        <b>Local server</b>
+        <code>git clone …/NIDHI</code>
+        <code>python3 -m http.server 8080</code>
+        <p>Open <code>localhost:8080/play/</code>. Sealing works here, because localhost counts as secure.</p>
+      </div>
+      <div class="step">
+        <b>Two devices</b>
+        <code>node tools/sync-host.js --pin 4821</code>
+        <p>Then Sync in the app on both, pointing at the address the host prints. Nothing is stored by the host.</p>
+      </div>
+    </div>
+    <div class="phone reveal">
+      <figure>
+        <img src="docs/shot-mobile.png" alt="The records list on a phone, 390 pixels wide" loading="lazy" width="390" height="780">
+      </figure>
+      <div>
+        <h3 style="font-size:1.15rem;margin-bottom:8px">And it fits in a pocket</h3>
+        <p style="font-size:.9rem;color:var(--ink-soft);margin-bottom:10px">The same file on a phone: three rows of chrome, one column of records, touch targets you can hit. Add it to the home screen and it opens without a browser bar.</p>
+        <p style="font-family:var(--mono);font-size:.74rem;color:var(--faint)">Chrome → menu → Add to Home screen<br>Safari → Share → Add to Home Screen</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="bot">
+  <div class="wrap row">
+    <div class="fine">
+      Nidhi · PolyForm Noncommercial 1.0.0 · © 2026 Dr Sohil Momin<br>
+      No telemetry, no accounts, no network calls of its own.
+    </div>
+    <div class="fine">
+      <a href="play/">The app</a> · <a href="README.md">README</a> · <a href="SETUP.md">Setup</a> ·
+      <a href="docs/ARCHITECTURE.md">Architecture</a> · <a href="CLAIMS.md">Claims</a> · <a href="ROADMAP.md">Roadmap</a> ·
+      <a href="AUDIT_REPORT.md">Audit</a> · <a href="https://github.com/drsamonline/NIDHI">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* reveal on scroll, and nothing else — the page has no other behaviour */
+(function () {
+  var items = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window)) {
+    for (var i = 0; i < items.length; i++) items[i].classList.add("in");
+    return;
+  }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+    });
+  }, { rootMargin: "0px 0px -10% 0px" });
+  for (var j = 0; j < items.length; j++) io.observe(items[j]);
+})();
+</script>
+</body>
+</html>
