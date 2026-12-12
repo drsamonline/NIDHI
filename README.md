@@ -25,6 +25,8 @@
 
 ![The records view](docs/shot-records.png)
 
+Reading **a document** — a `.md`, `.txt`, `.html`, `.csv` or `.json` file — turns its text into a record: preview first, write on the second press, and a format Nidhi cannot read is refused by name rather than half-read.
+
 ---
 
 ## What it is

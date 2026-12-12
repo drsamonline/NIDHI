@@ -7,7 +7,7 @@ fails the build when a claim names an id that no suite produces.
 The ids below are the ones the suites print. `M` is the record model
 (`tests/test-nidhi.js`), `G` is filing suggestions (`tests/test-suggest.js`),
 `C` is learning cards, `H` is the health timeline and `L` is the ledger
-(`tests/test-modules.js`), `D` is date handling (`tests/test-dates.js`), `X` is export (`tests/test-export.js`), `V` is rendering and `K` is highlighting (`tests/test-render.js`), `P` is the optional model (`tests/test-lm.js`), `I` is translation coverage (`tests/test-i18n.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
+(`tests/test-modules.js`), `D` is date handling (`tests/test-dates.js`), `X` is export (`tests/test-export.js`), `V` is rendering and `K` is highlighting (`tests/test-render.js`), `P` is the optional model (`tests/test-lm.js`), `I` is document import (`tests/test-ingest.js`), `I` is translation coverage (`tests/test-i18n.js`), `N` is sync (`tests/test-sync.js`), `I` is integrity (`tools/verify.py`),
 `B` is the build, `S` is snapshots.
 
 ## What is claimed
@@ -23,6 +23,12 @@ The ids below are the ones the suites print. `M` is the record model
 | A link to a record that does not exist is reported, not silently dropped | `M06`, `M12` |
 | Search ranks a title match above a body match, and requires every term | `M07` |
 | Export and import round-trip without changing a record | `M08` |
+| A document's text becomes a record, and markdown and plain text arrive unchanged | `I02`, `I10` |
+| A saved page is converted with its structure and without its chrome | `I03` |
+| An unsafe link in an imported page is text, never a link | `I04` |
+| A CSV becomes a table, quoted commas intact and a pipe escaped | `I05`, `I06` |
+| A format Nidhi cannot read is refused by name, with the reason | `I08` |
+| An empty file does not become an empty record | `I09` |
 | An import never silently overwrites: a newer record replaces, an older one is kept as a copy | `M09` |
 | Merging two copies of a record is field-level, newest wins, tags unioned, and the fields that differed are listed | `M10` |
 | Deleting a record leaves a tombstone that keeps its text, so it can be undone | `M13` |

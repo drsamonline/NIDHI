@@ -5,6 +5,30 @@ this is a personal vault, not a product with a support contract.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/). Dates are ISO.
 
+## [0.41.0] — 2026-12-12
+
+### Added
+- **Read a document.** The vault had one door in — typing, plus a statement reader
+  for one shape of file. This is the general door: choose a `.md`, `.txt`, `.html`,
+  `.csv` or `.json` file (or paste the text) and its text becomes a record, with the
+  same two-step rule the statement reader uses — preview what was understood, write
+  only on the second press.
+- `src/ingest.js`: the conversion. Markdown and plain text arrive unchanged, a saved
+  page keeps its headings, lists, tables and links and loses its scripts, styles,
+  navigation and forms, a CSV becomes a table with quoted commas intact, and JSON is
+  validated rather than fenced blind. An unsafe link in an imported page stays text.
+- A format it cannot read is **refused by name, with the reason** — a PDF needs a
+  font engine (`feather` reads those), a `.docx` is a zip of XML and is not read here
+  yet (ROADMAP R72), a spreadsheet has many sheets and no single reading order. Half
+  a parser writes a record that looks complete and is not.
+
+### Notes
+- 45 new checks (`tests/test-ingest.js`, ids `I01`–`I10`), wired into `make check`;
+  seven new rows in `CLAIMS.md`, each naming the check that proves it.
+- The port of markdown-kit's HTML scanner arrived with its wrapper renamed to the
+  name of the function it wrapped, so `fromHtml` called itself until V8 ran out of
+  memory. Found by running it, not by reading it; the suite now covers the path.
+
 ## [0.40.0] — 2026-11-30
 
 ### Added

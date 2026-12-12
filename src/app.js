@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  var BUILD = "0.40.0";
+  var BUILD = "0.41.0";
   var BUILT = "2026-11-30T20:40:00Z";
   var DB = "nidhi-db", STORE = "records";
   var STAMP = "build v" + BUILD + " \u00b7 " + BUILT;
@@ -18,7 +18,7 @@
   var Cards = window.NidhiCards, TL = window.NidhiTimeline, Lg = window.NidhiLedger, Sy = window.NidhiSync;
   var Dt = window.NidhiDates, Xp = window.NidhiExport, Md = window.NidhiMarkdown, Lm = window.NidhiLM,
       St = window.NidhiStatement, Cl = window.NidhiClinician, Gr = window.NidhiGraph,
-      Ak = window.NidhiAsk, Kw = window.NidhiKeyWrap;
+      Ak = window.NidhiAsk, Kw = window.NidhiKeyWrap, Ig = window.NidhiIngest;
 
   /* web-kit's theme module writes its own token names over design.css's warm
      palette, so persistence only: data-theme is what design.css reads. */
@@ -2176,6 +2176,78 @@
     });
   }
 
+  /* ---------- reading a document ----------
+     The vault's other door. A statement reader understood one shape of file; this
+     reads the text-shaped ones — markdown, plain text, a saved page, a CSV, a JSON
+     export — and makes one record out of it. Same rule as the statement: show what
+     was understood, write only on a second press, and refuse a format by name
+     rather than writing half a page into the vault. */
+  function openDocument() {
+    $("doc-panel").hidden = false;
+    $("doc-open").hidden = true;
+    $("doc-out").innerHTML = "";
+    $("doc-import").hidden = true;
+    $("doc-status").textContent = "";
+    $("doc-text").focus();
+  }
+
+  function previewDocument() {
+    if (!Ig) { say(t("toast.exportFailed", ""), "bad"); return; }
+    var name = $("doc-name").value || "pasted.txt";
+    var read = Ig.read(name, $("doc-text").value);
+    state.document = null;
+    $("doc-import").hidden = true;
+    var out = $("doc-out");
+    if (!read.ok) {
+      $("doc-status").textContent = read.why;
+      out.innerHTML = "";
+      return;
+    }
+    var rec = N.newRecord({
+      title: read.title,
+      body: read.markdown,
+      folder: $("doc-folder").value || "inbox",
+      tags: N.cleanTags($("doc-tags").value)
+    });
+    state.document = rec;
+    $("doc-status").textContent = "";
+    out.innerHTML = '<p class="mut" style="font-size:.78rem">' +
+      esc(tf("doc.read", { name: name, format: read.format, n: read.markdown.length })) + "</p>" +
+      '<div class="note" style="max-height:220px;overflow:auto;font-size:.82rem">' +
+      esc(read.markdown.slice(0, 1600)) + (read.markdown.length > 1600 ? "\n…" : "") + "</div>";
+    $("doc-import").hidden = false;
+  }
+
+  function commitDocument() {
+    var rec = state.document;
+    if (!rec) return;
+    put(rec).then(function () {
+      say(tf("doc.imported", { n: 1 }), "good");
+      offerUndo("document", function () { return put(N.remove(rec)); });
+      $("doc-panel").hidden = true;
+      $("doc-open").hidden = false;
+      state.document = null;
+      render();
+    });
+  }
+
+  function pickDocument(input) {
+    var f = (input.files || [])[0];
+    if (!f) return;
+    $("doc-name").value = f.name;
+    var reader = new FileReader();
+    reader.onload = function () {
+      $("doc-text").value = String(reader.result || "");
+      previewDocument();
+    };
+    reader.onerror = function () { $("doc-status").textContent = t("doc.unreadable", "That file could not be read."); };
+    reader.readAsText(f);
+    /* The input is cleared only once the bytes are read — a File handle is
+       invalidated when the input is cleared, which is how an attachment once
+       silently never landed. */
+    setTimeout(function () { input.value = ""; }, 0);
+  }
+
   /* ---------- the model (optional) ----------
      Off unless someone turns it on, and the draft button does not exist until
      they do. Every provider states what leaves the device, in the sheet, before
@@ -2709,6 +2781,14 @@
       $("map-sheet").hidden = true;
       openEditor(rec);
     });
+    $("doc-open").addEventListener("click", openDocument);
+    $("doc-close").addEventListener("click", function () {
+      $("doc-panel").hidden = true;
+      $("doc-open").hidden = false;
+    });
+    $("doc-preview").addEventListener("click", previewDocument);
+    $("doc-import").addEventListener("click", commitDocument);
+    $("doc-file").addEventListener("change", function (e) { pickDocument(e.target); });
     $("statement-open").addEventListener("click", openStatement);
     $("statement-close").addEventListener("click", function () {
       $("statement-panel").hidden = true;

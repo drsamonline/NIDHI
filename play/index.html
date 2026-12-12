@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="../docs/apple-touch-icon.png">
 <meta name="theme-color" content="#7a2e2e">
 <link rel="stylesheet" href="../kits/design.css">
-<link rel="stylesheet" href="../src/app.css?v=0.40.0">
+<link rel="stylesheet" href="../src/app.css?v=0.41.0">
 </head>
 <body>
 <a class="skip" href="#list" id="skip-link">Skip to the records</a>
@@ -146,6 +146,33 @@
       <div id="statement-out" style="margin-top:10px"></div>
     </div>
     <p><button class="linkish" id="statement-open">Read a statement</button></p>
+
+    <div id="doc-panel" class="note" hidden>
+      <h3 style="margin:0 0 8px;font-size:1rem">Read a document</h3>
+      <p class="mut" style="font-size:.8rem;margin:0 0 8px">
+        Choose a .md, .txt, .html, .csv or .json file, or paste the text. Nothing is written until you confirm, and a format that cannot be read here is refused by name rather than half-read.
+      </p>
+      <div class="row" style="margin-bottom:8px">
+        <div><label for="doc-file">File</label>
+          <input id="doc-file" type="file" accept=".md,.markdown,.txt,.html,.htm,.xhtml,.csv,.tsv,.json"></div>
+      </div>
+      <textarea id="doc-text" rows="6" placeholder="…or paste the text here" style="font-family:var(--mono);font-size:.78rem"></textarea>
+      <input id="doc-name" type="hidden" value="">
+      <div class="row two" style="margin-top:8px">
+        <div><label for="doc-folder">Folder</label>
+          <input id="doc-folder" type="text" placeholder="inbox" spellcheck="false"></div>
+        <div><label for="doc-tags">Tags</label>
+          <input id="doc-tags" type="text" placeholder="e.g. imported" spellcheck="false"></div>
+      </div>
+      <div class="row" style="margin-top:8px;gap:8px">
+        <button id="doc-preview" class="primary">Preview</button>
+        <button id="doc-import" hidden>Import</button>
+        <button id="doc-close">Close</button>
+        <span class="mut" style="font-size:.75rem;align-self:center" id="doc-status"></span>
+      </div>
+      <div id="doc-out" style="margin-top:10px"></div>
+    </div>
+    <p><button class="linkish" id="doc-open">Read a document</button></p>
 
     <form id="tx-form" autocomplete="off">
       <div class="row two">
@@ -334,16 +361,16 @@
 <script src="../kits/search-kit.js?v=1.0.0"></script>
 <script src="../kits/crypto-kit.js?v=1.0.0"></script>
 <script src="../kits/ml-kit.js?v=0.1.0"></script>
-<script src="../src/strings.js?v=0.40.0"></script>
-<script src="../src/dates.js?v=0.40.0"></script>
-<script src="../src/exporters.js?v=0.40.0"></script>
-<script src="../src/markdown.js?v=0.40.0"></script>
-<script src="../src/lm.js?v=0.40.0"></script>
-<script src="../src/statement.js?v=0.40.0"></script>
-<script src="../src/clinician.js?v=0.40.0"></script>
-<script src="../src/graph.js?v=0.40.0"></script>
-<script src="../src/ask.js?v=0.40.0"></script>
-<script src="../src/keywrap.js?v=0.40.0"></script>
+<script src="../src/strings.js?v=0.41.0"></script>
+<script src="../src/dates.js?v=0.41.0"></script>
+<script src="../src/exporters.js?v=0.41.0"></script>
+<script src="../src/markdown.js?v=0.41.0"></script>
+<script src="../src/lm.js?v=0.41.0"></script>
+<script src="../src/statement.js?v=0.41.0"></script>
+<script src="../src/clinician.js?v=0.41.0"></script>
+<script src="../src/graph.js?v=0.41.0"></script>
+<script src="../src/ask.js?v=0.41.0"></script>
+<script src="../src/keywrap.js?v=0.41.0"></script>
 <script src="../src/nidhi.js?v=0.2.0"></script>
 <script src="../src/suggest.js?v=0.2.0"></script>
 <script src="../kits/srs-kit.js?v=0.2.0"></script>
@@ -352,8 +379,9 @@
 <script src="../src/timeline.js?v=0.3.0"></script>
 <script src="../src/ledger.js?v=0.3.0"></script>
 <script src="../kits/lan-kit.js?v=1.1.0"></script>
-<script src="../src/sync.js?v=0.40.0"></script>
-<script src="../src/app.js?v=0.40.0"></script>
+<script src="../src/sync.js?v=0.41.0"></script>
+<script src="../src/ingest.js?v=0.1.0"></script>
+<script src="../src/app.js?v=0.41.0"></script>
 <script>
   /* the Import button opens the hidden file input; kept out of app.js so the
      button and the input can never drift apart */

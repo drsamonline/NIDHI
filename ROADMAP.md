@@ -219,6 +219,14 @@ drift apart.
       *Done when:* an empty vault offers three example records you can create in one
       click, and deleting them all returns the guidance.
 
+- [ ] **R72 · Reading a .docx.** `src/ingest.js` reads text-shaped files only. A
+      .docx is a zip of XML and the browser has `DecompressionStream`, so it can be
+      read here — it is not, yet, and the refusal says so by name instead of writing
+      half a page into the vault. Same for a PDF's text layer, which needs a font
+      engine and belongs to `feather`.
+      *Done when:* choosing a .docx produces a record whose headings, lists and
+      tables match the file, and `I08` stops expecting a refusal.
+
 - [ ] **R24 · Templates.** The original specification had four templates. They are
       not implemented; every record starts blank.
       *Done when:* the New record button offers per-folder templates, and a template
