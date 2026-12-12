@@ -97,10 +97,16 @@ srv.listen(0,async()=>{
   ok('records survive reload', (await p.$$('#list .card')).length===3);
 
   // ---- M4: import with a conflict ----
+  /* "Newest wins" needs a remote that IS newer, and a fixed date stops being newer
+     as the calendar moves: pinned at 2026-12-01 this assertion started failing on
+     2026-12-02, when the record the test had just typed became the newer copy and the
+     merge correctly kept it. The fixture is relative to now for that reason. */
+  const remoteUpdated=new Date(Date.now()-1000).toISOString();
   const ids=await p.evaluate(()=>window.__nidhi.state.records.map(r=>({id:r.id,title:r.title,updated:r.updated})));
   const target=ids.find(r=>r.title.startsWith('Glucose'));
+  ok('the local copy is older than the incoming one', new Date(target.updated) < new Date(remoteUpdated), target.updated);
   const payload={format:'nidhi/records',version:1,records:[
-    {id:target.id,title:'Glucose log — November',body:'Fasting 96, post-meal 128. FROM THE OTHER DEVICE.',folder:'health',tags:['sugar','walk'],created:'2026-11-01T00:00:00.000Z',updated:'2026-12-01T00:00:00.000Z'},
+    {id:target.id,title:'Glucose log — November',body:'Fasting 96, post-meal 128. FROM THE OTHER DEVICE.',folder:'health',tags:['sugar','walk'],created:'2026-11-01T00:00:00.000Z',updated:remoteUpdated},
     {id:'r-imported-1',title:'Imported note',body:'came from the other device',folder:'notes',tags:['sync'],created:'2026-11-20T00:00:00.000Z',updated:'2026-11-20T00:00:00.000Z'}
   ]};
   const tmp=path.join(os.tmpdir(),'nidhi-import-'+Date.now()+'.json');
@@ -133,6 +139,7 @@ srv.listen(0,async()=>{
   }));
   ok('review closes after merging', after.hidden);
   ok('merge took the newer body', /FROM THE OTHER DEVICE/.test(after.rec.body||''), (after.rec.body||'').slice(0,60));
+  ok('the merged record is not stamped older than the copy it took', new Date(after.rec.updated) >= new Date(remoteUpdated), after.rec.updated+' vs '+remoteUpdated);
   ok('merge unioned the tags', (after.rec.tags||[]).includes('walk') && (after.rec.tags||[]).includes('sugar'), JSON.stringify(after.rec.tags));
 
   // ---- R02: undelete ----
