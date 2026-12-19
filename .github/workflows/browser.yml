@@ -41,6 +41,9 @@ jobs:
       - name: First run, manifest, offline
         run: node tools/e2e-pwa.js
 
+      - name: The offline shell caches every file the app can load
+        run: node scripts/check-sw.mjs
+
       - name: The optional model
         run: node tools/e2e-lm.js
 
