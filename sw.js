@@ -15,7 +15,17 @@
 "use strict";
 
 const CACHE = "nidhi-v1";
+/* Every file the app can load at run time — `scripts/check-sw.mjs` compares this list with
+ * `kits/` and `play/` on every test run. Five were missing: the lan host, the whole lm-kit
+ * (wasm, model and its wasi shim) and the play page itself, so an installed app could start and
+ * then fail the moment one of them was asked for. The model is 1.1 MB and it is cached: an
+ * offline app whose model needs the network is not an offline app. */
 const SHELL = [
+  "kits/lan-host.js",
+  "kits/lm-kit/lm.wasm",
+  "kits/lm-kit/model.lmk",
+  "kits/lm-kit/wasi-mini.mjs",
+  "play/index.html",
   "./",
   "play/",
   "manifest.webmanifest",
