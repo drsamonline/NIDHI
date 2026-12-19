@@ -1,0 +1,152 @@
+{
+  "$comment": "Every binary asset needs an entry. See drsamonline/gate-kit's assets gate.",
+  "assets": [
+    {
+      "path": "assets/readme/card.svg",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/apple-touch-icon.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/icon-192.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/icon-512.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/icon-maskable-512.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/shot-health.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/shot-mobile.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/shot-money.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/shot-preview.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/shot-records.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/shot-review.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/shot-search.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/shot-select.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this project"
+    },
+    {
+      "path": "docs/play/docs/shot-health.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this app"
+    },
+    {
+      "path": "docs/play/docs/shot-mobile.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this app"
+    },
+    {
+      "path": "docs/play/docs/shot-money.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this app"
+    },
+    {
+      "path": "docs/play/docs/shot-preview.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this app"
+    },
+    {
+      "path": "docs/play/docs/shot-records.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this app"
+    },
+    {
+      "path": "docs/play/docs/shot-review.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this app"
+    },
+    {
+      "path": "docs/play/docs/shot-search.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this app"
+    },
+    {
+      "path": "docs/play/docs/shot-select.png",
+      "source": "own",
+      "licence": "own",
+      "author": "Dr Sohil Momin",
+      "note": "an icon, badge, card or screenshot drawn for this app"
+    }
+  ]
+}

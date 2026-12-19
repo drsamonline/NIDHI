@@ -205,6 +205,15 @@ Free, offline, accountless — and staying that way.
 | More apps | [drsamonline.github.io](https://drsamonline.github.io/) |
 | Email | [sohilmomin2000@gmail.com](mailto:sohilmomin2000@gmail.com) |
 
+## Tests
+
+Every suite in `tests/`, one count:
+
+```
+node test-node.js
+864 passed, 0 failed
+```
+
 ## Licence
 
 PolyForm Noncommercial 1.0.0 — free for personal and noncommercial use.
