@@ -2,6 +2,12 @@
 
 # NIDHI
 
+<!-- shot:start -->
+
+![Screenshot](docs/shot.png)
+
+<!-- shot:end -->
+
 <!-- visual:start -->
 <p align="center">
   <img src="assets/readme/card.svg" alt="NIDHI: A private record vault. Records, folders, tags and links between them - offline, in one HTML file, on your disk." width="100%">
